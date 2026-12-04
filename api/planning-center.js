@@ -162,14 +162,18 @@ export default async function handler(req, res) {
       });
     }
 
-    weeks.reverse();
+    // Drop trailing placeholder plans that have no songs yet, so the picker
+    // is not headed by empty future weeks.
+    const lastWithSongs = weeks.map((w) => w.songs.length > 0).lastIndexOf(true);
+    const listed = lastWithSongs >= 0 ? weeks.slice(0, lastWithSongs + 1) : weeks;
+    listed.reverse();
 
     res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=300');
     return res.status(200).json({
       serviceType: type.attributes.name,
       serviceTypeId: type.id,
       generatedAt: new Date().toISOString(),
-      weeks,
+      weeks: listed,
     });
   } catch (err) {
     const status = err.available ? 404 : 502;
