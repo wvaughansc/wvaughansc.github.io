@@ -5,8 +5,8 @@
 //
 // Credentials live in the project environment (Vercel → Settings →
 // Environment Variables), never in the page:
-//   PCO_APP_ID        Personal Access Token application id
-//   PCO_SECRET        Personal Access Token secret
+//   PCO_APP_ID        Personal Access Token client_id (username for Basic auth)
+//   PCO_SECRET        the same token's secret (password for Basic auth)
 //   PCO_SERVICE_TYPE  optional, default "Sunday Morning" (name or id)
 //   PCO_WEEKS_BACK    optional, default 2
 //   PCO_WEEKS_AHEAD   optional, default 8
@@ -23,8 +23,12 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const APP_ID = process.env.PCO_APP_ID;
-  const SECRET = process.env.PCO_SECRET;
+  const rawAppId = process.env.PCO_APP_ID || '';
+  const rawSecret = process.env.PCO_SECRET || '';
+  const APP_ID = rawAppId.trim();
+  const SECRET = rawSecret.trim();
+  const wasTrimmed = rawAppId !== APP_ID || rawSecret !== SECRET;
+
   const SERVICE_TYPE = process.env.PCO_SERVICE_TYPE || 'Sunday Morning';
   const WEEKS_BACK = Number(process.env.PCO_WEEKS_BACK ?? 2);
   const WEEKS_AHEAD = Number(process.env.PCO_WEEKS_AHEAD ?? 8);
@@ -47,6 +51,19 @@ export default async function handler(req, res) {
     const response = await fetch(url, {
       headers: { Authorization: AUTH, Accept: 'application/json' },
     });
+
+    if (response.status === 401) {
+      throw new Error(
+        'Planning Center rejected the credentials (401). PCO_APP_ID must be the client_id of a Personal Access Token and PCO_SECRET that same token\u2019s secret.' +
+          (wasTrimmed ? ' Surrounding whitespace was trimmed from the values.' : '')
+      );
+    }
+
+    if (response.status === 403) {
+      throw new Error(
+        'Planning Center refused access (403). The token\u2019s user can log in but cannot read Services data \u2014 check their Services permissions.'
+      );
+    }
 
     if (!response.ok) {
       const body = await response.text();
@@ -127,6 +144,6 @@ export default async function handler(req, res) {
       weeks,
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return res.status(502).json({ error: err.message });
   }
 }
