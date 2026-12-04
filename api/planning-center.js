@@ -10,11 +10,12 @@
 //   PCO_CLIENT_SECRET / PCO_SECRET      that token's secret
 //   PCO_SERVICE_TYPE_ID                 optional numeric service type id
 //   PCO_SERVICE_TYPE                    optional service type name (or id)
-// Defaults to the "Sunday Morning" service type when neither is set.
+// Defaults to the Greer services (id 1620967) when neither is set.
 
 const BASE = 'https://api.planningcenteronline.com/services/v2';
 const MAX_WEEKS = 12;
-const DEFAULT_SERVICE_TYPE = 'Sunday Morning';
+// Greer 9:00am & 10:45am Service. Override with PCO_SERVICE_TYPE_ID.
+const DEFAULT_SERVICE_TYPE = '1620967';
 
 function envFirst(names) {
   for (const name of names) {
@@ -97,9 +98,11 @@ export default async function handler(req, res) {
       types.find((t) => t.attributes.name.toLowerCase().includes(wanted));
 
     if (!match) {
-      const names = types.map((t) => t.attributes.name + ' (id ' + t.id + ')');
+      const names = types.map((t) => t.attributes.name.trim() + ' (id ' + t.id + ')');
+      const shown = names.slice(0, 10).join(', ');
+      const extra = names.length > 10 ? ' and ' + (names.length - 10) + ' more' : '';
       const err = new Error(
-        'Service type "' + SERVICE_REF + '" was not found. Add PCO_SERVICE_TYPE_ID with one of: ' + names.join(', ') + '.'
+        'Service type "' + SERVICE_REF + '" was not found. Set PCO_SERVICE_TYPE_ID to one of: ' + shown + extra + '.'
       );
       err.available = types.map((t) => t.attributes.name);
       throw err;
