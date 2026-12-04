@@ -1,0 +1,56 @@
+{
+  "serviceType": "Sunday Morning",
+  "generatedAt": "2026-12-04T00:00:00Z",
+  "source": "seed",
+  "weeks": [
+    {
+      "id": "2026-12-20",
+      "date": "2026-12-20",
+      "title": "Sunday Morning",
+      "serviceType": "Sunday Morning",
+      "songs": [
+        { "track": 1, "title": "Hark The Herald Angels Sing" },
+        { "track": 2, "title": "Abide" },
+        { "track": 3, "title": "O Holy Night" },
+        { "track": 4, "title": "Joy To The World" }
+      ]
+    },
+    {
+      "id": "2026-12-13",
+      "date": "2026-12-13",
+      "title": "Sunday Morning",
+      "serviceType": "Sunday Morning",
+      "songs": [
+        { "track": 1, "title": "O Come All Ye Faithful (His Name Shall Be)" },
+        { "track": 2, "title": "King Of Kings" },
+        { "track": 3, "title": "What a Worthy Name" },
+        { "track": 4, "title": "Silent Night" }
+      ]
+    },
+    {
+      "id": "2026-12-06",
+      "date": "2026-12-06",
+      "title": "Sunday Morning",
+      "serviceType": "Sunday Morning",
+      "songs": [
+        { "track": 1, "title": "Hark The Herald Angels Sing" },
+        { "track": 2, "title": "Jesus Be The Name" },
+        { "track": 3, "title": "Abide" },
+        { "track": 4, "title": "What a Worthy Name" },
+        { "track": 5, "title": "O Come All Ye Faithful (His Name Shall Be)" },
+        { "track": 6, "title": "King Of Kings" }
+      ]
+    },
+    {
+      "id": "2026-11-29",
+      "date": "2026-11-29",
+      "title": "Sunday Morning",
+      "serviceType": "Sunday Morning",
+      "songs": [
+        { "track": 1, "title": "King Of Kings" },
+        { "track": 2, "title": "Abide" },
+        { "track": 3, "title": "Great Are You Lord" }
+      ]
+    }
+  ]
+}

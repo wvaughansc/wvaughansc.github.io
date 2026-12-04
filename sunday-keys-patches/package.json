@@ -1,0 +1,10 @@
+{
+  "name": "sunday-keys-patches",
+  "private": true,
+  "type": "module",
+  "description": "Sunday Keys Patches — Grace Church Greer",
+  "scripts": {
+    "sync": "node scripts/sync-planning-center.mjs",
+    "serve": "python3 -m http.server 3000"
+  }
+}
