@@ -4,15 +4,25 @@
 // Sunday Keys builder can show the songs for whichever week is selected.
 //
 // Credentials live in the project environment (Vercel → Settings →
-// Environment Variables), never in the page:
-//   PCO_APP_ID        Personal Access Token client_id (username for Basic auth)
-//   PCO_SECRET        the same token's secret (password for Basic auth)
-//   PCO_SERVICE_TYPE  optional, default "Sunday Morning" (name or id)
-//   PCO_WEEKS_BACK    optional, default 2
-//   PCO_WEEKS_AHEAD   optional, default 8
+// Environment Variables), never in the page. Names match the ones used by
+// notion-sync's deploy workflow, with the older names accepted too:
+//   PCO_CLIENT_ID / PCO_APP_ID          Personal Access Token client_id
+//   PCO_CLIENT_SECRET / PCO_SECRET      that token's secret
+//   PCO_SERVICE_TYPE_ID                 optional numeric service type id
+//   PCO_SERVICE_TYPE                    optional service type name (or id)
+// Defaults to the "Sunday Morning" service type when neither is set.
 
 const BASE = 'https://api.planningcenteronline.com/services/v2';
 const MAX_WEEKS = 12;
+const DEFAULT_SERVICE_TYPE = 'Sunday Morning';
+
+function envFirst(names) {
+  for (const name of names) {
+    const value = (process.env[name] || '').trim();
+    if (value) return value;
+  }
+  return '';
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -23,20 +33,17 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const rawAppId = process.env.PCO_APP_ID || '';
-  const rawSecret = process.env.PCO_SECRET || '';
-  const APP_ID = rawAppId.trim();
-  const SECRET = rawSecret.trim();
-  const wasTrimmed = rawAppId !== APP_ID || rawSecret !== SECRET;
+  const APP_ID = envFirst(['PCO_APP_ID', 'PCO_CLIENT_ID']);
+  const SECRET = envFirst(['PCO_SECRET', 'PCO_CLIENT_SECRET']);
+  const SERVICE_REF = envFirst(['PCO_SERVICE_TYPE_ID', 'PCO_SERVICE_TYPE']) || DEFAULT_SERVICE_TYPE;
 
-  const SERVICE_TYPE = process.env.PCO_SERVICE_TYPE || 'Sunday Morning';
   const WEEKS_BACK = Number(process.env.PCO_WEEKS_BACK ?? 2);
   const WEEKS_AHEAD = Number(process.env.PCO_WEEKS_AHEAD ?? 8);
 
   if (!APP_ID || !SECRET) {
     return res.status(500).json({
       error:
-        'Planning Center is not configured. Add PCO_APP_ID and PCO_SECRET to the environment variables.',
+        'Planning Center is not configured. Add PCO_CLIENT_ID and PCO_CLIENT_SECRET (or PCO_APP_ID and PCO_SECRET) to the environment variables.',
     });
   }
 
@@ -54,8 +61,7 @@ export default async function handler(req, res) {
 
     if (response.status === 401) {
       throw new Error(
-        'Planning Center rejected the credentials (401). PCO_APP_ID must be the client_id of a Personal Access Token and PCO_SECRET that same token\u2019s secret.' +
-          (wasTrimmed ? ' Surrounding whitespace was trimmed from the values.' : '')
+        'Planning Center rejected the credentials (401). PCO_CLIENT_ID must be the client_id of a Personal Access Token and PCO_CLIENT_SECRET that same token\u2019s secret.'
       );
     }
 
@@ -65,11 +71,40 @@ export default async function handler(req, res) {
       );
     }
 
+    if (response.status === 404 && path.startsWith('/service_types/')) {
+      throw new Error(
+        'Planning Center has no service type with id "' + SERVICE_REF + '". Check PCO_SERVICE_TYPE_ID.'
+      );
+    }
+
     if (!response.ok) {
       const body = await response.text();
       throw new Error('Planning Center ' + response.status + ': ' + body.slice(0, 200));
     }
     return response.json();
+  }
+
+  async function resolveServiceType() {
+    if (/^\d+$/.test(SERVICE_REF)) {
+      const { data } = await pco('/service_types/' + SERVICE_REF);
+      return data;
+    }
+
+    const { data: types } = await pco('/service_types', { per_page: 100 });
+    const wanted = SERVICE_REF.toLowerCase();
+    const match =
+      types.find((t) => t.attributes.name.trim().toLowerCase() === wanted) ||
+      types.find((t) => t.attributes.name.toLowerCase().includes(wanted));
+
+    if (!match) {
+      const names = types.map((t) => t.attributes.name + ' (id ' + t.id + ')');
+      const err = new Error(
+        'Service type "' + SERVICE_REF + '" was not found. Add PCO_SERVICE_TYPE_ID with one of: ' + names.join(', ') + '.'
+      );
+      err.available = types.map((t) => t.attributes.name);
+      throw err;
+    }
+    return match;
   }
 
   function planDate(plan) {
@@ -81,18 +116,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { data: types } = await pco('/service_types', { per_page: 100 });
-    const wanted = SERVICE_TYPE.trim().toLowerCase();
-    const type =
-      types.find((t) => t.attributes.name.trim().toLowerCase() === wanted) ||
-      types.find((t) => t.attributes.name.toLowerCase().includes(wanted));
-
-    if (!type) {
-      return res.status(404).json({
-        error: 'Service type "' + SERVICE_TYPE + '" was not found in Planning Center.',
-        serviceTypes: types.map((t) => t.attributes.name),
-      });
-    }
+    const type = await resolveServiceType();
 
     const { data: plans } = await pco('/service_types/' + type.id + '/plans', { per_page: 100 });
 
@@ -140,10 +164,15 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=300');
     return res.status(200).json({
       serviceType: type.attributes.name,
+      serviceTypeId: type.id,
       generatedAt: new Date().toISOString(),
       weeks,
     });
   } catch (err) {
-    return res.status(502).json({ error: err.message });
+    const status = err.available ? 404 : 502;
+    return res.status(status).json({
+      error: err.message,
+      ...(err.available ? { serviceTypes: err.available } : {}),
+    });
   }
 }
