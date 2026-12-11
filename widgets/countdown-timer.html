@@ -215,6 +215,18 @@ function formatCountdown(target) {
     return "future";
 }
 
+// Project titles come from the Notion API, so escape them before they are
+// interpolated into each tile.
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    }[ch]));
+}
+
 async function render() {
     const grid = document.getElementById("grid");
     const status = document.getElementById("status");
@@ -247,7 +259,7 @@ async function render() {
         tile.className = `tile ${deadlineClass}`;
 
         tile.innerHTML = `
-            <div class="title">${title}</div>
+            <div class="title">${escapeHtml(title)}</div>
             <div class="date">
                 ${date ? date.toLocaleDateString() : "No date set"}
             </div>
