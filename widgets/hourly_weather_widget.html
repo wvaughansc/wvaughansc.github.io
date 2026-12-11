@@ -62,6 +62,16 @@ body { margin: 0; padding: 0; }
 const LAT = 34.9379;
 const LON = -82.2962;
 
+// Values below come from api.open-meteo.com; escape before interpolating.
+const escapeHtml = value =>
+  String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[ch]));
+
 const weatherCodeToIcon = code => {
   if ([0].includes(code)) return "ti ti-sun";
   if ([1,2].includes(code)) return "ti ti-cloud-sun";
@@ -112,10 +122,10 @@ async function loadWeather() {
 
             return `
             <div class="hour-card">
-                <div class="hour-time">${time}${ampm}</div>
-                <div class="hour-temp">${item.temp}&deg;</div>
-                <i class="hour-icon ${item.icon}"></i>
-                <div class="hour-precip">${item.precip}%</div>
+                <div class="hour-time">${escapeHtml(time)}${escapeHtml(ampm)}</div>
+                <div class="hour-temp">${escapeHtml(item.temp)}&deg;</div>
+                <i class="hour-icon ${escapeHtml(item.icon)}"></i>
+                <div class="hour-precip">${escapeHtml(item.precip)}%</div>
             </div>
             `;
 
