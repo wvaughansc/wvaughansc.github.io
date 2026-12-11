@@ -187,6 +187,17 @@
     const doy = d => Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
     const time = d => new Date(d).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 
+    // Forecast values come from api.open-meteo.com; escape before interpolating.
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+    }
+
     function icon(c) {
       if (c == 0) return '☀️';
       if ([1, 2].includes(c)) return '🌤️';
@@ -226,8 +237,8 @@
         let forecast = '';
         data.daily.time.forEach((t, i) => {
           forecast += `<div class="forecast-day">
-            <div>${new Date(t).toLocaleDateString('en-US', {weekday: 'short'})}</div>
-            <div>${icon(data.daily.weather_code[i])}</div>
+            <div>${escapeHtml(new Date(t).toLocaleDateString('en-US', {weekday: 'short'}))}</div>
+            <div>${escapeHtml(icon(data.daily.weather_code[i]))}</div>
             <div><b>${Math.round(data.daily.temperature_2m_max[i])}°</b></div>
             <div>${Math.round(data.daily.temperature_2m_min[i])}°</div>
           </div>`;
@@ -247,8 +258,8 @@
                 </div>
               </div>
               <div class="right-panel">
-                <div><div class="info-label">Sunrise</div><div class="info-value">${time(data.daily.sunrise[0])}</div></div>
-                <div><div class="info-label">Sunset</div><div class="info-value">${time(data.daily.sunset[0])}</div></div>
+                <div><div class="info-label">Sunrise</div><div class="info-value">${escapeHtml(time(data.daily.sunrise[0]))}</div></div>
+                <div><div class="info-label">Sunset</div><div class="info-value">${escapeHtml(time(data.daily.sunset[0]))}</div></div>
                 <div><div class="info-label">Moon</div><div class="info-value">${me}</div></div>
                 <div><div class="info-label">Temp</div><div class="info-value">${Math.round(data.current.temperature_2m)}°F</div></div>
               </div>
