@@ -160,7 +160,7 @@
       } catch (err) {
         console.error('Weather fetch error:', err);
 
-        loadingEl.innerHTML = `Error: ${err.message}`;
+        loadingEl.textContent = `Error: ${err.message}`;
         loadingEl.style.fontSize = '12px';
         loadingEl.style.color = '#a1a1a6';
       }
