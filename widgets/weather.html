@@ -190,6 +190,18 @@
             return '🌡️';
         }
 
+        // Weather values come from api.weather.gov, so escape them before they
+        // are interpolated into the widget markup.
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+        }
+
         async function getWeather() {
             try {
                 const latitude = 34.891152;
@@ -239,11 +251,11 @@
                     const forecastHTML = dailyForecasts.slice(0, 7).map((period) => {
                         return `
                             <div class="forecast-day">
-                                <div class="forecast-name">${period.name}</div>
+                                <div class="forecast-name">${escapeHtml(period.name)}</div>
                                 <div class="forecast-icon">${getWeatherIcon(period.shortForecast)}</div>
                                 <div class="forecast-temp">
                                     <span class="forecast-high">
-                                        ${period.temperature}°
+                                        ${escapeHtml(period.temperature)}°
                                     </span>
                                 </div>
                             </div>
@@ -265,11 +277,11 @@
 
                                     <div>
                                         <div class="weather-temp">
-                                            ${temp}°
+                                            ${escapeHtml(temp)}°
                                         </div>
 
                                         <div class="weather-condition">
-                                            ${shortForecast}
+                                            ${escapeHtml(shortForecast)}
                                         </div>
                                     </div>
                                 </div>
@@ -279,7 +291,7 @@
                                     <div class="detail-item">
                                         <div class="detail-label">Wind</div>
                                         <div class="detail-value">
-                                            ${windSpeed}
+                                            ${escapeHtml(windSpeed)}
                                         </div>
                                     </div>
 
