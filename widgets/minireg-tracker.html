@@ -231,6 +231,18 @@
   <script>
     let chart = null;
 
+    // setStatus writes markup (the spinner), so anything interpolated into it
+    // has to be escaped first.
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+    }
+
     function setStatus(msg, isError = false) {
       const el = document.getElementById('status');
       el.innerHTML = msg;
@@ -353,7 +365,7 @@
         console.error(err);
 
         setStatus(
-          'Error: ' + err.message,
+          'Error: ' + escapeHtml(err.message),
           true
         );
 
