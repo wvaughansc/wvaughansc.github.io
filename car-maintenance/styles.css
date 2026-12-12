@@ -1,0 +1,592 @@
+:root {
+  --bg: #0e1116;
+  --bg2: #141a22;
+  --panel: #1a212b;
+  --panel2: #212a36;
+  --line: #2c3746;
+  --text: #f4f7fa;
+  --muted: #aab6c4;
+  --red: #ff6f63;
+  --amber: #ffb340;
+  --blue: #74bdff;
+  --green: #57d99a;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding-bottom: env(safe-area-inset-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--blue); }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(14, 17, 22, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+}
+.topbarInner {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 10px 14px 8px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.brandMark { font-size: 14px; }
+
+.cars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cars button {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 10px 8px;
+  min-height: 58px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.cars button strong {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.cars button[aria-pressed="true"] {
+  background: var(--panel2);
+  border-color: #4a6a8c;
+  box-shadow: inset 0 0 0 1px #4a6a8c;
+}
+.cars button[aria-pressed="true"] strong { color: #fff; }
+.cars button .tag {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- layout ---------- */
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 14px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.card h2 { font-size: 17px; }
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.saveNote { font-size: 13px; color: var(--green); }
+
+/* ---------- mileage ---------- */
+.mileageRow { display: flex; gap: 10px; }
+.mileageInput {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 30px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  padding: 10px 14px;
+  height: 62px;
+}
+.mileageInput:focus-visible,
+input:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.mileageMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.dateLabel { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.dateLabel input {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 10px;
+}
+.rate { font-size: 14px; color: var(--muted); }
+
+/* ---------- buttons ---------- */
+button { font: inherit; }
+.primary {
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  background: var(--blue);
+  color: #08111c;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 0 20px;
+  min-height: 52px;
+  cursor: pointer;
+}
+.primary:active { transform: scale(0.99); }
+.ghost {
+  appearance: none;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 12px 16px;
+  min-height: 48px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.danger {
+  appearance: none;
+  background: transparent;
+  border: 1px solid #6b3a37;
+  color: var(--red);
+  border-radius: 12px;
+  padding: 12px 16px;
+  min-height: 48px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.wide { width: 100%; margin-top: 14px; }
+
+/* ---------- schedule ---------- */
+.scheduleBar { display: flex; flex-direction: column; gap: 8px; }
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+}
+.segmented button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 9px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--panel2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px #40566e;
+}
+.scheduleNote { font-size: 14px; color: var(--muted); padding: 0 4px; }
+.scheduleNote b { color: var(--text); font-weight: 600; }
+
+/* ---------- checklist ---------- */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+.summaryText { font-size: 15px; color: var(--muted); }
+.summaryText b { color: var(--text); }
+.summaryBtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.printBtn {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  min-height: 40px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bucket { margin-top: 6px; }
+.bucketHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bucketHead .dot { width: 9px; height: 9px; border-radius: 50%; }
+.bucketHead .n { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.b-red .dot { background: var(--red); }
+.b-red { color: var(--red); }
+.b-amber .dot { background: var(--amber); }
+.b-amber { color: var(--amber); }
+.b-blue .dot { background: var(--blue); }
+.b-blue { color: var(--blue); }
+
+.task {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.b-red + .task, .task.is-red { border-left-color: var(--red); }
+.task.is-amber { border-left-color: var(--amber); }
+.task.is-blue { border-left-color: var(--blue); }
+
+.tick {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 2px solid #48596d;
+  background: var(--bg2);
+  color: transparent;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.tick:active { background: #26313e; }
+.tickInner { pointer-events: none; }
+
+.taskBody { flex: 1 1 auto; min-width: 0; }
+.taskName {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.chip {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.chip.warn { color: var(--amber); border-color: #5d4a24; }
+.dueLine {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.dueLine .sep { color: var(--muted); padding: 0 5px; }
+.dueLine .over { color: var(--red); font-weight: 650; }
+.dueLine .soon { color: var(--amber); font-weight: 650; }
+.subLine { margin-top: 2px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.noteLine { margin-top: 6px; font-size: 13.5px; color: var(--muted); }
+.cost { margin-top: 4px; font-size: 13px; color: var(--muted); }
+
+.empty {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 14px;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+
+/* ---------- details / specs ---------- */
+details.card { padding: 0; }
+details.card > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+}
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary h2 { flex: 1 1 auto; }
+.count { font-size: 14px; color: var(--muted); }
+.chev { color: var(--muted); font-size: 14px; transition: transform 0.15s ease; }
+details[open] > summary .chev { transform: rotate(180deg); }
+details > :not(summary) { padding: 0 16px 16px; }
+
+.specGrid { display: grid; gap: 10px; }
+.spec {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.spec:last-child { border-bottom: 0; padding-bottom: 0; }
+.spec dt { font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.spec dd { margin: 0; font-size: 15.5px; }
+.spec dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15.5px; letter-spacing: 0.02em; }
+.vinRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.vinRow .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 16px; }
+.copyBtn {
+  appearance: none;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 13px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+/* ---------- history ---------- */
+.hist {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.hist:first-of-type { border-top: 0; }
+.histMain { flex: 1 1 auto; min-width: 0; }
+.histName { font-weight: 600; font-size: 15.5px; }
+.histMeta { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.histNote { font-size: 13.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+.histBtns { display: flex; gap: 6px; flex: 0 0 auto; }
+.iconBtn {
+  appearance: none;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 9px;
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 13px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.iconBtn.del { color: var(--red); }
+
+/* ---------- odometer ---------- */
+.odoRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.odoRow:first-child { border-top: 0; }
+.odoRow .odoDate { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
+.odoRow .odoMiles { flex: 1 1 auto; font-weight: 600; }
+.odoRow .odoDiff { color: var(--muted); font-size: 13.5px; }
+
+/* ---------- data / footer ---------- */
+.stmt { font-size: 14.5px; color: var(--muted); margin-top: 6px; }
+.btnRow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.btnRow .ghost { flex: 1 1 0; }
+.tiny { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.foot { padding: 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.foot p { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+/* ---------- dialog ---------- */
+dialog {
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 0;
+  width: min(94vw, 460px);
+  margin: auto;
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.62); }
+#logForm, #logPrintForm { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+#logForm h2, #logPrintForm h2 { font-size: 20px; }
+.dlgTask { font-size: 15px; color: var(--muted); margin-top: -6px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field span { font-size: 13px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.field input {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  padding: 12px;
+  min-height: 50px;
+  width: 100%;
+}
+.radioField { border: 0; padding: 0; margin: 0; }
+.radioField legend {
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.radioRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px;
+  min-height: 50px;
+  font-size: 15.5px;
+  cursor: pointer;
+}
+.radioRow + .radioRow { margin-top: 8px; }
+.radioRow input { width: 20px; height: 20px; accent-color: var(--blue); }
+.dlgActions { display: flex; gap: 8px; margin-top: 4px; }
+.dlgActions .ghost { flex: 0 0 auto; }
+.dlgActions .primary { flex: 1 1 auto; }
+
+/* ---------- maintenance log (print only) ---------- */
+.printLog { display: none; }
+
+@media (min-width: 620px) {
+  .specGrid { grid-template-columns: 1fr 1fr; }
+  .spec:nth-last-child(2) { border-bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* ---------- print: checklist ---------- */
+@media print {
+  body { background: #fff; color: #000; font-size: 12pt; }
+  .topbar, .scheduleBar, main > section:first-of-type, #dataCard, #odoCard,
+  .printBtn, .histBtns, dialog, .foot { display: none !important; }
+  main { max-width: none; padding: 0; gap: 8px; display: block; }
+  .card, .task, .empty {
+    background: #fff;
+    border-color: #bbb;
+    color: #000;
+    break-inside: avoid;
+  }
+  .task { border-left: 3px solid #555; padding: 8px; margin-bottom: 6px; }
+  .tick { border-color: #555; background: #fff; }
+  .summaryText, .summaryText b, .taskName, .dueLine, .dueLine .sep,
+  .subLine, .noteLine, .cost, .histMeta, .bucketHead, .bucketHead .n,
+  .b-red, .b-amber, .b-blue, .chip { color: #000 !important; }
+  .bucketHead .dot { background: #444; }
+  .chip { border-color: #888; }
+  details > :not(summary) { padding: 0 12px 12px; }
+  details > summary { padding: 10px 12px; }
+  a { color: #000; }
+  .printHead { display: block !important; font-size: 11pt; margin-bottom: 6px; }
+}
+.printHead { display: none; }
+
+/* ---------- print: maintenance log ---------- */
+@media print {
+  @page { size: letter; margin: 0.55in; }
+  body.log-print > *:not(#printLog) { display: none !important; }
+  body.log-print .printLog { display: block !important; background: #fff; color: #000; }
+  body.log-print .log-sheet { font-size: 10.5pt; line-height: 1.35; color: #000; }
+  .log-sheet + .log-sheet { break-before: page; page-break-before: always; }
+  .log-sheet h1 { font-size: 16pt; margin: 0; }
+  .log-sheet .log-sub { font-size: 10pt; margin: 2pt 0 0; }
+  .log-sheet .log-vin { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5pt; margin: 3pt 0 0; }
+  .log-sheet .log-meta { font-size: 9.5pt; margin: 7pt 0 0; }
+  .log-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 10pt; }
+  .log-table th, .log-table td {
+    border-bottom: 0.5pt solid #999;
+    padding: 4pt 5pt;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .log-table th {
+    border-bottom: 1pt solid #333;
+    font-size: 8pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .log-table th:nth-child(1) { width: 14%; }
+  .log-table th:nth-child(2) { width: 12%; }
+  .log-table th:nth-child(3) { width: 24%; }
+  .log-table th:nth-child(5) { width: 11%; }
+  .log-table td:nth-child(2), .log-table td:nth-child(5) { text-align: right; }
+  .log-table .c-none { text-align: center; color: #444; }
+  .log-total { margin: 10pt 0 0; font-weight: 700; font-size: 10pt; }
+  .log-table tr, .log-sheet { break-inside: avoid; }
+}
