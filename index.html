@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Will's Workflow Widgets</title>
+    <title>Will's Pages</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -33,6 +33,71 @@
             color: #a0aec0;
             font-size: 1rem;
         }
+        .pages { margin-bottom: 3rem; }
+        .pagesTitle {
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        .pagesSub {
+            color: #a0aec0;
+            font-size: 0.95rem;
+            margin-top: 0.4rem;
+        }
+        .pagesGrid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .pageCard {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            background: linear-gradient(135deg, #24313f 0%, #161d26 100%);
+            border: 1px solid #3d4d61;
+            border-radius: 14px;
+            padding: 1.3rem 1.4rem;
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+        .pageCard:hover {
+            border-color: #3b82f6;
+            transform: translateY(-3px);
+        }
+        .pageKicker {
+            display: block;
+            font-size: 0.7rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #8aa0b8;
+        }
+        .pageCardTitle {
+            display: block;
+            font-size: 1.25rem;
+            font-weight: 650;
+            color: #fff;
+            margin-top: 0.35rem;
+        }
+        .pageCardDesc {
+            display: block;
+            font-size: 0.92rem;
+            color: #c7d3df;
+            line-height: 1.55;
+            margin-top: 0.45rem;
+        }
+        .pageUrl {
+            display: block;
+            margin-top: 0.8rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.82rem;
+            color: #74bdff;
+        }
+        .pagesLinks {
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: #a0aec0;
+        }
+        .pagesLinks a { color: #3b82f6; }
         .widgets-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -123,6 +188,26 @@
 </head>
 <body>
     <div class="container">
+        <section class="pages">
+            <h1 class="pagesTitle">Will's Pages</h1>
+            <p class="pagesSub">Two tools I use every day.</p>
+            <div class="pagesGrid">
+                <a class="pageCard" href="car-maintenance/">
+                    <span class="pageKicker">Garage</span>
+                    <span class="pageCardTitle">Car maintenance</span>
+                    <span class="pageCardDesc">Mileage checklists, service history, printable logs and part numbers for the Tundra and the Odyssey.</span>
+                    <span class="pageUrl">/car-maintenance/</span>
+                </a>
+                <a class="pageCard" href="scripture-journal/">
+                    <span class="pageKicker">Daily reading</span>
+                    <span class="pageCardTitle">Scripture journal</span>
+                    <span class="pageCardDesc">A daily Scripture reading on an old Bible page, with study notes.</span>
+                    <span class="pageUrl">/scripture-journal/</span>
+                </a>
+            </div>
+            <p class="pagesLinks">Part numbers for both cars: <a href="car-maintenance/parts.html">Parts list</a></p>
+        </section>
+
         <header>
             <h1>🎯 Will's Workflow Widgets</h1>
             <p class="tagline">Reduce friction. Stay focused. Protect your margin.</p>
@@ -130,7 +215,7 @@
 
         <div class="widgets-grid">
             <!-- Quick Capture -->
-            <a href="quick-capture.html" class="widget-card">
+            <a href="widgets/quick-capture.html" class="widget-card">
                 <div class="widget-icon">📋</div>
                 <div class="widget-title">Quick Capture</div>
                 <p class="widget-description">5 buttons for ARIA shorthand routing. Capture Todd agenda, Kala notes, tasks, prayer requests, and deferrals in one click.</p>
@@ -150,7 +235,7 @@
             </a>
 
             <!-- Sunday Reset -->
-            <a href="sunday-reset.html" class="widget-card">
+            <a href="widgets/sunday-reset.html" class="widget-card">
                 <div class="widget-icon">🕊️</div>
                 <div class="widget-title">Sunday Reset</div>
                 <p class="widget-description">Structured reflection ritual for Sunday evenings. 3 wins, what was hard, top 3 priorities, one thing to protect. Saves locally.</p>
@@ -170,7 +255,7 @@
             </a>
 
             <!-- Outfit Picker -->
-            <a href="outfit-picker.html" class="widget-card">
+            <a href="widgets/outfit-picker.html" class="widget-card">
                 <div class="widget-icon">👔</div>
                 <div class="widget-title">Outfit Picker</div>
                 <p class="widget-description">Pick temperature + day type. Get your outfit with anchors from your known pieces. Zero decision fatigue.</p>
