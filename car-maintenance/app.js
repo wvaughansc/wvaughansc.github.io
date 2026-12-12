@@ -517,7 +517,10 @@
     var items = allItems().filter(function (x) { return x.status; });
     var due = items.filter(function (x) { return x.status === 'overdue' || x.status === 'duenow'; });
     var coming = items.filter(function (x) { return x.status === 'upcoming'; });
-    function byKey(a, b) { return sortKey(a) - sortKey(b); }
+    function byKey(a, b) {
+      function rank(x) { return x.status === 'overdue' ? 0 : x.status === 'upcoming' ? 2 : 1; }
+      return rank(a) - rank(b) || sortKey(a) - sortKey(b);
+    }
     due.sort(byKey);
     coming.sort(byKey);
 

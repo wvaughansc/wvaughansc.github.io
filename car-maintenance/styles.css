@@ -313,10 +313,10 @@ button { font: inherit; }
   padding: 12px;
 }
 .row.is-overdue { border-color: var(--orange); }
-.row.is-coming { background: var(--dim); border-color: #22262B; }
-.row.is-coming .rowName { color: var(--muted); }
-.row.is-coming .rowNote { color: var(--faint); }
-.row.is-coming .srcLbl { color: var(--faint); }
+.row.is-upcoming { background: var(--dim); border-color: #22262B; }
+.row.is-upcoming .rowName { color: var(--muted); }
+.row.is-upcoming .rowNote { color: var(--faint); }
+.row.is-upcoming .srcLbl { color: var(--faint); }
 
 .tick {
   appearance: none;
@@ -340,7 +340,7 @@ button { font: inherit; }
 }
 .tick:active .box { background: rgba(255, 122, 26, 0.22); }
 .row.is-due .tick .box { border-color: var(--text); }
-.row.is-coming .tick .box { border-color: #4A4F55; }
+.row.is-upcoming .tick .box { border-color: #4A4F55; }
 
 .rowMain { min-width: 0; }
 .rowName {
@@ -708,12 +708,12 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
   }
   .row.is-overdue { border: 1.5pt solid #000 !important; }
   .rowName, .rowDetail, .rowNote, .srcLbl, .rowNum, .rowUnit, .rowDate,
-  .row.is-coming .rowName, .row.is-coming .rowNote, .row.is-coming .srcLbl {
+  .row.is-upcoming .rowName, .row.is-upcoming .rowNote, .row.is-upcoming .srcLbl {
     color: #000 !important;
   }
   .rowName { font-size: 10.5pt; }
   .rowDetail, .rowNote { font-size: 9pt; }
-  .tick .box, .row.is-due .tick .box, .row.is-coming .tick .box { border-color: #555 !important; }
+  .tick .box, .row.is-due .tick .box, .row.is-upcoming .tick .box { border-color: #555 !important; }
   .printHead { display: block !important; font-size: 10pt; margin-bottom: 6pt; }
   a { color: #000; }
 }
@@ -752,4 +752,14 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
   .log-table .c-none { text-align: center; color: #444; }
   .log-total { margin: 10pt 0 0; font-weight: 700; font-size: 10pt; }
   .log-table tr, .log-sheet { break-inside: avoid; }
+}
+
+/* empty states in history and odometer */
+.empty {
+  background: var(--dim);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  color: var(--muted);
+  font-size: 13px;
 }
