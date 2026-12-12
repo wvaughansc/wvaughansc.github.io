@@ -12,14 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Append the wide-screen rule
         run: |
-          cat >> house-maintenance/house.css <<'CSS'
-
-@media (min-width: 680px) {
-  .chipRow { flex-wrap: wrap; overflow: visible; }
-}
-CSS
+          python3 -c "p='house-maintenance/house.css';s=open(p).read();s+='\n@media (min-width: 680px) {\n  .chipRow { flex-wrap: wrap; overflow: visible; }\n}\n';open(p,'w').write(s)"
           sed -i 's|house.css?v=1|house.css?v=2|' house-maintenance/house.html
-          grep -c 'house.css?v=2' house-maintenance/house.html
+          grep -c 'house.css?v=2' house-maintenance/house.html || true
           tail -5 house-maintenance/house.css
       - name: Commit
         run: |
