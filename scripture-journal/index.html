@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scripture Journal</title>
+<meta name="description" content="A daily reading of Scripture in the New Living Translation, with study notes: connections, themes and interpretations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23f2e6cc'/%3E%3Cpath d='M6 8h9c.6 0 1 .4 1 1v16c0-.6-.4-1-1-1H6z' fill='%238e2f20'/%3E%3Cpath d='M26 8h-9c-.6 0-1 .4-1 1v16c0-.6.4-1 1-1h9z' fill='%232b2018'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=9">
+</head>
+<body>
+<main class="leaf" id="leaf">
+
+  <header class="runninghead">
+    <span>Scripture Journal</span>
+    <span id="running-ref"></span>
+  </header>
+
+  <div class="toolbar">
+    <form class="tool" id="plan-form" autocomplete="off">
+      <span class="tool__label">Reading plan</span>
+      <select id="plan-book" aria-label="Book for the reading plan"></select>
+      <button class="tool__button" type="submit">Begin</button>
+      <span class="tool__hint" id="plan-hint">One chapter a day, starting today.</span>
+    </form>
+    <form class="tool" id="lookup-form" autocomplete="off">
+      <span class="tool__label">Look up</span>
+      <select id="lookup-book" aria-label="Book to look up"></select>
+      <input id="lookup-chapter" class="tool__num" type="number" min="1" inputmode="numeric" aria-label="Chapter" placeholder="ch.">
+      <input id="lookup-verses" class="tool__verses" type="text" aria-label="Verses, for example 4-9" placeholder="verses">
+      <button class="tool__button" type="submit">Show</button>
+    </form>
+  </div>
+
+  <p class="statusline" id="statusline"></p>
+
+  <section class="lection" aria-labelledby="reading-title">
+    <p class="kicker" id="reading-date">The reading for this day</p>
+    <h1 class="lection__book" id="reading-title"></h1>
+    <p class="lection__chapter">
+      <span class="numeral" id="reading-numeral"></span>
+      <span class="lection__detail" id="reading-detail"></span>
+    </p>
+    <p class="lection__subhead" id="reading-subhead"></p>
+  </section>
+
+  <section class="textblock" id="section-text" aria-label="The chapter">
+    <p class="textscreen" id="text-state">The text is loading&hellip;</p>
+    <div class="verses" id="verse-text"></div>
+  </section>
+
+  <section id="section-overview" aria-labelledby="h-overview" hidden>
+    <h2 class="sectionhead" id="h-overview"><span>Chapter Overview</span></h2>
+    <dl id="chapter-overview" class="overview"></dl>
+    <p class="credit" id="overview-credit"></p>
+  </section>
+
+  <section id="section-notes" aria-labelledby="h-notes">
+    <h2 class="sectionhead" id="h-notes"><span>Study Notes</span></h2>
+    <p class="textscreen" id="notes-state">The notes are loading&hellip;</p>
+    <p class="textscreen" id="notes-empty" hidden></p>
+    <div id="study-notes" class="studynotes" hidden></div>
+  </section>
+
+  <section id="section-about" hidden>
+    <details class="about">
+      <summary>About this book</summary>
+      <div id="book-intro" class="bookintro"></div>
+    </details>
+  </section>
+
+  <div class="ornament" aria-hidden="true"><span>&#10086;</span></div>
+
+  <footer class="colophon">
+    <p class="credit" id="credit"></p>
+    <p class="credit" id="notes-credit"></p>
+    <p id="colophon">Read, one chapter a day.</p>
+    <p class="imprint">&#10086;</p>
+  </footer>
+
+  <noscript>
+    <p class="noscript">This page needs JavaScript to show the reading for the day.</p>
+  </noscript>
+</main>
+
+<script src="books.js?v=9"></script>
+<script src="study.js?v=9"></script>
+<script src="nlt.js?v=9"></script>
+<script src="app.js?v=9"></script>
+</body>
+</html>
