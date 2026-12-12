@@ -1,0 +1,35 @@
+name: Chips patch
+on:
+  push:
+    paths:
+      - '.github/chips.txt'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Append the wide-screen rule
+        run: |
+          cat >> house-maintenance/house.css <<'CSS'
+
+@media (min-width: 680px) {
+  .chipRow { flex-wrap: wrap; overflow: visible; }
+}
+CSS
+          sed -i 's|house.css?v=1|house.css?v=2|' house-maintenance/house.html
+          grep -c 'house.css?v=2' house-maintenance/house.html
+          tail -5 house-maintenance/house.css
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Let the filter chips wrap on wide screens"
+          git push
+      - name: Clean up
+        run: |
+          git rm -q .github/chips.txt .github/workflows/chips.yml
+          git commit -m "Remove the one-off helper"
+          git push
