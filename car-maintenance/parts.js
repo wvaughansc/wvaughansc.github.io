@@ -16,7 +16,7 @@
       tab: '2013 Tundra',
       name: '2013 Toyota Tundra',
       detail: '4.6L V8 · 2WD · Double Cab',
-      vin: '5TFRM5F17DX055907',
+      vin: '',
       parts: [
         /* Engine */
         ['Engine', 'Serpentine drive belt', '90916-A2033', 'Runs the alternator and A/C. Inspect at 60,000 mi, then every 15,000; replace if cracked.'],
@@ -67,7 +67,7 @@
       tab: '2012 Odyssey',
       name: '2012 Honda Odyssey',
       detail: '3.5L V6 · Touring Elite',
-      vin: '5FNRL5H98CB024809',
+      vin: '',
       parts: [
         /* Engine */
         ['Engine', 'Timing belt', '14400-RCA-A01', 'Minder code 4, about 105,000 mi. Replace the water pump and tensioner at the same time.'],
@@ -118,6 +118,17 @@
   };
 
   var ORDER = ['tundra', 'odyssey'];
+
+  /* The VIN comes from the password gate, not this file. */
+  (function applyVault() {
+    var v = null;
+    try {
+      var raw = localStorage.getItem('carVault.v1') || sessionStorage.getItem('carVault.v1') || '';
+      v = raw ? JSON.parse(raw) : null;
+    } catch (e) { v = null; }
+    if (!v) return;
+    ORDER.forEach(function (id) { if (v[id] && v[id].vin) CARS[id].vin = v[id].vin; });
+  })();
   var $ = function (id) { return document.getElementById(id); };
 
   function load() {
@@ -180,7 +191,7 @@
   function render() {
     var car = CARS[carId];
     renderTabs();
-    $('vinLine').textContent = car.name + ' · VIN ' + car.vin;
+    $('vinLine').textContent = car.name + (car.vin ? ' · VIN ' + car.vin : '');
 
     var map = itemsFor(car);
     var html = '';

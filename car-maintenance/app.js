@@ -18,8 +18,8 @@
       name: '2013 Toyota Tundra',
       year: '2013',
       detail: '4.6L V8 · 2WD · Double Cab',
-      tag: '221DQH',
-      vin: '5TFRM5F17DX055907',
+      tag: '',
+      vin: '',
       severe: 'Mostly short trips under 5 miles, towing, heavy loads, long idling, or dusty roads.',
       specs: [
         ['Engine', '4.6L V8, 1UR-FE'],
@@ -30,8 +30,7 @@
         ['Front rotors', '13.9 in (354 mm)'],
         ['Rear rotors', '13.6 in (345 mm)'],
         ['Lug pattern', '5 lug'],
-        ['Coolant', 'Toyota Super Long Life, 50/50 premix'],
-        ['Tag', '221DQH']
+        ['Coolant', 'Toyota Super Long Life, 50/50 premix']
       ],
       tasks: [
         {
@@ -123,7 +122,7 @@
       year: '2012',
       detail: '3.5L V6 · Touring Elite · 6-speed automatic',
       tag: '',
-      vin: '5FNRL5H98CB024809',
+      vin: '',
       severe: 'Mostly short trips, towing, stop-and-go traffic, dust or soot in the air, or very hot or very cold weather.',
       specs: [
         ['Engine', '3.5L V6, J35Z8'],
@@ -209,6 +208,22 @@
   };
 
   var CAR_ORDER = ['tundra', 'odyssey'];
+
+  /* VIN and tag are not in this file. The password gate decrypts them into
+     localStorage or sessionStorage as carVault.v1, and we read them here. */
+  (function applyVault() {
+    var v = null;
+    try {
+      var raw = localStorage.getItem('carVault.v1') || sessionStorage.getItem('carVault.v1') || '';
+      v = raw ? JSON.parse(raw) : null;
+    } catch (e) { v = null; }
+    if (!v) return;
+    CAR_ORDER.forEach(function (id) {
+      if (!v[id]) return;
+      if (v[id].vin) CARS[id].vin = v[id].vin;
+      if (typeof v[id].tag === 'string') CARS[id].tag = v[id].tag;
+    });
+  })();
 
   /* ===================================================================== */
   /* State                                                                  */
@@ -409,7 +424,7 @@
     var tagEl = $('carTag');
     if (d.tag) { tagEl.textContent = d.tag; tagEl.hidden = false; }
     else { tagEl.textContent = ''; tagEl.hidden = true; }
-    $('carSub').textContent = d.detail + ' · VIN ' + d.vin;
+    $('carSub').textContent = d.detail + (d.vin ? ' · VIN ' + d.vin : '');
     $('carTabs').innerHTML = CAR_ORDER.map(function (id) {
       var cd = CARS[id], c = state.cars[id], on = id === ui.car;
       var mi = c.mileage ? fmtNum(c.mileage) + ' mi' : 'no mileage';
@@ -547,10 +562,15 @@
       var cls = /Tag|VIN/.test(s[0]) ? ' class="mono"' : '';
       return '<div class="spec"><dt>' + esc(s[0]) + '</dt><dd' + cls + '>' + esc(s[1]) + '</dd></div>';
     }).join('');
-    $('specsBody').innerHTML = '<dl class="specGrid">' + rows +
-      '<div class="spec" style="grid-column:1/-1"><dt>VIN</dt>' +
-      '<dd><div class="vinRow"><span class="mono" id="vinText">' + esc(d.vin) + '</span>' +
-      '<button type="button" class="copyBtn" data-action="copy-vin">Copy</button></div></dd></div>' +
+    var tagRow = d.tag
+      ? '<div class="spec"><dt>Tag</dt><dd class="mono">' + esc(d.tag) + '</dd></div>'
+      : '';
+    var vinRow = d.vin
+      ? '<div class="spec" style="grid-column:1/-1"><dt>VIN</dt>' +
+        '<dd><div class="vinRow"><span class="mono" id="vinText">' + esc(d.vin) + '</span>' +
+        '<button type="button" class="copyBtn" data-action="copy-vin">Copy</button></div></dd></div>'
+      : '';
+    $('specsBody').innerHTML = '<dl class="specGrid">' + rows + tagRow + vinRow +
       '</dl>';
   }
 
