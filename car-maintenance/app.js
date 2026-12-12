@@ -403,13 +403,19 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
-  function renderTabs() {
+  function renderCarHead() {
+    var d = def();
+    $('carName').textContent = d.name;
+    var tagEl = $('carTag');
+    if (d.tag) { tagEl.textContent = d.tag; tagEl.hidden = false; }
+    else { tagEl.textContent = ''; tagEl.hidden = true; }
+    $('carSub').textContent = d.detail + ' · VIN ' + d.vin;
     $('carTabs').innerHTML = CAR_ORDER.map(function (id) {
-      var d = CARS[id], c = state.cars[id], on = id === ui.car;
+      var cd = CARS[id], c = state.cars[id], on = id === ui.car;
       var mi = c.mileage ? fmtNum(c.mileage) + ' mi' : 'no mileage';
       return '<button type="button" data-car="' + id + '" aria-pressed="' + on + '">' +
-        '<strong>' + esc(d.year + ' ' + d.short) + '</strong>' +
-        '<span class="tag">' + esc(d.tag || d.detail.split('·')[0].trim()) + ' · ' + mi + '</span>' +
+        '<strong>' + esc(cd.year + ' ' + cd.short) + '</strong>' +
+        '<span>' + esc(cd.tag || cd.detail.split('·')[0].trim()) + ' · ' + mi + '</span>' +
         '</button>';
     }).join('');
   }
@@ -417,6 +423,7 @@
   function renderMileage() {
     var c = car();
     if (document.activeElement !== $('mileageInput')) $('mileageInput').value = c.mileage || '';
+    $('mileageBig').textContent = c.mileage ? fmtNum(c.mileage) : '0';
     $('mileageDate').value = c.mileageDate || todayISO();
     $('mileageRate').textContent = rateText(c);
   }
@@ -448,19 +455,10 @@
       'If you only do it sometimes, keep Normal. ' + esc(extra);
   }
 
-  function dueText(item) {
-    var bits = [];
-    if (item.task.once) return 'Open item — tick when done';
-    if (item.dueMiles != null) bits.push('Next at ' + fmtNum(item.dueMiles) + ' mi');
-    if (item.dueDate) bits.push(fmtMonthYear(item.dueDate));
-    if (!bits.length) return 'No interval';
-    return bits.join(' <span class="sep">·</span> ');
-  }
-
-  function subText(item) {
+  function detailText(item) {
     var t = item.task, iv = intervals(t, car().schedule), bits = [];
-    if (item.task.once) {
-      bits.push('One-time item');
+    if (t.once) {
+      bits.push('one-time item');
     } else {
       var every = [];
       if (iv.miles) every.push(fmtNum(iv.miles) + ' mi');
@@ -471,81 +469,72 @@
           (t.firstMonths ? ' / ' + t.firstMonths + ' mo' : '') + ', then ' + line;
       }
       bits.push(line || 'no interval');
+      if (item.dueMiles != null) bits.push('next ' + fmtNum(item.dueMiles) + ' mi');
     }
-    if (item.miLeft != null) {
-      var n = Math.abs(item.miLeft);
-      bits.push(item.miLeft < 0 ? fmtNum(n) + ' mi past' : fmtNum(n) + ' mi to go');
-    }
-    if (item.days != null) {
-      var d = Math.abs(item.days);
-      bits.push(item.days < 0 ? d + ' days past' : 'in ' + d + ' days');
-    }
-    if (item.last) bits.push('last ' + fmtNum(item.last.miles) + ' mi on ' + fmtMonthYear(item.last.date));
-    return bits.join(' · ');
+    if (t.cost) bits.push(t.cost);
+    return esc(bits.join(' · '));
   }
 
-  function taskCard(item, tone) {
+  function sideText(item) {
+    var t = item.task, html = '';
+    if (!t.once && item.miLeft != null) {
+      html += '<span class="rowNum">' + fmtNum(Math.abs(item.miLeft)) + '</span>' +
+        '<span class="rowUnit">' + (item.miLeft < 0 ? 'mi past' : 'mi to go') + '</span>';
+    }
+    if (item.dueDate) html += '<span class="rowDate">' + fmtMonthYear(item.dueDate) + '</span>';
+    if (!html) html = '<span class="rowNum">—</span><span class="rowUnit">open</span>';
+    return html;
+  }
+
+  function taskCard(item) {
     var t = item.task;
-    var chips = '<span class="chip">' + esc(t.src) + '</span>';
-    if (item.noRecord) chips += '<span class="chip warn">no record</span>';
-    if (t.warning) chips += '<span class="chip warn">not a published interval</span>';
+    var cls = 'row is-' + (item.status === 'duenow' ? 'due' : item.status);
+    var labels = '';
+    if (item.noRecord) labels += '<span class="tagLbl">No record</span>';
+    if (t.warning) labels += '<span class="tagLbl">Not a published interval</span>';
 
-    var cost = t.cost ? '<div class="cost">Parts: ' + esc(t.cost) + '</div>' : '';
-    var note = t.note ? '<div class="noteLine">' + esc(t.note) + '</div>' : '';
-    var sevNote = (car().schedule === 'severe' && t.sevNote) ? '<div class="noteLine">' + esc(t.sevNote) + '</div>' : '';
+    var note = t.note ? '<div class="rowNote">' + esc(t.note) + '</div>' : '';
+    if (car().schedule === 'severe' && t.sevNote) {
+      note += '<div class="rowNote">' + esc(t.sevNote) + '</div>';
+    }
 
-    return '<article class="task is-' + tone + '">' +
+    return '<article class="' + cls + '">' +
       '<button type="button" class="tick" data-action="tick" data-task="' + esc(t.id) + '" ' +
         'role="checkbox" aria-checked="false" aria-label="Mark ' + esc(t.name) + ' done">' +
-        '<span class="tickInner" aria-hidden="true">✓</span></button>' +
-      '<div class="taskBody">' +
-        '<div class="taskName">' + esc(t.name) + chips + '</div>' +
-        '<div class="dueLine">' + dueText(item) + '</div>' +
-        '<div class="subLine">' + esc(subText(item)) + '</div>' +
-        note + sevNote + cost +
-      '</div></article>';
+        '<span class="box" aria-hidden="true"></span></button>' +
+      '<div class="rowMain">' +
+        '<div class="rowName">' + esc(t.name) +
+          (t.src ? '<span class="srcLbl">' + esc(t.src) + '</span>' : '') + labels +
+        '</div>' +
+        '<div class="rowDetail">' + detailText(item) + '</div>' +
+        note +
+      '</div>' +
+      '<div class="rowSide">' + sideText(item) + '</div>' +
+    '</article>';
   }
 
   function renderChecklist() {
     var items = allItems().filter(function (x) { return x.status; });
-    var groups = { overdue: [], duenow: [], upcoming: [] };
-    items.forEach(function (x) { groups[x.status].push(x); });
-    Object.keys(groups).forEach(function (k) { groups[k].sort(function (a, b) { return sortKey(a) - sortKey(b); }); });
+    var due = items.filter(function (x) { return x.status === 'overdue' || x.status === 'duenow'; });
+    var coming = items.filter(function (x) { return x.status === 'upcoming'; });
+    function byKey(a, b) { return sortKey(a) - sortKey(b); }
+    due.sort(byKey);
+    coming.sort(byKey);
 
     var c = car();
-    var head = '<div class="printHead"><strong>' + esc(def().name) + '</strong> — ' + fmtNum(c.mileage) + ' mi — ' +
+    var html = '<div class="printHead"><strong>' + esc(def().name) + '</strong> — ' + fmtNum(c.mileage) + ' mi — ' +
       (c.schedule === 'severe' ? 'severe' : 'normal') + ' schedule — printed ' + fmtDate(todayISO()) + '</div>';
 
-    var total = items.length;
-    var msg = c.mileage
-      ? '<b>' + groups.overdue.length + '</b> overdue · <b>' + groups.duenow.length + '</b> due now · <b>' +
-        groups.upcoming.length + '</b> coming up (next 10,000 mi)'
-      : 'Enter your mileage to see what is due.';
+    html += '<div class="secHead"><h2 class="secLabel">Due now</h2><span class="badge">' + due.length + '</span></div>';
+    html += due.length
+      ? '<div class="rows">' + due.map(taskCard).join('') + '</div>'
+      : '<p class="rowEmpty">' + (c.mileage ? 'Nothing due now.' : 'Type the mileage above and press Save.') + '</p>';
 
-    var html = head + '<div class="summary"><span class="summaryText">' + msg + '</span>' +
-      '<span class="summaryBtns">' +
-        '<button type="button" class="printBtn" data-action="print">Print checklist</button>' +
-        '<button type="button" class="printBtn" data-action="print-log">Print maintenance log</button>' +
-        '<a class="printBtn" href="parts.html">Parts list</a>' +
-      '</span></div>';
+    html += '<div class="secHead"><h2 class="secLabel">Coming up</h2><span class="secCount">' + coming.length + '</span></div>';
+    html += coming.length
+      ? '<div class="rows">' + coming.map(taskCard).join('') + '</div>'
+      : '<p class="rowEmpty">' + (c.mileage ? 'Nothing in the next 10,000 miles or 6 months.' : 'Enter your mileage to see what is due.') + '</p>';
 
-    function bucket(key, cls, label) {
-      var list = groups[key];
-      if (!list.length) return '';
-      return '<section class="bucket ' + cls + '"><h3 class="bucketHead"><span class="dot"></span>' + label +
-        ' <span class="n">' + list.length + '</span></h3>' +
-        list.map(function (x) { return taskCard(x, cls.replace('b-', '')); }).join('') + '</section>';
-    }
-
-    html += bucket('overdue', 'b-red', 'Overdue');
-    html += bucket('duenow', 'b-amber', 'Due now');
-    html += bucket('upcoming', 'b-blue', 'Coming up');
-
-    if (!total && c.mileage) {
-      html += '<div class="empty">Nothing due in the next 10,000 miles or 6 months.</div>';
-    } else if (!c.mileage) {
-      html += '<div class="empty">Type the mileage above and press Save.</div>';
-    }
     $('checklist').innerHTML = html;
   }
 
@@ -616,7 +605,7 @@
   }
 
   function renderAll() {
-    renderTabs();
+    renderCarHead();
     renderMileage();
     renderSchedule();
     renderChecklist();
@@ -652,7 +641,7 @@
     if (!found) c.odo.push({ date: date, miles: miles });
     save();
     $('mileageInput').blur();
-    renderTabs(); renderMileage(); renderChecklist(); renderOdo();
+    renderCarHead(); renderMileage(); renderChecklist(); renderOdo();
     flash('Saved');
   }
 
