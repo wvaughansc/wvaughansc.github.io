@@ -582,3 +582,7 @@ dialog h2 {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+@media (min-width: 680px) {
+  .chipRow { flex-wrap: wrap; overflow: visible; }
+}
