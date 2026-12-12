@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>Parts — Tundra &amp; Odyssey</title>
+<link rel="stylesheet" href="parts.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbarInner">
+    <div class="brandRow">
+      <a class="back" href="./" aria-label="Back to the checklist">← Checklist</a>
+      <span class="brand">Parts</span>
+    </div>
+    <nav class="cars" id="carTabs" aria-label="Choose vehicle"></nav>
+    <p class="vin" id="vinLine"></p>
+    <div class="searchWrap">
+      <input id="search" type="search" inputmode="search" autocomplete="off" spellcheck="false"
+             placeholder="Search a part or number" aria-label="Search parts">
+      <button type="button" id="clearSearch" class="clearBtn" aria-label="Clear search" hidden>✕</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p class="countLine" id="countLine"></p>
+  <div id="tree"></div>
+  <p class="noMatch" id="noMatch" hidden>No part matches that search.</p>
+
+  <footer class="foot">
+    <p class="src">Part numbers checked in December 2026 against Toyota's published parts charts (toyotapartsandservice.com), autoparts.toyota.com, and Honda OEM catalog pages (hondapartsnow.com, honda.oempartsonline.com). Always confirm the number by VIN at the counter before you buy.</p>
+    <p class="tiny"><a href="./">Back to the checklist</a></p>
+  </footer>
+</main>
+
+<script src="parts.js"></script>
+</body>
+</html>
