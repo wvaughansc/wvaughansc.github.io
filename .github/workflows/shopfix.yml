@@ -1,0 +1,21 @@
+name: shop bay fix
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix
+        run: node .github/fix-shop.js
+      - name: Commit
+        run: |
+          git config user.name "Will Vaughan"
+          git config user.email "wvaughansc@users.noreply.github.com"
+          git rm -q .github/fix-shop.js .github/workflows/shopfix.yml
+          git add car-maintenance/styles.css car-maintenance/app.js
+          git commit -m "Fix the coming-up row class, style empty states, sort overdue first"
+          git push
