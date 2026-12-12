@@ -276,6 +276,7 @@
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); }
     catch (e) { alert('Could not save. Browser storage may be full.'); }
+    queuePush();
   }
 
   /* ===================================================================== */
@@ -368,8 +369,8 @@
     return first + steps * repeat;
   }
 
-  function evaluate(task) {
-    var c = car(), iv = intervals(task, c.schedule);
+  function evaluate(task, carId) {
+    var c = state.cars[carId || ui.car], iv = intervals(task, c.schedule);
     var last = lastDone(c, task.id);
     var cur = c.mileage;
     var base = c.baseline || { miles: cur, date: c.mileageDate || todayISO() };
@@ -403,7 +404,7 @@
   }
 
   function allItems() {
-    return def().tasks.map(evaluate);
+    return def().tasks.map(function (t) { return evaluate(t); });
   }
 
   function sortKey(x) {
@@ -445,7 +446,7 @@
     var c = car();
     return def().tasks
       .filter(function (t) { return !t.once; })
-      .map(evaluate)
+      .map(function (t) { return evaluate(t); })
       .map(function (it) {
         var at = projectMiles(it);
         return { task: it.task, at: at, left: at == null ? null : at - c.mileage };
@@ -704,6 +705,7 @@
     renderHistory();
     renderOdo();
     renderData();
+    renderRemind();
   }
 
   /* ===================================================================== */
@@ -956,6 +958,128 @@
     renderMileage();
   });
 
+  /* ---------- monthly email ---------- */
+  var REMIND = 'carReminder.v1';
+  var REMIND_TO = 'will102.mail@gmail.com';
+  var REMIND_MPM = 1125;
+  var pushTimer = null;
+
+  function remindCfg() {
+    try {
+      var v = JSON.parse(localStorage.getItem(REMIND) || '{}');
+      return { url: typeof v.url === 'string' ? v.url : '', synced: typeof v.synced === 'string' ? v.synced : '' };
+    } catch (e) { return { url: '', synced: '' }; }
+  }
+
+  function saveRemind(cfg) {
+    try { localStorage.setItem(REMIND, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  /* Only job dates and mileages go out. No VIN, no tag. */
+  function reminderPayload() {
+    var cars = {};
+    CAR_ORDER.forEach(function (id) {
+      var c = state.cars[id], d = CARS[id];
+      cars[id] = {
+        name: d.name,
+        mileage: c.mileage,
+        asOf: c.mileageDate || todayISO(),
+        jobs: d.tasks.filter(function (t) { return !t.once; }).map(function (t) {
+          var it = evaluate(t, id);
+          return { id: t.id, name: t.name, dueMiles: it.dueMiles, dueDate: it.dueDate };
+        })
+      };
+    });
+    return { email: REMIND_TO, mpm: REMIND_MPM, cars: cars };
+  }
+
+  function pushReminder(sendNow) {
+    var cfg = remindCfg();
+    if (!cfg.url) return false;
+    var body = reminderPayload();
+    if (sendNow) body.sendNow = true;
+    try {
+      fetch(cfg.url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) { return false; }
+    if (!sendNow) {
+      cfg.synced = todayISO();
+      saveRemind(cfg);
+    }
+    return true;
+  }
+
+  function queuePush() {
+    if (!remindCfg().url) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      if (pushReminder(false)) renderRemind();
+    }, 4000);
+  }
+
+  function renderRemind() {
+    var cfg = remindCfg();
+    var inp = $('remindUrl');
+    if (!inp) return;
+    if (document.activeElement !== inp) inp.value = cfg.url;
+    $('remindCount').textContent = cfg.url ? 'on' : 'off';
+    $('remindNote').textContent = cfg.url
+      ? 'Linked to the script. ' + (cfg.synced ? 'Last list sent ' + fmtDate(cfg.synced) + '.' : 'The list is sent when you save a change.')
+      : 'Not linked yet. Copy the script, run it once, then paste the web app link here.';
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      ok ? resolve() : reject(new Error('copy failed'));
+    });
+  }
+
+  $('copyScript').addEventListener('click', function () {
+    fetch('reminder.gs', { cache: 'no-store' })
+      .then(function (r) { return r.text(); })
+      .then(copyText)
+      .then(function () { $('remindNote').textContent = 'Script copied. Paste it into script.new.'; })
+      .catch(function () { $('remindNote').textContent = 'Could not copy. Open reminder.gs on GitHub and copy it.'; });
+  });
+
+  $('remindSave').addEventListener('click', function () {
+    var url = $('remindUrl').value.trim(), cfg = remindCfg();
+    if (url && !/^https:\/\/script\.google\.com\/macros\/s\/[^\s/]+\/exec$/.test(url)) {
+      $('remindNote').textContent = 'That is not a web app link. Copy the link that ends in /exec.';
+      return;
+    }
+    cfg.url = url;
+    saveRemind(cfg);
+    if (url) pushReminder(false);
+    renderRemind();
+    flash(url ? 'Email link saved' : 'Email link removed');
+  });
+
+  $('remindNow').addEventListener('click', function () {
+    var cfg = remindCfg();
+    if (!cfg.url) {
+      $('remindNote').textContent = 'Save the web app link first.';
+      return;
+    }
+    pushReminder(true);
+    $('remindNote').textContent = 'Sent. Check ' + REMIND_TO + '. It can take a minute.';
+  });
+
   /* ---------- export / import ---------- */
   $('exportBtn').addEventListener('click', function () {
     var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -997,4 +1121,5 @@
   /* ---------- start ---------- */
   if (!isDate($('mileageDate').value)) $('mileageDate').value = todayISO();
   renderAll();
+  setTimeout(function () { if (pushReminder(false)) renderRemind(); }, 2500);
 })();

@@ -467,6 +467,10 @@ button { font: inherit; }
 }
 .addJobHint { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
 
+/* ---------- monthly email ---------- */
+.remindField { margin: 12px 0 10px; }
+.remindField input { font: 13px var(--mono); }
+
 /* ---------- schedule switch ---------- */
 .scheduleCard { margin-top: 14px; }
 .segmented {
@@ -716,7 +720,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .pageHead, .hazard, .mileageCard, .scheduleCard, .actionRow, .addJob, #dataCard, #odoCard,
+  .pageHead, .hazard, .mileageCard, .scheduleCard, .actionRow, .addJob, #dataCard, #odoCard, #remindCard,
   .histBtns, dialog, .foot, .badge, .secCount, .tagLbl { display: none !important; }
   main { max-width: none; padding: 0; margin: 0; }
   .secHead { margin: 10pt 0 4pt; break-after: avoid; }

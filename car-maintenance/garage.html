@@ -28,7 +28,7 @@
   .lockBtn:active { border-color: #FF7A1A; }
   .lockBtn { margin-left: 0; }
 </style>
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
 </head>
 <body>
@@ -122,6 +122,24 @@
     <p class="tiny" id="dataStats"></p>
   </section>
 
+  <details class="card" id="remindCard">
+    <summary><h2>Monthly email</h2><span class="count" id="remindCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <p class="stmt">One email a month to <b>will102.mail@gmail.com</b> lists the jobs that fall in the next month. The guess uses the national average of 1,125 miles a month.</p>
+    <p class="stmt">Set it up once: copy the script, paste it into <a href="https://script.new" target="_blank" rel="noopener">script.new</a> while signed in as that address, run <b>setup</b>, then deploy it as a web app and paste the link below.</p>
+    <label class="field remindField">
+      <span>Web app link</span>
+      <input type="url" id="remindUrl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+    </label>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="remindSave">Save link</button>
+      <button type="button" class="ghost" id="remindNow">Send now</button>
+    </div>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="copyScript">Copy the script</button>
+    </div>
+    <p class="tiny" id="remindNote"></p>
+  </details>
+
   <footer class="foot">
     <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder).</p>
     <p class="tiny">Honda's Odyssey items follow the van's Maintenance Minder display; the miles shown are the Minder's usual trigger points, not a printed table.</p>
@@ -176,7 +194,7 @@
 
 <div id="printLog" class="printLog" aria-hidden="true"></div>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script>
   document.getElementById('lockBtn').addEventListener('click', function () {
     try {
