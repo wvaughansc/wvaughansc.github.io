@@ -1,0 +1,28 @@
+name: Data note
+on:
+  push:
+    paths:
+      - '.github/data-note.txt'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update the statement
+        run: |
+          sed -i 's|There is no account and no server\.|The monthly email sends a short list of job dates and mileages to your Google account.|' car-maintenance/garage.html
+          grep -c 'The monthly email sends a short list' car-maintenance/garage.html
+      - name: Commit the change
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add car-maintenance/garage.html
+          git commit -m "Say where the email list goes"
+          git push
+      - name: Remove the one-off helper
+        run: |
+          git rm -q .github/data-note.txt .github/workflows/data-note.yml
+          git commit -m "Remove the one-off helper"
+          git push
