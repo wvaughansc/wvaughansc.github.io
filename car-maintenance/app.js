@@ -413,6 +413,48 @@
   }
 
   /* ===================================================================== */
+  /* Add job                                                               */
+  /* ===================================================================== */
+
+  /* US drivers average about 13,500 miles a year, so 1,125 a month.
+     When the odometer log has no usable trend, use that number. */
+  var NATIONAL_MONTH = 1125;
+  var ADD_WINDOW = 50000;
+
+  function monthRate(c) {
+    var log = odoSorted(c);
+    if (log.length >= 2) {
+      var days = daysBetween(log[0].date, log[log.length - 1].date);
+      if (days >= 14) {
+        var per = (log[log.length - 1].miles - log[0].miles) / days * 30.44;
+        if (per > 0) return per;
+      }
+    }
+    return NATIONAL_MONTH;
+  }
+
+  /* Where a job falls on the odometer. Date-only jobs turn into miles. */
+  function projectMiles(item) {
+    if (item.dueMiles != null) return item.dueMiles;
+    if (item.days == null) return null;
+    var est = car().mileage + Math.max(0, item.days) / 30.44 * monthRate(car());
+    return Math.round(est / 100) * 100;
+  }
+
+  function addJobList() {
+    var c = car();
+    return def().tasks
+      .filter(function (t) { return !t.once; })
+      .map(evaluate)
+      .map(function (it) {
+        var at = projectMiles(it);
+        return { task: it.task, at: at, left: at == null ? null : at - c.mileage };
+      })
+      .filter(function (x) { return x.at != null; })
+      .sort(function (a, b) { return a.at - b.at; });
+  }
+
+  /* ===================================================================== */
   /* Rendering                                                              */
   /* ===================================================================== */
 
@@ -556,6 +598,31 @@
     $('checklist').innerHTML = html;
   }
 
+  function renderAddJob() {
+    var sel = $('addJobSelect');
+    if (!sel) return;
+    var c = car(), list = addJobList();
+    var soon = list.filter(function (x) { return x.left <= ADD_WINDOW; });
+    var later = list.filter(function (x) { return x.left > ADD_WINDOW; });
+
+    function opt(x) {
+      return '<option value="' + esc(x.task.id) + '">' +
+        esc(x.task.name + ' — ' + fmtNum(x.at) + ' mi') + '</option>';
+    }
+
+    var html = '<option value="">Pick a job you did today…</option>';
+    html += '<optgroup label="Next 50,000 miles">' +
+      (soon.length ? soon.map(opt).join('') : '<option value="" disabled>None in this range</option>') +
+      '</optgroup>';
+    if (later.length) html += '<optgroup label="Further out">' + later.map(opt).join('') + '</optgroup>';
+    sel.innerHTML = html;
+    sel.value = '';
+    $('addJobHint').textContent = c.mileage
+      ? soon.length + (soon.length === 1 ? ' job' : ' jobs') +
+        ' in the next 50,000 miles. Pick one to reset its counter.'
+      : 'Enter your mileage first. The list shows jobs due in the next 50,000 miles.';
+  }
+
   function renderSpecs() {
     var d = def();
     var rows = d.specs.slice().map(function (s) {
@@ -632,6 +699,7 @@
     renderMileage();
     renderSchedule();
     renderChecklist();
+    renderAddJob();
     renderSpecs();
     renderHistory();
     renderOdo();
@@ -868,6 +936,14 @@
           function () { flash(vin); });
       } else { flash(vin); }
     }
+  });
+
+  $('addJobSelect').addEventListener('change', function () {
+    var id = this.value;
+    this.value = '';
+    if (!id) return;
+    var t = def().tasks.filter(function (x) { return x.id === id; })[0];
+    if (t) openLog(t);
   });
 
   $('saveMileage').addEventListener('click', setMileage);
