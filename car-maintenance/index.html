@@ -4,147 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161A">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Car maintenance — Tundra &amp; Odyssey</title>
-<link rel="stylesheet" href="styles.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
+<meta name="robots" content="noindex, nofollow">
+<title>Shop bay — locked</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔒</text></svg>">
+<style>
+  :root {
+    --bg: #14161A; --card: #1E2227; --card2: #1A1D21; --line: #2B3037;
+    --orange: #FF7A1A; --yellow: #F2C14E; --text: #F2F0EC; --quiet: #9AA0A6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 32px 16px 48px;
+  }
+  .gate { width: 100%; max-width: 390px; }
+  .eyebrow {
+    margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--orange);
+  }
+  h1 {
+    margin: 6px 0 0; font-size: 26px; line-height: 1.1; font-weight: 800;
+    letter-spacing: -.01em; text-transform: uppercase;
+  }
+  .gateSub { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--quiet); }
+  .hazard {
+    height: 6px; margin: 16px 0 18px;
+    background: repeating-linear-gradient(-45deg, var(--yellow) 0 10px, #14161A 10px 20px);
+  }
+  .gateCard { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 16px; }
+  .label {
+    display: block; font-size: 11px; font-weight: 800; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--quiet);
+  }
+  input[type=password] {
+    width: 100%; margin-top: 8px; height: 52px; padding: 0 12px;
+    background: var(--card2); border: 1px solid var(--line); border-radius: 4px;
+    color: var(--text); font-family: var(--mono); font-size: 20px; letter-spacing: .06em;
+  }
+  input[type=password]:focus { outline: 2px solid var(--orange); outline-offset: -2px; border-color: var(--orange); }
+  .stay {
+    display: flex; align-items: center; gap: 9px; margin: 14px 0 16px;
+    font-size: 12.5px; color: var(--quiet); cursor: pointer;
+  }
+  .stay input { width: 18px; height: 18px; margin: 0; accent-color: var(--orange); flex: none; }
+  button.primary {
+    width: 100%; height: 52px; border: 0; border-radius: 4px;
+    background: var(--orange); color: #14161A; cursor: pointer;
+    font-size: 14px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  }
+  button.primary:disabled { opacity: .55; cursor: default; }
+  .note { margin: 12px 0 0; min-height: 18px; font-size: 12.5px; line-height: 1.4; color: var(--quiet); }
+  .note.bad { color: var(--orange); font-weight: 700; }
+  .tiny { margin: 18px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--quiet); }
+</style>
 </head>
 <body>
 
-<main id="main">
-
-  <header class="pageHead">
+<main class="gate">
+  <header>
     <p class="eyebrow">Shop bay</p>
-    <div class="carTitle">
-      <h1 id="carName">—</h1>
-      <span class="tagNum" id="carTag" hidden></span>
-    </div>
-    <p class="carSub" id="carSub"></p>
-    <nav class="carSwitch" id="carTabs" aria-label="Choose vehicle"></nav>
+    <h1>Garage log</h1>
+    <p class="gateSub">Enter the password to open the maintenance tracker.</p>
   </header>
 
   <div class="hazard" aria-hidden="true"></div>
 
-  <section class="card mileageCard" aria-labelledby="mileageHead">
-    <div class="cardHead">
-      <h2 class="label" id="mileageHead">Current mileage</h2>
-      <span class="saveNote" id="saveNote" role="status"></span>
-    </div>
-    <p class="mileageBig">
-      <span class="monoNum" id="mileageBig">0</span>
-      <span class="mileageUnit">mi</span>
-    </p>
-    <div class="mileageRow">
-      <input id="mileageInput" class="mileageInput" type="number" inputmode="numeric"
-             step="1" min="0" placeholder="0" aria-label="Current mileage">
-      <button id="saveMileage" class="primary" type="button">Save</button>
-    </div>
-    <div class="mileageMeta">
-      <label class="dateLabel">
-        <span>Date</span>
-        <input id="mileageDate" type="date" aria-label="Mileage date">
-      </label>
-      <span class="rate" id="mileageRate"></span>
-    </div>
-  </section>
+  <form class="gateCard" id="gateForm" autocomplete="off">
+    <label class="label" for="pw">Password</label>
+    <input id="pw" name="pw" type="password" inputmode="text" autocomplete="current-password"
+           autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <label class="stay"><input id="stay" type="checkbox" checked> Stay unlocked on this device</label>
+    <button class="primary" type="submit" id="go">Unlock</button>
+    <p class="note" id="note" role="status" aria-live="polite"></p>
+  </form>
 
-  <section id="checklist" aria-live="polite"></section>
-
-  <div class="actionRow">
-    <button type="button" class="act" data-action="print-log">Print log</button>
-    <button type="button" class="act" data-action="print">Print checklist</button>
-    <a class="act partsAct" href="parts.html">Parts</a>
-  </div>
-
-  <section class="card scheduleCard">
-    <h2 class="label">Schedule</h2>
-    <div class="segmented" role="group" aria-label="Service schedule">
-      <button type="button" data-schedule="normal">Normal</button>
-      <button type="button" data-schedule="severe">Severe</button>
-    </div>
-    <p class="scheduleNote" id="scheduleNote"></p>
-  </section>
-
-  <details class="card specs" id="specsCard" open>
-    <summary><h2>Parts &amp; specs</h2><span class="chev" aria-hidden="true">▾</span></summary>
-    <div id="specsBody"></div>
-  </details>
-
-  <details class="card" id="historyCard">
-    <summary><h2>Service history</h2><span class="count" id="histCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
-    <div id="historyBody"></div>
-  </details>
-
-  <details class="card" id="odoCard">
-    <summary><h2>Odometer log</h2><span class="chev" aria-hidden="true">▾</span></summary>
-    <div id="odoBody"></div>
-  </details>
-
-  <section class="card" id="dataCard">
-    <h2>Your data</h2>
-    <p class="stmt">Everything is saved in this browser on this device only. There is no account and no server. Clearing browser data deletes it, so export a backup.</p>
-    <div class="btnRow">
-      <button type="button" id="exportBtn" class="ghost">Export JSON</button>
-      <button type="button" id="importBtn" class="ghost">Import JSON</button>
-      <input type="file" id="importFile" accept="application/json,.json" hidden>
-    </div>
-    <p class="tiny" id="dataStats"></p>
-  </section>
-
-  <footer class="foot">
-    <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder).</p>
-    <p class="tiny">Honda's Odyssey items follow the van's Maintenance Minder display; the miles shown are the Minder's usual trigger points, not a printed table.</p>
-    <p class="tiny">Built for Will. Data stays on this phone. <a href="parts.html">Parts list</a> · <a href="../scripture-journal/">Scripture journal</a></p>
-  </footer>
+  <p class="tiny">The car details are stored encrypted. The password unlocks them only in this browser and is never sent anywhere.</p>
 </main>
 
-<dialog id="logDialog">
-  <form id="logForm">
-    <h2 id="dlgTitle">Log service</h2>
-    <p class="dlgTask" id="dlgTask"></p>
-    <label class="field">
-      <span>Date done</span>
-      <input type="date" id="dlgDate" required>
-    </label>
-    <label class="field">
-      <span>Mileage done</span>
-      <input type="number" id="dlgMiles" inputmode="numeric" step="1" min="0" required>
-    </label>
-    <label class="field">
-      <span>Parts cost in dollars (optional)</span>
-      <input type="number" id="dlgCost" inputmode="decimal" step="0.01" min="0" placeholder="45.00">
-    </label>
-    <label class="field">
-      <span>Notes (optional)</span>
-      <input type="text" id="dlgNotes" maxlength="240" placeholder="Brand, shop, part number">
-    </label>
-    <div class="dlgActions">
-      <button type="button" class="ghost" id="dlgCancel">Cancel</button>
-      <button type="submit" class="primary" id="dlgSave">Save</button>
-    </div>
-    <button type="button" class="danger wide" id="dlgDelete" hidden>Delete this entry</button>
-  </form>
-</dialog>
-
-<dialog id="logPrintDialog">
-  <form id="logPrintForm">
-    <h2>Print maintenance log</h2>
-    <p class="dlgTask">Every completed service, oldest first, in black on white.</p>
-    <fieldset class="field radioField">
-      <legend>Which cars?</legend>
-      <label class="radioRow"><input type="radio" name="which" value="one" checked> <span id="printOneLabel">This car</span></label>
-      <label class="radioRow"><input type="radio" name="which" value="both"> <span>Both cars, one page each</span></label>
-    </fieldset>
-    <div class="dlgActions">
-      <button type="button" class="ghost" id="logPrintCancel">Cancel</button>
-      <button type="submit" class="primary" id="logPrintGo">Print</button>
-    </div>
-  </form>
-</dialog>
-
-<div id="printLog" class="printLog" aria-hidden="true"></div>
-
-<script src="app.js"></script>
+<script src="gate.js"></script>
 </body>
 </html>

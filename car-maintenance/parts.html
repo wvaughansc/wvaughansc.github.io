@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161A">
+<meta name="robots" content="noindex, nofollow">
 <title>Parts — Tundra &amp; Odyssey</title>
+<script>/* gate guard: no unlocked vault, no page */
+(function () {
+  var ok = false;
+  try {
+    var raw = localStorage.getItem('carVault.v1') || sessionStorage.getItem('carVault.v1') || '';
+    var v = raw ? JSON.parse(raw) : null;
+    ok = !!(v && v.tundra && v.tundra.vin);
+  } catch (e) { ok = false; }
+  if (!ok) location.replace('./');
+})();
+</script>
 <link rel="stylesheet" href="parts.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
 </head>
@@ -14,7 +26,7 @@
   <div class="topbarInner">
     <div class="brandRow">
       <p class="eyebrow">Shop bay</p>
-      <a class="back" href="./">← Checklist</a>
+      <a class="back" href="garage.html">← Checklist</a>
     </div>
     <h1>Parts</h1>
     <div class="hazard" aria-hidden="true"></div>
@@ -35,7 +47,7 @@
 
   <footer class="foot">
     <p class="src">Part numbers checked in December 2026 against Toyota's published parts charts (toyotapartsandservice.com), autoparts.toyota.com, and Honda OEM catalog pages (hondapartsnow.com, honda.oempartsonline.com). Always confirm the number by VIN at the counter before you buy.</p>
-    <p class="tiny"><a href="./">Back to the checklist</a></p>
+    <p class="tiny"><a href="garage.html">Back to the checklist</a></p>
   </footer>
 </main>
 

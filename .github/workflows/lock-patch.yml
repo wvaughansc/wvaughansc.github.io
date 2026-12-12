@@ -1,0 +1,24 @@
+name: lock-patch
+on:
+  push:
+    paths:
+      - '.github/lock-patch.js'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch
+        run: node .github/lock-patch.js
+      - name: Commit and remove the one-off workflow
+        run: |
+          git config user.name "shop-bay"
+          git config user.email "shop-bay@users.noreply.github.com"
+          rm -f .github/workflows/lock-patch.yml .github/lock-patch.js
+          git add -A
+          git commit -m "Read the VIN and tag from the encrypted vault"
+          git push origin HEAD:main
