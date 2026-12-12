@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1116">
+<meta name="theme-color" content="#14161A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Car maintenance — Tundra &amp; Odyssey</title>
@@ -12,23 +12,29 @@
 </head>
 <body>
 
-<header class="topbar">
-  <div class="topbarInner">
-    <div class="brand">
-      <span class="brandMark" aria-hidden="true">🔧</span>
-      <span class="brandText">Garage</span>
-    </div>
-    <nav class="cars" id="carTabs" aria-label="Choose vehicle"></nav>
-  </div>
-</header>
-
 <main id="main">
 
-  <section class="card" aria-labelledby="mileageHead">
-    <div class="cardHead">
-      <h2 id="mileageHead">Current mileage</h2>
-      <span class="saveNote" id="saveNote"></span>
+  <header class="pageHead">
+    <p class="eyebrow">Shop bay</p>
+    <div class="carTitle">
+      <h1 id="carName">—</h1>
+      <span class="tagNum" id="carTag" hidden></span>
     </div>
+    <p class="carSub" id="carSub"></p>
+    <nav class="carSwitch" id="carTabs" aria-label="Choose vehicle"></nav>
+  </header>
+
+  <div class="hazard" aria-hidden="true"></div>
+
+  <section class="card mileageCard" aria-labelledby="mileageHead">
+    <div class="cardHead">
+      <h2 class="label" id="mileageHead">Current mileage</h2>
+      <span class="saveNote" id="saveNote" role="status"></span>
+    </div>
+    <p class="mileageBig">
+      <span class="monoNum" id="mileageBig">0</span>
+      <span class="mileageUnit">mi</span>
+    </p>
     <div class="mileageRow">
       <input id="mileageInput" class="mileageInput" type="number" inputmode="numeric"
              step="1" min="0" placeholder="0" aria-label="Current mileage">
@@ -43,15 +49,22 @@
     </div>
   </section>
 
-  <section class="scheduleBar">
+  <section id="checklist" aria-live="polite"></section>
+
+  <div class="actionRow">
+    <button type="button" class="act" data-action="print-log">Print log</button>
+    <button type="button" class="act" data-action="print">Print checklist</button>
+    <a class="act partsAct" href="parts.html">Parts</a>
+  </div>
+
+  <section class="card scheduleCard">
+    <h2 class="label">Schedule</h2>
     <div class="segmented" role="group" aria-label="Service schedule">
       <button type="button" data-schedule="normal">Normal</button>
       <button type="button" data-schedule="severe">Severe</button>
     </div>
     <p class="scheduleNote" id="scheduleNote"></p>
   </section>
-
-  <section id="checklist" aria-live="polite"></section>
 
   <details class="card specs" id="specsCard" open>
     <summary><h2>Parts &amp; specs</h2><span class="chev" aria-hidden="true">▾</span></summary>
