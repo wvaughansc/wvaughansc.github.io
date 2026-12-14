@@ -1,1 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#231B16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex, nofollow">
+<title>Wappoo workshop — house upkeep</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>/* gate guard: no unlocked vault, no page */
+(function () {
+  var ok = false;
+  try {
+    var raw = localStorage.getItem('houseVault.v1') || sessionStorage.getItem('houseVault.v1') || '';
+    var v = raw ? JSON.parse(raw) : null;
+    ok = !!(v && v.address);
+  } catch (e) { ok = false; }
+  if (!ok) location.replace('./');
+})();
+</script>
+<link rel="stylesheet" href="house.css?v=2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔨</text></svg>">
+</head>
+<body>
+
+<main>
+
+  <header class="pageHead">
+    <p class="eyebrow">Home upkeep</p>
+    <h1>Wappoo workshop</h1>
+    <p class="addr" id="houseAddress">House</p>
+
+    <div class="peg" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C8A165" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 21l6.5-6.5"/><path d="M13.5 2.5l8 8-3.2 3.2-8-8z"/><path d="M9 9.5l5.5 5.5"/>
+      </svg>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C8A165" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 2.5a5.5 5.5 0 0 1-7.2 7.2L5 19l-2.5 2.5L1 20l2.5-2.5L13 8.2A5.5 5.5 0 0 1 21.5 2.5z"/><path d="M16 5l3 3"/>
+      </svg>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C8A165" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.5 6.5h10l7.5 7.5-3 3-7.5-7.5h-7z"/><path d="M4.5 12.5l2 2M7.5 15.5l2 2M10.5 18.5l2 2"/>
+      </svg>
+      <span class="pegLabel">Bench 01</span>
+    </div>
+
+    <div class="hazard" aria-hidden="true"></div>
+  </header>
+
+  <section class="card sumCard" aria-labelledby="sumHead">
+    <div class="listHead" style="margin-top:0">
+      <h2 class="label" id="sumHead">Next 30 days</h2>
+      <span class="count" id="sumMore"></span>
+    </div>
+    <div class="sumTop">
+      <div class="tally late" id="sumOverdueWrap" data-zero="yes">
+        <span class="num" id="sumOverdue">0</span>
+        <span class="lbl">Overdue</span>
+      </div>
+      <div class="tally soon" id="sumSoonWrap" data-zero="yes">
+        <span class="num" id="sumSoon">0</span>
+        <span class="lbl">Due in 30 days</span>
+      </div>
+    </div>
+    <ul class="sumList" id="sumList"></ul>
+  </section>
+
+  <section class="card controls" aria-label="Filter and sort">
+    <label class="label" for="q">Find a job</label>
+    <div class="searchRow" style="margin-top:8px">
+      <input id="q" type="search" placeholder="Name, area or how-to" aria-label="Search jobs">
+    </div>
+    <div class="chipRow" id="catChips" role="group" aria-label="Area"></div>
+    <div class="chipRow" id="statusChips" role="group" aria-label="When"></div>
+    <div class="sortRow">
+      <label class="label" for="sortSel">Sort</label>
+      <select id="sortSel" aria-label="Sort jobs">
+        <option value="due">Soonest due</option>
+        <option value="done">Latest done</option>
+        <option value="name">Name</option>
+        <option value="cat">Category</option>
+        <option value="cost">Most expensive</option>
+      </select>
+    </div>
+  </section>
+
+  <div id="jobList" aria-live="polite"></div>
+
+  <div class="addJob">
+    <label class="label" for="addJob">Add job</label>
+    <div class="selectWrap">
+      <select id="addJob" aria-describedby="addHint">
+        <option value="">Pick a job to add…</option>
+      </select>
+      <span class="chev" aria-hidden="true">▾</span>
+    </div>
+    <p class="hint" id="addHint">Add a custom job, or bring back a job you hid.</p>
+  </div>
+
+  <div class="actionRow">
+    <button type="button" class="act printAct" data-action="print-checklist">Print checklist</button>
+    <button type="button" class="act" data-action="print-log">Print log</button>
+  </div>
+
+  <details class="card" id="histCard">
+    <summary><h2>History</h2><span class="count" id="histCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <div id="historyBody"></div>
+  </details>
+
+  <details class="card" id="manageCard">
+    <summary><h2>Jobs and custom items</h2><span class="count" id="manageCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <div id="manageBody"></div>
+  </details>
+
+  <details class="card" id="factsCard">
+    <summary><h2>What's in the house</h2><span class="chev" aria-hidden="true">▾</span></summary>
+    <div class="facts" id="factsBody"></div>
+    <p class="factsNote">Short placeholders. Tap a line and type your own. They save with your log.</p>
+  </details>
+
+  <details class="card" id="remindCard">
+    <summary><h2>Monthly email</h2><span class="count" id="remindCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <p class="stmt">One email a month to <b>will102.mail@gmail.com</b> lists the house jobs due in the next 30 days. A quiet month sends nothing.</p>
+    <p class="stmt">Set it up once: copy the script, paste it into <a href="https://script.new" target="_blank" rel="noopener">script.new</a> while signed in as that address, run <b>setup</b>, then deploy it as a web app and paste the link below.</p>
+    <label class="field">
+      <span>Web app link</span>
+      <input type="url" id="remindUrl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+    </label>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="remindSave">Save link</button>
+      <button type="button" class="ghost" id="remindNow">Send now</button>
+    </div>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="copyScript">Copy the script</button>
+    </div>
+    <p class="tiny" id="remindNote"></p>
+  </details>
+
+  <section class="card" id="syncCard">
+    <h2 class="label">Sync across devices</h2>
+    <div id="syncBody"></div>
+  </section>
+
+  <section class="card" id="dataCard">
+    <h2 class="label">Your data</h2>
+    <p class="stmt" style="margin-top:8px">Everything is saved in this browser. Sign in under <b>Sync across devices</b> to keep the same log on every device. The monthly email sends a short list of job names and dates to your own Google account. Clearing browser data deletes it, so export a backup.</p>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="exportBtn">Export JSON</button>
+      <button type="button" class="ghost" id="importBtn">Import JSON</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <p class="tiny" id="dataStats"></p>
+  </section>
+
+  <footer class="foot">
+    <p>Wappoo workshop. Built for a single-family house in the South Carolina upstate: humid summers, mild winters, a few hard freezes, and heavy termite pressure.</p>
+    <p class="tiny">Intervals are a careful homeowner's schedule, not a code requirement. Check the appliance manuals and your insurance policy for their own rules.</p>
+    <p class="note" id="note" role="status"></p>
+    <button type="button" class="lockBtn" id="lockBtn">Lock the page</button>
+  </footer>
+
+</main>
+
+<dialog id="jobDialog">
+  <form id="jobForm">
+    <h2 id="dlgTitle">Mark it done</h2>
+    <p class="dlgTask" id="dlgTask"></p>
+    <label class="field">
+      <span>Date done</span>
+      <input type="date" id="dlgDate" required>
+    </label>
+    <label class="field">
+      <span>Cost in dollars (optional)</span>
+      <input type="number" id="dlgCost" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+    </label>
+    <label class="field">
+      <span>Notes (optional)</span>
+      <input type="text" id="dlgNotes" maxlength="200" placeholder="Who did it, parts used, anything to note">
+    </label>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="dlgCancel">Cancel</button>
+      <button type="submit" class="primary" id="dlgSave">Save</button>
+    </div>
+    <button type="button" class="danger wide" id="dlgDelete" hidden>Delete this entry</button>
+  </form>
+</dialog>
+
+<dialog id="editDialog">
+  <form id="editForm">
+    <h2 id="edTitle">New job</h2>
+    <label class="field">
+      <span>Job name</span>
+      <input type="text" id="edName" maxlength="90" required placeholder="Clean the gutters">
+    </label>
+    <label class="field">
+      <span>Area</span>
+      <select id="edCat"></select>
+    </label>
+    <label class="field">
+      <span>How often, in months</span>
+      <input type="number" id="edEvery" inputmode="numeric" min="1" max="240" step="1" value="12">
+    </label>
+    <label class="field">
+      <span>Usual month (optional)</span>
+      <select id="edMonth"></select>
+    </label>
+    <label class="field" id="edFirstWrap">
+      <span>First due date</span>
+      <input type="date" id="edFirst">
+    </label>
+    <label class="field">
+      <span>Why it matters (optional)</span>
+      <input type="text" id="edWhy" maxlength="160" placeholder="What goes wrong if you skip it">
+    </label>
+    <label class="field">
+      <span>Cost note (optional)</span>
+      <input type="text" id="edCost" maxlength="60" placeholder="DIY, $40, $120">
+    </label>
+    <label class="field">
+      <span>How to do it (optional)</span>
+      <input type="text" id="edHow" maxlength="200" placeholder="Short how-to line">
+    </label>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="edCancel">Cancel</button>
+      <button type="submit" class="primary">Save job</button>
+    </div>
+    <button type="button" class="danger wide" id="edHide" hidden>Hide this job</button>
+    <button type="button" class="danger wide" id="edDelete" hidden>Delete this custom job</button>
+  </form>
+</dialog>
+
+<div id="printOut" class="printOut" aria-hidden="true"></div>
+
 <script src="../maintenance-sync-config.js?v=2"></script>
+<script src="../maintenance-sync.js"></script>
+<script>
+  MaintSync.boot({
+    app: 'house',
+    store: 'houseUpkeep.v1',
+    container: document.getElementById('syncBody'),
+    script: 'house.js?v=3',
+    hasData: function (d) { return !(d.history && d.history.length); }
+  });
+</script>
+<script>
+  document.getElementById('lockBtn').addEventListener('click', function () {
+    try {
+      localStorage.removeItem('houseVault.v1');
+      sessionStorage.removeItem('houseVault.v1');
+    } catch (e) {}
+    location.replace('./');
+  });
+</script>
+</body>
+</html>
