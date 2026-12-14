@@ -1,0 +1,118 @@
+name: Car service intervals 2
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/car-service-intervals-2.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch intervals
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+
+          jobs = [
+            ('car-maintenance/app.js', [
+              ("""     2012 Honda Odyssey owner's manual, Maintenance Minder (AK81212).
+               ======================================================================= */""",
+               """     2012 Honda Odyssey owner's manual, Maintenance Minder (AK81212).
+               Will chose some intervals himself; each job note says where.
+               ======================================================================= */"""),
+              ("""          miles: 10000, months: 12, sevMiles: 5000, sevMonths: 6,
+                    note: '0W-20, 7.9 qt with filter. Toyota 04152-YZZA4 cartridge element. Severe: every 5,000 mi no matter which oil.',""",
+               """          miles: 5000, months: 6, sevMiles: 5000, sevMonths: 6,
+                    note: '0W-20, 7.9 qt with filter. Toyota 04152-YZZA4 cartridge element. Will chose 5,000 mi / 6 mo changes.',"""),
+              ("""          note: 'Dusty roads: inspect at every 5,000 mi visit.',""",
+               """          note: 'Change at 30,000 mi / 36 mo. Inspect at 15,000 mi and change sooner on dusty roads.',"""),
+              ("""          note: 'Clean at 15,000 mi / 18 mo, replace at 30,000 mi / 36 mo, then every 30,000.',""",
+               """          note: 'Change at 30,000 mi / 36 mo. Inspect or clean at 15,000 mi.',"""),
+              ("""          note: 'Toyota publishes no replacement interval: inspect only and replace if worn or cracked.',""",
+               """          note: 'First inspect at 60,000 mi / 72 mo, then every 15,000 mi / 18 mo. Replace if worn or cracked.',"""),
+              ("""          miles: 30000, months: 36, sevMiles: 60000, sevMonths: 72,
+                    note: 'Normal schedule: inspect level and condition, no replacement interval.',
+                    sevNote: 'Towing: replace the fluid every 60,000 mi / 72 mo.',""",
+               """          miles: 60000, months: 72, sevMiles: 60000, sevMonths: 72,
+                    note: 'Drain and refill every 60,000 mi / 72 mo.',
+                    sevNote: 'Towing: same 60,000 mi / 72 mo drain and refill.',"""),
+              ("""          miles: 15000, months: 18, sevMiles: 30000, sevMonths: 36,
+                    note: 'Normal schedule: inspect only, no replacement interval.',
+                    sevNote: 'Towing: replace every 30,000 mi / 36 mo.',""",
+               """          miles: 30000, months: 36, sevMiles: 30000, sevMonths: 36,
+                    note: 'Change every 30,000 mi / 36 mo.',
+                    sevNote: 'Towing: same 30,000 mi / 36 mo change.',"""),
+              ("""          months: 36,
+                    note: 'Toyota prints no brake fluid interval for this truck. 36 months is a common shop practice, not a Toyota spec.',""",
+               """          months: 30,
+                    note: 'Toyota prints no brake fluid interval for this truck. Will chose every 30 months (about 2-3 years).',"""),
+              ("""          miles: 10000, months: 12,
+                    note: '0W-20, 4.5 qt with filter. Honda 15400-PLM-A02 spin-on. The Minder sets the miles; change at least once a year.',""",
+               """          miles: 5000, months: 6,
+                    note: '0W-20, 4.5 qt with filter. Honda 15400-PLM-A02 spin-on. Will chose 5,000 mi / 6 mo changes, below the Minder.',"""),
+              ("""          miles: 10000,
+                    note: 'Comes with the Minder service. Check pressure and tread too.',""",
+               """          miles: 5000, months: 6,
+                    note: 'Check pressure and tread too.',"""),
+              ("""          note: 'Dusty roads: the manual says every 15,000 mi \u2014 use the Severe switch.',""",
+               """          note: 'Change at 30,000 mi. Inspect at 15,000 mi; dusty roads: every 15,000 mi per the manual, use the Severe switch.',"""),
+              ("""          note: 'Sooty city air: every 15,000 mi, per the manual.',""",
+               """          note: 'Change at 30,000 mi; inspect or clean at 15,000 mi. Sooty city air: every 15,000 mi per the manual, use the Severe switch.',"""),
+              ("""          miles: 30000,
+                    note: 'Inspect with the Minder 2 service; replace if cracked or glazed.',""",
+               """          firstMiles: 60000, firstMonths: 72, miles: 15000, months: 18,
+                    note: 'First inspect at 60,000 mi / 72 mo, then every 15,000 mi / 18 mo. Replace if cracked or glazed.',"""),
+              ("""          miles: 20000,
+                    note: 'Roughly every other oil service, when the Minder shows B. Front and rear pads, parking brake adjustment, brake hoses and lines.',""",
+               """          miles: 10000, months: 6,
+                    note: 'Front and rear pads, parking brake adjustment, brake hoses and lines.',"""),
+              ("""          note: 'NGK DILZKR7A11G. Valve clearance check comes with this service.',""",
+               """          note: 'NGK DILZKR7A11G. Set with the timing belt service. Valve clearance check comes with this service.',"""),
+              ("""          months: 36,
+                    note: 'Published: replace every 3 years, independent of the Minder. DOT 3.',""",
+               """          months: 30,
+                    note: 'Honda says every 3 years. Will chose every 30 months, independent of the Minder. DOT 3.',"""),
+              ("""      ? 'Severe: oil every 5,000 mi / 6 mo, rear diff every 30,000 mi, transmission fluid every 60,000 mi.'""",
+               """      ? 'Severe: the short numbers are already set \u2014 oil 5,000 mi, rear diff 30,000 mi, transmission fluid 60,000 mi.'"""),
+            ]),
+            ('car-maintenance/garage.html', [
+              ("""    <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder).</p>
+                  <p class="tiny">Honda's Odyssey items follow the van's Maintenance Minder display; the miles shown are the Minder's usual trigger points, not a printed table.</p>""",
+               """    <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder), with Will's own choices where marked.</p>
+                  <p class="tiny">Odyssey miles are the Maintenance Minder's trigger points plus Will's own choices, not a printed table.</p>
+                  <p class="tiny">Will chose 5,000 mi oil changes on both cars.</p>"""),
+              ("""    script: 'app.js?v=5',""",
+               """    script: 'app.js?v=6',"""),
+            ]),
+          ]
+
+          for path, pairs in jobs:
+              p = pathlib.Path(path)
+              text = p.read_text(encoding='utf-8')
+              for old, new in pairs:
+                  n = text.count(old)
+                  if n != 1:
+                      sys.exit(f'{path}: wanted 1 match, found {n}, for {old[:50]!r}')
+                  text = text.replace(old, new)
+              p.write_text(text, encoding='utf-8')
+              print('patched', path)
+          PY
+
+      - name: Check and push
+        run: |
+          node --check car-maintenance/app.js
+          grep -q "app.js?v=6" car-maintenance/garage.html
+          grep -q "Will chose 5,000 mi oil changes on both cars." car-maintenance/garage.html
+          git status --short
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add car-maintenance/app.js car-maintenance/garage.html
+          git rm .github/workflows/car-service-intervals.yml .github/workflows/car-service-intervals-2.yml
+          git commit -m "Update car service intervals to Will's own list"
+          git push
