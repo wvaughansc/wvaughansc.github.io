@@ -4,19 +4,33 @@
    own rows. Setup: run maintenance-sync.sql, then fill in
    maintenance-sync-config.js.
 
-   How it joins in without changes to app.js or house.js:
-   - boot() watches the storage key the tracker writes, stamps the time on each
-     save, and sends it up.
-   - boot() loads the tracker script only after the first look at the cloud, so
-     a copy from another device is in place before the page reads it.
+   The merge never drops an entry. Both copies are compared entry by entry:
+   - Service history entries join by id, in both apps.
+   - Car odometer entries join by date, and the current mileage only goes up.
+   - The schedule and edited text follow whichever copy was written last.
+   - The hidden list joins, so a job never disappears by accident.
+   - House custom jobs and facts join too.
+   A delete is recorded as a small marker, so a merge cannot bring the entry
+   back. Markers are capped and only hold ids.
 
-   Nothing is sent anywhere until the page is signed in. */
+   How it joins in without changes to the log code:
+   - boot() watches the storage key the tracker writes, stamps the time on each
+     save, and merges with the cloud a second later.
+   - boot() loads the tracker script only after the first merge, so both copies
+     are already together before the page reads them.
+   - The page also merges when it comes back into view, when it goes online, on
+     a short timer, and when the tab gets focus.
+
+   Nothing is sent anywhere until the page is signed in. With no connection the
+   local log keeps saving, and the merge runs when the connection returns. */
 (function () {
   'use strict';
 
   var CFG = window.MAINT_SYNC_CONFIG || {};
   var LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
   var TABLE = 'tracker_state';
+  var POLL_MS = 30000;
+  var MARK_MAX = 300;
 
   var client = null;
   var libPromise = null;
@@ -31,10 +45,21 @@
   var container = null;
   var hasData = null;
   var origSet = null;
-  var pullPromise = null;
+  var syncPromise = null;
+  var queued = false;
   var pushTimer = null;
   var appLoaded = false;
   var guard = null;
+  var timer = null;
+
+  /* Ids Will deleted on purpose. A merge never brings these back. */
+  var deleted = { h: [], c: [], o: [] };
+  var deferredApply = false;
+
+  var lastCheck = 0;
+  var lastGot = 0;
+  var lastSent = 0;
+  var lastWay = '';
 
   function configured() { return !!(CFG.url && CFG.anonKey); }
   function user() { return session && session.user ? session.user : null; }
@@ -50,7 +75,7 @@
     if (/Email not confirmed/i.test(text)) return 'Open the email we sent, confirm the account, then sign in.';
     if (/already registered/i.test(text)) return 'That email already has an account. Use Sign in.';
     if (/at least 6 characters/i.test(text)) return 'The password needs 6 characters or more.';
-    if (/Failed to fetch|NetworkError|Load failed/i.test(text)) return 'No connection to the cloud.';
+    if (/Failed to fetch|NetworkError|Load failed|fetch/i.test(text)) return 'No connection to the cloud. This device keeps its own copy.';
     if (/relation .* does not exist/i.test(text)) return 'The table is missing. Run maintenance-sync.sql in Supabase.';
     return text || 'Something went wrong.';
   }
@@ -63,9 +88,8 @@
     } catch (e) { return null; }
   }
 
-  function localStamp() {
-    var d = readLocal();
-    return d && typeof d.updatedAt === 'number' ? d.updatedAt : 0;
+  function stamp(doc) {
+    return doc && typeof doc.updatedAt === 'number' ? doc.updatedAt : 0;
   }
 
   function writeLocal(obj) {
@@ -75,17 +99,84 @@
     } catch (e) {}
   }
 
-  function localEmpty() {
-    var d = readLocal();
-    if (!d) return true;
-    if (typeof hasData === 'function') {
-      try { return !!hasData(d); } catch (e) { return false; }
-    }
-    return false;
+  /* Everything but the time stamp, so a merge that changes nothing compares
+     equal and does not touch the page. */
+  function sig(doc) {
+    if (!doc) return '';
+    try {
+      return JSON.stringify(doc, function (k, v) { return k === 'updatedAt' ? undefined : v; });
+    } catch (e) { return ''; }
   }
 
-  /* Stamp every save of the tracker's key, then queue a send. Other keys pass
-     straight through. */
+  function sizeOf(d) {
+    if (!d || typeof d !== 'object') return 0;
+    var n = 0;
+    function add(x) { n += Array.isArray(x) ? x.length : 0; }
+    if (appName === 'car') {
+      var cars = d.cars && typeof d.cars === 'object' ? d.cars : {};
+      Object.keys(cars).forEach(function (id) {
+        if (!cars[id] || typeof cars[id] !== 'object') return;
+        add(cars[id].history); add(cars[id].odo);
+      });
+    } else {
+      add(d.history); add(d.custom); add(d.hidden);
+      if (d.facts && typeof d.facts === 'object') n += Object.keys(d.facts).length;
+    }
+    return n;
+  }
+
+  function arr(x) { return Array.isArray(x) ? x : []; }
+  function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  /* ---------- delete markers ---------- */
+  function cleanIds(x) {
+    return Array.isArray(x) ? x.filter(function (id) { return typeof id === 'string'; }).slice(-MARK_MAX) : [];
+  }
+
+  function loadMarks() {
+    var d = readLocal();
+    var m = d && d._deleted && typeof d._deleted === 'object' ? d._deleted : {};
+    deleted = { h: cleanIds(m.h), c: cleanIds(m.c), o: cleanIds(m.o) };
+  }
+
+  function hasMarks() {
+    return deleted.h.length > 0 || deleted.c.length > 0 || deleted.o.length > 0;
+  }
+
+  function marksOf(d) {
+    var m = d && d._deleted && typeof d._deleted === 'object' ? d._deleted : {};
+    return { h: cleanIds(m.h), c: cleanIds(m.c), o: cleanIds(m.o) };
+  }
+
+  /* Delete markers from this device and from the cloud, so a delete on one
+     device holds on the other. */
+  function unionMarks(a, b) {
+    var parts = [{ h: deleted.h, c: deleted.c, o: deleted.o }, marksOf(a), marksOf(b)];
+    var out = { h: [], c: [], o: [] };
+    ['h', 'c', 'o'].forEach(function (k) {
+      parts.forEach(function (p) {
+        p[k].forEach(function (id) { if (out[k].indexOf(id) === -1) out[k].push(id); });
+      });
+      out[k] = out[k].slice(-MARK_MAX);
+    });
+    return out;
+  }
+
+  /* Called by the log code just before it saves a delete. */
+  function markDeleted(kind, id) {
+    if (!deleted[kind] || typeof id !== 'string' || !id) return false;
+    if (deleted[kind].indexOf(id) !== -1) return false;
+    deleted[kind].push(id);
+    if (deleted[kind].length > MARK_MAX) deleted[kind] = deleted[kind].slice(-MARK_MAX);
+    var d = readLocal();
+    if (d && typeof d === 'object') { d._deleted = deleted; writeLocal(d); }
+    queuePush();
+    return true;
+  }
+
+  /* Stamp every save of the tracker's key, keep the delete markers, then
+     queue a merge. Other keys pass straight through. */
   function installHook() {
     if (origSet) return;
     origSet = Storage.prototype.setItem;
@@ -93,15 +184,133 @@
       if (key !== storeKey) return origSet.call(this, key, value);
       var out;
       try {
-        var obj = JSON.parse(value);
-        obj.updatedAt = Date.now();
-        out = origSet.call(this, key, JSON.stringify(obj));
+        var cur = readLocal();
+        if (cur && cur._deleted) { deleted = {
+          h: cleanIds(cur._deleted.h), c: cleanIds(cur._deleted.c), o: cleanIds(cur._deleted.o) }; }
+        var doc = JSON.parse(value);
+        doc.updatedAt = Date.now();
+        if (hasMarks()) doc._deleted = deleted;
+        out = origSet.call(this, key, JSON.stringify(doc));
         queuePush();
       } catch (e) {
         out = origSet.call(this, key, value);
       }
       return out;
     };
+  }
+
+  /* ---------- merging ---------- */
+
+  /* Join two lists by a key. An entry on one side only is always kept. When
+     both sides hold the same key, the copy from the newer document wins. */
+  function unionBy(aList, bList, key, aNewer, dead) {
+    var out = [], at = {};
+    function put(e, first) {
+      if (!e || typeof e !== 'object') return;
+      var id = typeof e[key] === 'string' ? e[key] : '';
+      if (!id) return;
+      if (dead && dead.indexOf(id) !== -1) return;
+      if (at[id] == null) { at[id] = out.length; out.push(e); return; }
+      if (!first && !aNewer) out[at[id]] = e;
+    }
+    arr(aList).forEach(function (e) { put(e, true); });
+    arr(bList).forEach(function (e) { put(e, false); });
+    return out;
+  }
+
+  /* Same idea for a plain map: keys join, clashes go to the newer document. */
+  function mergeMap(x, y, aNewer, dead) {
+    var out = {}, keys = {}, xo = obj(x), yo = obj(y);
+    Object.keys(xo).forEach(function (k) { keys[k] = 1; });
+    Object.keys(yo).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) {
+      if (dead && dead.indexOf(k) !== -1) return;
+      var hx = own(xo, k), hy = own(yo, k);
+      if (hx && hy) out[k] = aNewer ? xo[k] : yo[k];
+      else out[k] = hx ? xo[k] : yo[k];
+    });
+    return out;
+  }
+
+  function n(v) { var i = parseInt(v, 10); return isNaN(i) ? 0 : i; }
+
+  function mergeCar(a, b) {
+    a = obj(a); b = obj(b);
+    var aNewer = stamp(a) >= stamp(b);
+    var newer = aNewer ? a : b, older = aNewer ? b : a;
+    var ca = obj(a.cars), cb = obj(b.cars), ids = {}, cars = {}, out;
+
+    Object.keys(ca).forEach(function (k) { ids[k] = 1; });
+    Object.keys(cb).forEach(function (k) { ids[k] = 1; });
+
+    Object.keys(ids).forEach(function (id) {
+      var x = obj(ca[id]), y = obj(cb[id]);
+      if (!Object.keys(x).length) { cars[id] = y; return; }
+      if (!Object.keys(y).length) { cars[id] = x; return; }
+      var nx = aNewer ? x : y, od = aNewer ? y : x;
+      var c = {};
+      Object.keys(nx).forEach(function (k) { c[k] = nx[k]; });
+      Object.keys(od).forEach(function (k) { if (!own(c, k)) c[k] = od[k]; });
+
+      /* Mileage only goes up, and it keeps its own date. */
+      var mx = n(x.mileage), my = n(y.mileage);
+      if (mx > my) { c.mileage = x.mileage; c.mileageDate = x.mileageDate; }
+      else if (my > mx) { c.mileage = y.mileage; c.mileageDate = y.mileageDate; }
+      else c.mileageDate = nx.mileageDate || od.mileageDate;
+
+      /* The baseline is the first reading. Keep the lower one. */
+      var bx = x.baseline, by = y.baseline;
+      if (bx && by) c.baseline = n(bx.miles) <= n(by.miles) ? bx : by;
+      else c.baseline = bx || by || null;
+
+      c.schedule = nx.schedule === 'severe' ? 'severe' : 'normal';
+      c.history = unionBy(x.history, y.history, 'id', aNewer, deleted.h);
+      c.odo = unionBy(x.odo, y.odo, 'date', aNewer, deleted.o);
+      cars[id] = c;
+    });
+
+    out = {};
+    Object.keys(older).forEach(function (k) { out[k] = older[k]; });
+    Object.keys(newer).forEach(function (k) { out[k] = newer[k]; });
+    out.cars = cars;
+    out.version = newer.version || older.version || 1;
+    /* Which car tab is open is this device's own choice. */
+    if (typeof a.lastCar === 'string') out.lastCar = a.lastCar;
+    return out;
+  }
+
+  function mergeHouse(a, b) {
+    a = obj(a); b = obj(b);
+    var aNewer = stamp(a) >= stamp(b);
+    var newer = aNewer ? a : b, older = aNewer ? b : a;
+    var out = {};
+    Object.keys(older).forEach(function (k) { if (k !== '_deleted' && k !== 'updatedAt') out[k] = older[k]; });
+    Object.keys(newer).forEach(function (k) { if (k !== '_deleted' && k !== 'updatedAt') out[k] = newer[k]; });
+
+    out.history = unionBy(a.history, b.history, 'id', aNewer, deleted.h);
+    out.custom = unionBy(a.custom, b.custom, 'id', aNewer, deleted.c);
+    out.edits = mergeMap(a.edits, b.edits, aNewer, deleted.c);
+    out.facts = mergeMap(a.facts, b.facts, aNewer, null);
+
+    /* A job hidden on either side stays hidden. */
+    var hidden = [];
+    arr(a.hidden).concat(arr(b.hidden)).forEach(function (id) {
+      if (typeof id === 'string' && hidden.indexOf(id) === -1 && deleted.c.indexOf(id) === -1) hidden.push(id);
+    });
+    out.hidden = hidden;
+
+    out.version = newer.version || older.version || 1;
+    /* The filter and search box on this device stay as they are. */
+    out.view = a.view || b.view || { sort: 'due', cat: 'all', status: 'all', q: '' };
+    return out;
+  }
+
+  function mergeDocs(a, b) {
+    deleted = unionMarks(a, b);
+    var out = appName === 'car' ? mergeCar(a, b) : mergeHouse(a, b);
+    if (hasMarks()) { out._deleted = { h: deleted.h.slice(), c: deleted.c.slice(), o: deleted.o.slice() }; }
+    else delete out._deleted;
+    return out;
   }
 
   /* ---------- supabase ---------- */
@@ -129,7 +338,7 @@
       client.auth.onAuthStateChange(function (event, s) {
         session = s || null;
         if (event === 'SIGNED_OUT') { note = 'Signed out. This device keeps its own copy.'; paint(); }
-        else if (event === 'SIGNED_IN') { paint(); }
+        else if (event === 'SIGNED_IN') { paint(); syncNow({ quiet: true }); }
       });
       return true;
     });
@@ -146,74 +355,90 @@
       });
   }
 
-  function writeRow(data, stamp) {
+  function writeRow(data, stampValue) {
     var u = user();
     if (!u) return Promise.resolve(false);
     return client.from(TABLE)
-      .upsert({ user_id: u.id, app: appName, data: data, updated_at: stamp }, { onConflict: 'user_id,app' })
+      .upsert({ user_id: u.id, app: appName, data: data, updated_at: stampValue }, { onConflict: 'user_id,app' })
       .then(function (res) {
         if (res.error) throw res.error;
         return true;
       });
   }
 
-  /* The newer copy wins. An empty device takes the cloud copy even when its
-     own blank save is newer, so a first visit cannot wipe a real log. */
-  function pull(quiet) {
+  /* ---------- one merge, one push ---------- */
+  function syncNow(opts) {
+    opts = opts || {};
     if (!client || !user()) return Promise.resolve(false);
-    if (pullPromise) return pullPromise;
-    if (!quiet) { note = 'Checking the cloud…'; paint(); }
-    pullPromise = readRow().then(function (row) {
-      var local = readLocal();
-      var mine = localStamp();
-      var theirs = row && typeof row.updated_at === 'number' ? row.updated_at : 0;
+    if (syncPromise) { queued = true; return syncPromise; }
 
-      if (row && row.data && (theirs > mine || (theirs > 0 && localEmpty()))) {
-        writeLocal(row.data);
-        note = 'Loaded the copy from the cloud.';
-        if (appLoaded) { location.reload(); return 'pulled'; }
-        return 'pulled';
-      }
-      if (!local) { note = 'Signed in. This log is kept in the cloud from now on.'; return 'same'; }
-      if (mine >= theirs) {
-        return writeRow(local, mine || Date.now()).then(function () {
-          note = 'Sent this device\'s copy to the cloud.';
-          return 'pushed';
-        });
-      }
-      note = 'This device already matches the cloud.';
-      return 'same';
+    syncPromise = readRow().then(function (row) {
+      var local = readLocal();
+      var remote = row && row.data && typeof row.data === 'object' ? row.data : null;
+      var merged = mergeDocs(local, remote);
+
+      var changedLocal = local ? sig(merged) !== sig(local) : sizeOf(merged) > 0;
+      var changedRemote = remote ? sig(merged) !== sig(remote) : sizeOf(merged) > 0;
+      var got = changedLocal ? Math.max(0, sizeOf(merged) - sizeOf(local)) : 0;
+      var sent = changedRemote ? Math.max(0, sizeOf(merged) - sizeOf(remote)) : 0;
+
+      merged.updatedAt = (changedLocal || changedRemote)
+        ? Date.now()
+        : Math.max(stamp(local), stamp(remote));
+
+      if (changedLocal) writeLocal(merged);
+
+      lastCheck = Date.now();
+      lastGot = got;
+      lastSent = sent;
+      lastWay = changedLocal && changedRemote ? 'both'
+        : changedLocal ? 'got'
+          : changedRemote ? 'sent' : 'pass';
+      note = '';
+
+      if (changedLocal && appLoaded) applyToPage();
+
+      if (!changedRemote) { paint(); return true; }
+      return writeRow(merged, merged.updatedAt).then(function () {
+        paint();
+        return true;
+      });
     }).catch(function (err) {
+      if (/Failed to fetch|NetworkError|Load failed|fetch/i.test(String((err && err.message) || ''))) {
+        lastWay = 'offline';
+      }
       note = 'Could not sync. ' + reason(err);
+      paint();
       return false;
     }).then(function (out) {
-      pullPromise = null;
-      paint();
+      syncPromise = null;
+      /* A change arrived while this merge was running: run once more. */
+      if (queued) { queued = false; setTimeout(function () { syncNow({ quiet: true }); }, 60); }
       return out;
     });
-    return pullPromise;
+
+    return syncPromise;
   }
+
+  function pushNow() { return syncNow({ quiet: true }); }
 
   function queuePush() {
     if (!client || !user()) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushNow, 1000);
+    pushTimer = setTimeout(pushNow, 800);
   }
 
-  function pushNow() {
-    if (!client || !user()) return Promise.resolve(false);
-    var local = readLocal();
-    if (!local) return Promise.resolve(false);
-    var stamp = localStamp() || Date.now();
-    return writeRow(local, stamp).then(function () {
-      note = '';
-      setNote('');
-      return true;
-    }).catch(function (err) {
-      note = 'Not saved to the cloud. ' + reason(err);
-      paint();
-      return false;
-    });
+  function dialogOpen() { return !!document.querySelector('dialog[open]'); }
+
+  /* Repaint the log from the merged copy. Never reloads under Will's fingers. */
+  function applyToPage() {
+    if (!appLoaded) return;
+    if (dialogOpen()) { deferredApply = true; return; }
+    deferredApply = false;
+    if (window.MaintApp && typeof window.MaintApp.reload === 'function') {
+      try { window.MaintApp.reload(); return; } catch (e) {}
+    }
+    location.reload();
   }
 
   /* ---------- load the tracker ---------- */
@@ -252,7 +477,7 @@
       session = res.data.session;
       note = 'Signed in.';
       paint();
-      pull(false);
+      syncNow({ quiet: false });
     }).catch(function (err) {
       busy = false;
       note = reason(err);
@@ -268,6 +493,7 @@
       busy = false;
       session = null;
       note = 'Signed out. This device keeps its own copy.';
+      lastWay = ''; lastCheck = 0;
       paint();
     }).catch(function () { busy = false; paint(); });
   }
@@ -287,6 +513,35 @@
     var p = q('[data-sync-field="password"]');
     if (e) draft.email = e.value;
     if (p) draft.password = p.value;
+  }
+
+  function timeText(ts) {
+    if (!ts) return '';
+    var d = new Date(ts), now = new Date();
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (!h) h = 12;
+    var t = h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+    if (d.toDateString() !== now.toDateString()) {
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return months[d.getMonth()] + ' ' + d.getDate() + ', ' + t;
+    }
+    return t;
+  }
+
+  function countText(k) {
+    return k > 0 ? k + (k === 1 ? ' entry' : ' entries') : 'a change';
+  }
+
+  function statusText() {
+    if (!lastCheck) return 'Not checked yet.';
+    var out = 'Last checked ' + timeText(lastCheck);
+    if (lastWay === 'got') out += ' · received ' + countText(lastGot);
+    else if (lastWay === 'sent') out += ' · sent ' + countText(lastSent);
+    else if (lastWay === 'both') out += ' · received ' + countText(lastGot) + ' and sent ' + countText(lastSent);
+    else if (lastWay === 'pass') out += ' · both copies match';
+    else if (lastWay === 'offline') out += ' · no connection';
+    return out + '.';
   }
 
   function paint() {
@@ -311,11 +566,12 @@
         '</div>' +
         '<p class="tiny" data-sync-note>' + esc(note) + '</p>';
     } else {
-      html = '<p class="stmt">Signed in as <b>' + esc(u.email || '') + '</b>. Every change goes to the cloud, and the newer copy loads when you open the page on another device.</p>' +
+      html = '<p class="stmt">Signed in as <b>' + esc(u.email || '') + '</b>. Each change joins the copy in the cloud within a second. The page also checks when you come back to it, and on a short timer.</p>' +
         '<div class="btnRow">' +
           '<button type="button" class="ghost" data-sync="pull"' + (busy ? ' disabled' : '') + '>Check now</button>' +
           '<button type="button" class="ghost" data-sync="out">Sign out</button>' +
         '</div>' +
+        '<p class="tiny" data-sync-status role="status">' + esc(statusText()) + '</p>' +
         '<p class="tiny" data-sync-note>' + esc(note) + '</p>';
     }
 
@@ -332,7 +588,7 @@
     if (act === 'in') withCreds('in');
     else if (act === 'up') withCreds('up');
     else if (act === 'out') signOut();
-    else if (act === 'pull') { note = 'Checking the cloud…'; paint(); pull(false); }
+    else if (act === 'pull') syncNow({ quiet: false });
   });
 
   document.addEventListener('keydown', function (e) {
@@ -352,6 +608,27 @@
     else if (f === 'password') draft.password = t.value;
   });
 
+  /* A dialog closing counts as "done typing": catch up, then repaint if a
+     merge landed while it was open. */
+  document.addEventListener('close', function () {
+    if (deferredApply) applyToPage();
+    syncNow({ quiet: true });
+  }, true);
+
+  function watch() {
+    if (timer) return;
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') syncNow({ quiet: true });
+    });
+    window.addEventListener('focus', function () { syncNow({ quiet: true }); });
+    window.addEventListener('online', function () { syncNow({ quiet: true }); });
+    timer = setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      if (dialogOpen()) return;
+      syncNow({ quiet: true });
+    }, POLL_MS);
+  }
+
   window.MaintSync = {
     /* opts: { app, store, container, script, hasData } */
     boot: function (opts) {
@@ -360,13 +637,15 @@
       appScript = opts.script;
       container = opts.container;
       hasData = opts.hasData;
+      loadMarks();
       installHook();
       paint();
       guard = setTimeout(loadApp, 4000);
+      watch();
       start().then(function () {
         paint();
         if (!user()) { loadApp(); return null; }
-        return pull(true).then(loadApp);
+        return syncNow({ quiet: true }).then(loadApp);
       }).catch(function (err) {
         if (err && err.message !== 'no config') note = 'Could not start sync. ' + reason(err);
         paint();
@@ -375,7 +654,10 @@
       return window.MaintSync;
     },
     push: queuePush,
-    pull: function () { return pull(false); },
+    pull: function () { return syncNow({ quiet: false }); },
+    /* Called by the log code before it saves a delete. */
+    deleted: markDeleted,
+    merge: function (a, b) { return mergeDocs(a, b); },
     signedIn: function () { return !!user(); }
   };
 })();
