@@ -148,7 +148,9 @@
   </details>
 
   <footer class="foot">
-    <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder).</p>
+    <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder), with Will's own choices where marked.</p>
+    <p class="tiny">Odyssey miles are the Maintenance Minder's trigger points plus Will's own choices, not a printed table.</p>
+    <p class="tiny">Will chose 5,000 mi oil changes on both cars.</p>
     <p class="tiny">Honda's Odyssey items follow the van's Maintenance Minder display; the miles shown are the Minder's usual trigger points, not a printed table.</p>
     <p class="tiny">Built for Will. Data stays on this phone until you sign in to sync. <a href="parts.html">Parts list</a> · <a href="../scripture-journal/">Scripture journal</a></p>
     <button type="button" class="lockBtn" id="lockBtn">Lock the page</button>
@@ -208,7 +210,7 @@
     app: 'car',
     store: 'carMaintenance.v1',
     container: document.getElementById('syncBody'),
-    script: 'app.js?v=5',
+    script: 'app.js?v=6',
     hasData: function (d) {
       var c = d.cars || {}, a = c.tundra || {}, b = c.odyssey || {};
       return !((a.history && a.history.length) || (b.history && b.history.length) || a.mileage || b.mileage);

@@ -9,6 +9,7 @@
      Vehicle definitions. Intervals in miles / months.
      Source: 2013 Toyota Tundra Warranty & Maintenance Guide (T-MMS-13Tundra);
      2012 Honda Odyssey owner's manual, Maintenance Minder (AK81212).
+     Will chose some intervals himself; each job note says where.
      ======================================================================= */
 
   var CARS = {
@@ -35,8 +36,8 @@
       tasks: [
         {
           id: 'oil', name: 'Engine oil & filter', src: 'Toyota guide',
-          miles: 10000, months: 12, sevMiles: 5000, sevMonths: 6,
-          note: '0W-20, 7.9 qt with filter. Toyota 04152-YZZA4 cartridge element. Severe: every 5,000 mi no matter which oil.',
+          miles: 5000, months: 6, sevMiles: 5000, sevMonths: 6,
+          note: '0W-20, 7.9 qt with filter. Toyota 04152-YZZA4 cartridge element. Will chose 5,000 mi / 6 mo changes.',
           cost: '≈ $45 parts'
         },
         {
@@ -54,13 +55,13 @@
         {
           id: 'airfilter', name: 'Engine air filter', src: 'Toyota guide',
           miles: 30000, months: 36,
-          note: 'Dusty roads: inspect at every 5,000 mi visit.',
+          note: 'Change at 30,000 mi / 36 mo. Inspect at 15,000 mi and change sooner on dusty roads.',
           cost: '≈ $25'
         },
         {
           id: 'cabin', name: 'Cabin air filter', src: 'Toyota guide',
           miles: 30000, months: 36,
-          note: 'Clean at 15,000 mi / 18 mo, replace at 30,000 mi / 36 mo, then every 30,000.',
+          note: 'Change at 30,000 mi / 36 mo. Inspect or clean at 15,000 mi.',
           cost: '≈ $20'
         },
         {
@@ -78,27 +79,27 @@
         {
           id: 'belt', name: 'Drive belt — inspect', src: 'Toyota guide',
           firstMiles: 60000, firstMonths: 72, miles: 15000, months: 18,
-          note: 'Toyota publishes no replacement interval: inspect only and replace if worn or cracked.',
+          note: 'First inspect at 60,000 mi / 72 mo, then every 15,000 mi / 18 mo. Replace if worn or cracked.',
           cost: '≈ $45 if replaced'
         },
         {
           id: 'atf', name: 'Transmission fluid', src: 'Toyota guide',
-          miles: 30000, months: 36, sevMiles: 60000, sevMonths: 72,
-          note: 'Normal schedule: inspect level and condition, no replacement interval.',
-          sevNote: 'Towing: replace the fluid every 60,000 mi / 72 mo.',
+          miles: 60000, months: 72, sevMiles: 60000, sevMonths: 72,
+          note: 'Drain and refill every 60,000 mi / 72 mo.',
+          sevNote: 'Towing: same 60,000 mi / 72 mo drain and refill.',
           cost: '≈ $60 fluid'
         },
         {
           id: 'diff', name: 'Rear differential oil', src: 'Toyota guide',
-          miles: 15000, months: 18, sevMiles: 30000, sevMonths: 36,
-          note: 'Normal schedule: inspect only, no replacement interval.',
-          sevNote: 'Towing: replace every 30,000 mi / 36 mo.',
+          miles: 30000, months: 36, sevMiles: 30000, sevMonths: 36,
+          note: 'Change every 30,000 mi / 36 mo.',
+          sevNote: 'Towing: same 30,000 mi / 36 mo change.',
           cost: '≈ $25'
         },
         {
           id: 'brakefluid', name: 'Brake fluid', src: 'Reminder',
-          months: 36,
-          note: 'Toyota prints no brake fluid interval for this truck. 36 months is a common shop practice, not a Toyota spec.',
+          months: 30,
+          note: 'Toyota prints no brake fluid interval for this truck. Will chose every 30 months (about 2-3 years).',
           warning: true,
           cost: '≈ $15'
         },
@@ -139,38 +140,38 @@
       tasks: [
         {
           id: 'oil', name: 'Engine oil & filter', src: 'Minder A/B',
-          miles: 10000, months: 12,
-          note: '0W-20, 4.5 qt with filter. Honda 15400-PLM-A02 spin-on. The Minder sets the miles; change at least once a year.',
+          miles: 5000, months: 6,
+          note: '0W-20, 4.5 qt with filter. Honda 15400-PLM-A02 spin-on. Will chose 5,000 mi / 6 mo changes, below the Minder.',
           cost: '≈ $35 parts'
         },
         {
           id: 'rotate', name: 'Tire rotation', src: 'Minder 1',
-          miles: 10000,
-          note: 'Comes with the Minder service. Check pressure and tread too.',
+          miles: 5000, months: 6,
+          note: 'Check pressure and tread too.',
           cost: 'free–$25'
         },
         {
           id: 'airfilter', name: 'Engine air cleaner', src: 'Minder 2',
           miles: 30000, sevMiles: 15000,
-          note: 'Dusty roads: the manual says every 15,000 mi — use the Severe switch.',
+          note: 'Change at 30,000 mi. Inspect at 15,000 mi; dusty roads: every 15,000 mi per the manual, use the Severe switch.',
           cost: '≈ $20'
         },
         {
           id: 'cabin', name: 'Dust & pollen filter', src: 'Minder 2',
           miles: 30000, sevMiles: 15000,
-          note: 'Sooty city air: every 15,000 mi, per the manual.',
+          note: 'Change at 30,000 mi; inspect or clean at 15,000 mi. Sooty city air: every 15,000 mi per the manual, use the Severe switch.',
           cost: '≈ $18'
         },
         {
           id: 'belt', name: 'Drive belt — inspect', src: 'Minder 2',
-          miles: 30000,
-          note: 'Inspect with the Minder 2 service; replace if cracked or glazed.',
+          firstMiles: 60000, firstMonths: 72, miles: 15000, months: 18,
+          note: 'First inspect at 60,000 mi / 72 mo, then every 15,000 mi / 18 mo. Replace if cracked or glazed.',
           cost: '≈ $40 if replaced'
         },
         {
           id: 'brakes', name: 'Brake inspection', src: 'Minder B',
-          miles: 20000,
-          note: 'Roughly every other oil service, when the Minder shows B. Front and rear pads, parking brake adjustment, brake hoses and lines.',
+          miles: 10000, months: 6,
+          note: 'Front and rear pads, parking brake adjustment, brake hoses and lines.',
           cost: '$0'
         },
         {
@@ -188,7 +189,7 @@
         {
           id: 'plugs', name: 'Spark plugs', src: 'Minder 4',
           miles: 105000,
-          note: 'NGK DILZKR7A11G. Valve clearance check comes with this service.',
+          note: 'NGK DILZKR7A11G. Set with the timing belt service. Valve clearance check comes with this service.',
           cost: '≈ $90'
         },
         {
@@ -199,8 +200,8 @@
         },
         {
           id: 'brakefluid', name: 'Brake fluid', src: 'Honda manual',
-          months: 36,
-          note: 'Published: replace every 3 years, independent of the Minder. DOT 3.',
+          months: 30,
+          note: 'Honda says every 3 years. Will chose every 30 months, independent of the Minder. DOT 3.',
           cost: '≈ $15'
         }
       ]
@@ -507,7 +508,7 @@
       b.setAttribute('aria-pressed', String(b.getAttribute('data-schedule') === c.schedule));
     });
     var extra = ui.car === 'tundra'
-      ? 'Severe: oil every 5,000 mi / 6 mo, rear diff every 30,000 mi, transmission fluid every 60,000 mi.'
+      ? 'Severe: the short numbers are already set — oil 5,000 mi, rear diff 30,000 mi, transmission fluid 60,000 mi.'
       : 'Severe: air cleaner and cabin filter every 15,000 mi, timing belt every 60,000 mi.';
     $('scheduleNote').innerHTML = 'Severe means <b>mostly</b> short trips, towing, heavy loads or idling. ' +
       'If you only do it sometimes, keep Normal. ' + esc(extra);
