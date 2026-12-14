@@ -4,32 +4,73 @@
  *
  * Setup once:
  *   1. Open script.new while signed in as the address that gets the email.
- *   2. Paste this file, then run setup() and allow the permissions.
+ *   2. Paste this file, press save (Ctrl+S), then run setup() and allow the
+ *      permissions. Then run testEmail() once and allow the mail permission.
  *   3. Deploy > New deployment > Web app.
  *      Execute as: me. Who has access: anyone. Deploy, then copy the link.
  *   4. Open the house page, Monthly email, paste the link, tap Save link.
+ *
+ * Check it: open the web app link in a browser tab. It shows a small status
+ * page. "saved": false means the page has not reached the script yet.
  */
 
 var EMAIL = 'will102.mail@gmail.com';
 var PROP = 'houseReminder.v1';
 var PAGE = 'https://wvaughansc.github.io/house-maintenance/';
 
+/* Open the web app link to see this. */
+function doGet(e) {
+  return reply(status());
+}
+
+function status() {
+  var out = { ok: true, script: 'house', email: EMAIL, page: PAGE, saved: false };
+  var raw = PropertiesService.getScriptProperties().getProperty(PROP);
+  if (!raw) return out;
+  try {
+    var store = JSON.parse(raw);
+    out.saved = true;
+    out.savedAt = store.savedAt || '';
+    out.jobs = (store.jobs || []).length;
+  } catch (err) {
+    out.error = 'stored list is not readable: ' + String(err);
+  }
+  return out;
+}
+
 function doPost(e) {
-  var body = null;
-  try { body = JSON.parse(e.postData.contents); } catch (err) { body = null; }
-  if (!body || !Array.isArray(body.jobs)) return reply({ ok: false, error: 'no job list' });
-  PropertiesService.getScriptProperties().setProperty(PROP, JSON.stringify({
-    email: EMAIL,
-    savedAt: new Date().toISOString(),
-    jobs: body.jobs
-  }));
-  var count = 0;
-  if (body.sendNow) count = monthlyCheck(true);
-  return reply({ ok: true, due: count });
+  try {
+    var body = null;
+    try {
+      body = JSON.parse((e && e.postData && e.postData.contents) || '');
+    } catch (err) {
+      body = null;
+    }
+    if (!body || !Array.isArray(body.jobs)) return reply({ ok: false, error: 'no job list' });
+
+    PropertiesService.getScriptProperties().setProperty(PROP, JSON.stringify({
+      email: EMAIL,
+      savedAt: new Date().toISOString(),
+      jobs: body.jobs
+    }));
+
+    var sent = 0;
+    var mailError = '';
+    if (body.sendNow) {
+      try {
+        sent = monthlyCheck(true);
+      } catch (err) {
+        mailError = String(err);
+      }
+    }
+    return reply({ ok: true, due: sent, mailError: mailError });
+  } catch (err) {
+    return reply({ ok: false, error: String(err) });
+  }
 }
 
 function reply(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
+  return ContentService.createTextOutput(JSON.stringify(obj, null, 2))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -41,8 +82,14 @@ function setup() {
   Logger.log('Setup done. The house email goes out on the 1st of each month.');
 }
 
+/* Run this once in the editor. The result appears in the log below the code. */
 function testEmail() {
-  return monthlyCheck(true);
+  try {
+    var count = monthlyCheck(true);
+    return 'Sent to ' + EMAIL + '. Jobs in the mail: ' + count;
+  } catch (err) {
+    return 'Failed: ' + String(err);
+  }
 }
 
 function monthlyCheck(force, now) {
