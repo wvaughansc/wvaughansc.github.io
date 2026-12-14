@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex, nofollow">
 <title>Car maintenance — Tundra &amp; Odyssey</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script>/* gate guard: no unlocked vault, no page */
 (function () {
   var ok = false;
@@ -111,9 +113,14 @@
     <div id="odoBody"></div>
   </details>
 
+  <details class="card" id="syncCard" open>
+    <summary><h2>Sync across devices</h2><span class="count" id="syncCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <div id="syncBody"></div>
+  </details>
+
   <section class="card" id="dataCard">
     <h2>Your data</h2>
-    <p class="stmt">Everything is saved in this browser on this device only. The monthly email sends a short list of job dates and mileages to your Google account. Clearing browser data deletes it, so export a backup.</p>
+    <p class="stmt">Everything is saved in this browser. Sign in under <b>Sync across devices</b> to keep the same log on every device. The monthly email sends a short list of job dates and mileages to your Google account. Clearing browser data deletes it, so export a backup.</p>
     <div class="btnRow">
       <button type="button" id="exportBtn" class="ghost">Export JSON</button>
       <button type="button" id="importBtn" class="ghost">Import JSON</button>
@@ -143,7 +150,7 @@
   <footer class="foot">
     <p>Intervals from the 2013 Toyota Tundra Warranty &amp; Maintenance Guide (T-MMS-13Tundra) and the 2012 Honda Odyssey owner's manual (Maintenance Minder).</p>
     <p class="tiny">Honda's Odyssey items follow the van's Maintenance Minder display; the miles shown are the Minder's usual trigger points, not a printed table.</p>
-    <p class="tiny">Built for Will. Data stays on this phone. <a href="parts.html">Parts list</a> · <a href="../scripture-journal/">Scripture journal</a></p>
+    <p class="tiny">Built for Will. Data stays on this phone until you sign in to sync. <a href="parts.html">Parts list</a> · <a href="../scripture-journal/">Scripture journal</a></p>
     <button type="button" class="lockBtn" id="lockBtn">Lock the page</button>
   </footer>
 </main>
@@ -194,7 +201,20 @@
 
 <div id="printLog" class="printLog" aria-hidden="true"></div>
 
-<script src="app.js?v=3"></script>
+<script src="../maintenance-sync-config.js"></script>
+<script src="../maintenance-sync.js"></script>
+<script>
+  MaintSync.boot({
+    app: 'car',
+    store: 'carMaintenance.v1',
+    container: document.getElementById('syncBody'),
+    script: 'app.js?v=5',
+    hasData: function (d) {
+      var c = d.cars || {}, a = c.tundra || {}, b = c.odyssey || {};
+      return !((a.history && a.history.length) || (b.history && b.history.length) || a.mileage || b.mileage);
+    }
+  });
+</script>
 <script>
   document.getElementById('lockBtn').addEventListener('click', function () {
     try {
