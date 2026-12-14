@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex, nofollow">
 <title>Wappoo workshop — house upkeep</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script>/* gate guard: no unlocked vault, no page */
 (function () {
   var ok = false;
@@ -116,7 +118,7 @@
   <details class="card" id="factsCard">
     <summary><h2>What's in the house</h2><span class="chev" aria-hidden="true">▾</span></summary>
     <div class="facts" id="factsBody"></div>
-    <p class="factsNote">Short placeholders. Tap a line and type your own. They stay on this device.</p>
+    <p class="factsNote">Short placeholders. Tap a line and type your own. They save with your log.</p>
   </details>
 
   <details class="card" id="remindCard">
@@ -137,9 +139,14 @@
     <p class="tiny" id="remindNote"></p>
   </details>
 
+  <section class="card" id="syncCard">
+    <h2 class="label">Sync across devices</h2>
+    <div id="syncBody"></div>
+  </section>
+
   <section class="card" id="dataCard">
     <h2 class="label">Your data</h2>
-    <p class="stmt" style="margin-top:8px">Everything is saved in this browser on this device only. The monthly email sends a short list of job names and dates to your own Google account. Clearing browser data deletes it, so export a backup.</p>
+    <p class="stmt" style="margin-top:8px">Everything is saved in this browser. Sign in under <b>Sync across devices</b> to keep the same log on every device. The monthly email sends a short list of job names and dates to your own Google account. Clearing browser data deletes it, so export a backup.</p>
     <div class="btnRow">
       <button type="button" class="ghost" id="exportBtn">Export JSON</button>
       <button type="button" class="ghost" id="importBtn">Import JSON</button>
@@ -227,7 +234,17 @@
 
 <div id="printOut" class="printOut" aria-hidden="true"></div>
 
-<script src="house.js?v=1"></script>
+<script src="../maintenance-sync-config.js"></script>
+<script src="../maintenance-sync.js"></script>
+<script>
+  MaintSync.boot({
+    app: 'house',
+    store: 'houseUpkeep.v1',
+    container: document.getElementById('syncBody'),
+    script: 'house.js?v=3',
+    hasData: function (d) { return !(d.history && d.history.length); }
+  });
+</script>
 <script>
   document.getElementById('lockBtn').addEventListener('click', function () {
     try {
