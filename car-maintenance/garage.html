@@ -203,13 +203,13 @@
 <div id="printLog" class="printLog" aria-hidden="true"></div>
 
 <script src="../maintenance-sync-config.js?v=2"></script>
-<script src="../maintenance-sync.js"></script>
+<script src="../maintenance-sync.js?v=2"></script>
 <script>
   MaintSync.boot({
     app: 'car',
     store: 'carMaintenance.v1',
     container: document.getElementById('syncBody'),
-    script: 'app.js?v=6',
+    script: 'app.js?v=7',
     hasData: function (d) {
       var c = d.cars || {}, a = c.tundra || {}, b = c.odyssey || {};
       return !((a.history && a.history.length) || (b.history && b.history.length) || a.mileage || b.mileage);

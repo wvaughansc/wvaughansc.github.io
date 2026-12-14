@@ -356,6 +356,14 @@
     queuePush();
   }
 
+  /* Tell the sync module that an entry was deleted on purpose, so a merge from
+     another device cannot bring it back. The sync module keeps the marker. */
+  function markDeleted(kind, id) {
+    if (window.MaintSync && typeof window.MaintSync.deleted === 'function') {
+      window.MaintSync.deleted(kind, id);
+    }
+  }
+
   /* ---------- jobs ---------- */
   function builtins() {
     return JOBS.map(function (j) {
@@ -677,6 +685,7 @@
   $('dlgDelete').addEventListener('click', function () {
     if (!mode.histId) return;
     if (!confirm('Delete this entry?')) return;
+    markDeleted('h', mode.histId);
     state.history = state.history.filter(function (h) { return h.id !== mode.histId; });
     save();
     dlg.close();
@@ -766,6 +775,7 @@
   $('edDelete').addEventListener('click', function () {
     if (!editing.id) return;
     if (!confirm('Delete this custom job? Its history stays in the log.')) return;
+    markDeleted('c', editing.id);
     state.custom = state.custom.filter(function (j) { return j.id !== editing.id; });
     state.hidden = state.hidden.filter(function (x) { return x !== editing.id; });
     save();
@@ -957,6 +967,7 @@
       if (entry) openEditHist(entry);
     } else if (action === 'del-hist') {
       if (!confirm('Delete this entry?')) return;
+      markDeleted('h', id);
       state.history = state.history.filter(function (h) { return h.id !== id; });
       save();
       renderAll();
@@ -1058,6 +1069,15 @@
   }
 
   /* ---------- start ---------- */
+  /* The sync module calls this after a merge so the lists repaint in place,
+     with no page reload. */
+  window.MaintApp = {
+    reload: function () {
+      state = load();
+      renderAll();
+    }
+  };
+
   $('q').value = state.view.q;
   renderAll();
   setTimeout(function () { if (pushReminder(false)) renderRemind(); }, 2500);

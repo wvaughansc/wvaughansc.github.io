@@ -280,6 +280,14 @@
     queuePush();
   }
 
+  /* Tell the sync module that an entry was deleted on purpose, so a merge from
+     another device cannot bring it back. The sync module keeps the marker. */
+  function markDeleted(kind, id) {
+    if (window.MaintSync && typeof window.MaintSync.deleted === 'function') {
+      window.MaintSync.deleted(kind, id);
+    }
+  }
+
   /* ===================================================================== */
   /* Helpers                                                                */
   /* ===================================================================== */
@@ -805,6 +813,7 @@
     if (!mode.histId) return;
     if (!confirm('Delete this service entry? The next due mileage will move back.')) return;
     var c = car();
+    markDeleted('h', mode.histId);
     c.history = c.history.filter(function (h) { return h.id !== mode.histId; });
     save();
     dlg.close();
@@ -919,6 +928,7 @@
       var id2 = el.getAttribute('data-id');
       if (!confirm('Delete this service entry?')) return;
       var c = car();
+      markDeleted('h', id2);
       c.history = c.history.filter(function (h) { return h.id !== id2; });
       save();
       renderAll();
@@ -926,6 +936,7 @@
     } else if (action === 'del-odo') {
       var date = el.getAttribute('data-date');
       var c2 = car();
+      markDeleted('o', date);
       c2.odo = c2.odo.filter(function (o) { return o.date !== date; });
       save();
       renderOdo();
@@ -1120,6 +1131,16 @@
   });
 
   /* ---------- start ---------- */
+  /* The sync module calls this after a merge so the lists repaint in place,
+     with no page reload. */
+  window.MaintApp = {
+    reload: function () {
+      state = load();
+      if (CAR_ORDER.indexOf(ui.car) === -1) ui.car = state.lastCar;
+      renderAll();
+    }
+  };
+
   if (!isDate($('mileageDate').value)) $('mileageDate').value = todayISO();
   renderAll();
   setTimeout(function () { if (pushReminder(false)) renderRemind(); }, 2500);

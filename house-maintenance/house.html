@@ -235,13 +235,13 @@
 <div id="printOut" class="printOut" aria-hidden="true"></div>
 
 <script src="../maintenance-sync-config.js?v=2"></script>
-<script src="../maintenance-sync.js"></script>
+<script src="../maintenance-sync.js?v=2"></script>
 <script>
   MaintSync.boot({
     app: 'house',
     store: 'houseUpkeep.v1',
     container: document.getElementById('syncBody'),
-    script: 'house.js?v=3',
+    script: 'house.js?v=4',
     hasData: function (d) { return !(d.history && d.history.length); }
   });
 </script>
