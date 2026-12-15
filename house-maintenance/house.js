@@ -548,7 +548,7 @@
   function jobRow(r) {
     var cls = 'job' + (r.status === 'overdue' ? ' is-late' : r.status === 'soon' ? ' is-soon' : '');
     return '<article class="' + cls + '" data-id="' + esc(r.job.id) + '">' +
-      '<button type="button" class="tick" data-action="tick" data-id="' + esc(r.job.id) + '" role="checkbox" aria-checked="false" aria-label="Mark ' + esc(r.job.name) + ' done"><span class="box" aria-hidden="true"></span></button>' +
+      '<button type="button" class="tick" data-action="tick" data-id="' + esc(r.job.id) + '" aria-haspopup="dialog" aria-label="Log ' + esc(r.job.name) + ' as done"><span class="box" aria-hidden="true"></span></button>' +
       '<div class="jobMain">' +
         '<h3 class="jobName">' + esc(r.job.name) + '</h3>' +
         '<p class="jobMeta">' + esc(catName(r.job.cat)) + ' <span class="dot">·</span> ' + esc(everyText(r.job)) + '</p>' +

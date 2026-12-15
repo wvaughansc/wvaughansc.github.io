@@ -567,7 +567,7 @@
 
     return '<article class="' + cls + '">' +
       '<button type="button" class="tick" data-action="tick" data-task="' + esc(t.id) + '" ' +
-        'role="checkbox" aria-checked="false" aria-label="Mark ' + esc(t.name) + ' done">' +
+        'aria-haspopup="dialog" aria-label="Log ' + esc(t.name) + ' as done">' +
         '<span class="box" aria-hidden="true"></span></button>' +
       '<div class="rowMain">' +
         '<div class="rowName">' + esc(t.name) +
@@ -673,7 +673,7 @@
         '</div>' +
         '<div class="histBtns">' +
           '<button type="button" class="iconBtn" data-action="edit-hist" data-id="' + esc(e.id) + '">Edit</button>' +
-          '<button type="button" class="iconBtn del" data-action="del-hist" data-id="' + esc(e.id) + '">✕</button>' +
+          '<button type="button" class="iconBtn del" data-action="del-hist" data-id="' + esc(e.id) + '" aria-label="Delete entry">✕</button>' +
         '</div></div>';
     }).join('');
   }

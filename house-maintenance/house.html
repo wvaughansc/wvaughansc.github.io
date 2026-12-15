@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#231B16">
+<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,12 +23,14 @@
   if (!ok) location.replace('./');
 })();
 </script>
-<link rel="stylesheet" href="house.css?v=2">
+<link rel="stylesheet" href="house.css?v=3">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔨</text></svg>">
 </head>
 <body>
 
-<main>
+<a class="skip" href="#main">Skip to content</a>
+
+<main id="main">
 
   <header class="pageHead">
     <p class="eyebrow">Home upkeep</p>
@@ -241,7 +244,7 @@
     app: 'house',
     store: 'houseUpkeep.v1',
     container: document.getElementById('syncBody'),
-    script: 'house.js?v=4',
+    script: 'house.js?v=5',
     hasData: function (d) { return !(d.history && d.history.length); }
   });
 </script>

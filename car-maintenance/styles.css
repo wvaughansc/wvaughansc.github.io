@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #14161A;
   --panel: #1E2227;      /* cards and row blocks */
   --dim: #1A1D21;        /* rows that are not due yet */
@@ -6,8 +7,8 @@
   --line: #2A2F36;
   --line-soft: #262B31;
   --text: #F2F0EC;
-  --muted: #9AA0A6;
-  --faint: #7C838A;
+  --muted: #A8AEB4;
+  --faint: #9299A0;
   --orange: #FF7A1A;
   --yellow: #F2C14E;
   --radius: 4px;
@@ -32,6 +33,23 @@ h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.01em; }
 p { margin: 0; }
 a { color: var(--yellow); }
 
+.skip {
+  position: fixed;
+  left: 12px;
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 100;
+  transform: translateY(-200%);
+  background: var(--btn);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip:focus { transform: none; }
+
 .label {
   font-size: 10.5px;
   font-weight: 800;
@@ -45,6 +63,8 @@ main {
   max-width: 720px;
   margin: 0 auto;
   padding: 18px 14px 40px;
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
 }
 
 .pageHead { padding-top: env(safe-area-inset-top); }
@@ -211,7 +231,7 @@ a:focus-visible {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--text);
-  font: 13px var(--mono);
+  font: 16px var(--mono);
   padding: 8px 8px;
   min-height: 40px;
 }
@@ -449,13 +469,14 @@ button { font: inherit; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--text);
-  font: 700 13.5px/1.35 inherit;
+  font: 700 16px/1.35 inherit;
   font-family: inherit;
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
 }
 .addJobField select:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.addJobField select option { background-color: var(--btn); color: var(--text); }
 .addJobChev {
   position: absolute;
   right: 14px;
@@ -469,7 +490,7 @@ button { font: inherit; }
 
 /* ---------- monthly email ---------- */
 .remindField { margin: 12px 0 10px; }
-.remindField input { font: 13px var(--mono); }
+.remindField input { font: 16px var(--mono); }
 
 /* ---------- schedule switch ---------- */
 .scheduleCard { margin-top: 14px; }
@@ -598,8 +619,8 @@ details > :not(summary) { padding: 0 14px 14px; }
   border: 1px solid var(--line);
   color: var(--text);
   border-radius: var(--radius);
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   font: 700 11px/1 var(--mono);
   letter-spacing: 0.06em;
   padding: 0 8px;
@@ -665,7 +686,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--text);
-  font: 15px var(--mono);
+  font: 16px var(--mono);
   padding: 0 12px;
   height: 50px;
   min-height: 50px;
@@ -704,7 +725,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 .printLog { display: none; }
 
 @media (min-width: 640px) {
-  main { padding-left: 20px; padding-right: 20px; }
+  main { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
   .monoNum { font-size: 48px; }
   .specGrid { grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .spec:nth-child(2) { border-top: 0; padding-top: 0; }

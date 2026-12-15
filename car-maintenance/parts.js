@@ -130,6 +130,11 @@
     ORDER.forEach(function (id) { if (v[id] && v[id].vin) CARS[id].vin = v[id].vin; });
   })();
   var $ = function (id) { return document.getElementById(id); };
+  var topbar = document.querySelector('.topbar');
+  function setBarHeight() {
+    if (topbar) document.documentElement.style.setProperty('--bar-h', topbar.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', setBarHeight);
 
   function load() {
     try {
@@ -325,4 +330,5 @@
   });
 
   render();
+  setBarHeight();
 })();
