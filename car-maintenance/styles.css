@@ -675,13 +675,13 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 }
 .dlgTask { font-size: 13px; color: var(--muted); margin-top: -6px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field span {
+.field > span {
   font: 800 9.5px/1 var(--mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
-.field input {
+.field > input {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -716,7 +716,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
   cursor: pointer;
 }
 .radioRow + .radioRow { margin-top: 8px; }
-.radioRow input { width: 20px; height: 20px; accent-color: var(--orange); flex: 0 0 auto; }
+.radioRow input { width: 20px; height: 20px; margin: 0; accent-color: var(--orange); flex: 0 0 auto; }
+.radioRow:has(input:checked) { border-color: var(--orange); }
 .dlgActions { display: flex; gap: 8px; margin-top: 4px; }
 .dlgActions .ghost { flex: 0 0 auto; }
 .dlgActions .primary { flex: 1 1 auto; }
