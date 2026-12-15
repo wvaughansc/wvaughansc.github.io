@@ -235,7 +235,22 @@
     CAR_ORDER.forEach(function (id) {
       cars[id] = { mileage: 0, mileageDate: '', baseline: null, schedule: 'normal', history: [], odo: [] };
     });
-    return { version: 1, lastCar: 'tundra', cars: cars };
+    return { version: 1, lastCar: 'tundra', cars: cars, jobInfo: {} };
+  }
+
+  function normJobInfo(src) {
+    var out = {};
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+    Object.keys(src).forEach(function (k) {
+      var r = src[k];
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return;
+      var cost = typeof r.cost === 'number' && isFinite(r.cost) && r.cost >= 0 ? Math.round(r.cost * 100) / 100 : null;
+      var notes = typeof r.notes === 'string' ? r.notes : '';
+      var at = typeof r.updatedAt === 'number' && isFinite(r.updatedAt) ? r.updatedAt : 0;
+      if (cost == null && !notes && !at) return;
+      out[k] = { cost: cost, notes: notes, updatedAt: at };
+    });
+    return out;
   }
 
   function load() {
@@ -255,6 +270,7 @@
       c.odo = Array.isArray(s.odo) ? s.odo.filter(function (o) { return o && isDate(o.date); })
         .map(function (o) { return { date: o.date, miles: num(o.miles, 0) }; }) : [];
     });
+    base.jobInfo = normJobInfo(saved.jobInfo);
     return base;
   }
 
@@ -341,6 +357,32 @@
   }
   function car() { return state.cars[ui.car]; }
   function def() { return CARS[ui.car]; }
+
+  /* Job-level cost and notes, kept for every future service of that job. */
+  function jobKey(taskId) { return ui.car + ':' + taskId; }
+  function getJobInfo(key) {
+    var r = state.jobInfo && state.jobInfo[key];
+    return r ? { cost: r.cost, notes: r.notes } : { cost: null, notes: '' };
+  }
+  function linkify(text) {
+    var safe = esc(text || '');
+    return safe.replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, function (m) {
+      var trail = '';
+      while (/[.,;:!?)]$/.test(m)) { trail = m.slice(-1) + trail; m = m.slice(0, -1); }
+      var url = /^www\./i.test(m) ? 'https://' + m : m;
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + m + '</a>' + trail;
+    });
+  }
+  function jobInfoTags(taskId) {
+    var info = getJobInfo(jobKey(taskId)), bits = [];
+    if (typeof info.cost === 'number') bits.push('<span class="jobCostTag">Cost ' + esc(money(info.cost)) + '</span>');
+    if (info.notes) {
+      var first = info.notes.replace(/\s+/g, ' ').trim();
+      var prev = first.length > 54 ? first.slice(0, 52) + '…' : first;
+      bits.push('<span class="jobNoteTag">Note</span><span class="jobNotePrev">' + esc(prev) + '</span>');
+    }
+    return bits.length ? '<div class="jobInfoLine">' + bits.join('') + '</div>' : '';
+  }
 
   /* ===================================================================== */
   /* Due calculation                                                        */
@@ -569,14 +611,17 @@
       '<button type="button" class="tick" data-action="tick" data-task="' + esc(t.id) + '" ' +
         'aria-haspopup="dialog" aria-label="Log ' + esc(t.name) + ' as done">' +
         '<span class="box" aria-hidden="true"></span></button>' +
-      '<div class="rowMain">' +
-        '<div class="rowName">' + esc(t.name) +
-          (t.src ? '<span class="srcLbl">' + esc(t.src) + '</span>' : '') + labels +
+      '<button type="button" class="rowOpen" data-action="job-info" data-task="' + esc(t.id) + '" aria-haspopup="dialog">' +
+        '<div class="rowMain">' +
+          '<div class="rowName">' + esc(t.name) +
+            (t.src ? '<span class="srcLbl">' + esc(t.src) + '</span>' : '') + labels +
+          '</div>' +
+          '<div class="rowDetail">' + detailText(item) + '</div>' +
+          note +
+          jobInfoTags(t.id) +
         '</div>' +
-        '<div class="rowDetail">' + detailText(item) + '</div>' +
-        note +
-      '</div>' +
-      '<div class="rowSide">' + sideText(item) + '</div>' +
+        '<div class="rowSide">' + sideText(item) + '</div>' +
+      '</button>' +
     '</article>';
   }
 
@@ -890,6 +935,52 @@
   });
 
   /* ===================================================================== */
+  /* Job details dialog                                                     */
+  /* ===================================================================== */
+
+  var infoDlg = $('jobInfoDialog');
+  var infoKey = null;
+
+  function renderNotePreview() {
+    var text = $('jiNotes').value.trim();
+    var box = $('jiPreview');
+    if (!text) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<span class="notePrevLbl">Shown like this</span>' + linkify(text).replace(/\n/g, '<br>');
+  }
+
+  function openJobInfo(task) {
+    infoKey = jobKey(task.id);
+    var info = getJobInfo(infoKey);
+    $('jiTitle').textContent = 'Job details';
+    $('jiJob').textContent = task.name;
+    $('jiCost').value = typeof info.cost === 'number' ? info.cost : '';
+    $('jiNotes').value = info.notes || '';
+    renderNotePreview();
+    infoDlg.showModal();
+  }
+
+  $('jiNotes').addEventListener('input', renderNotePreview);
+  $('jiCancel').addEventListener('click', function () { infoDlg.close(); });
+
+  $('jobInfoForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!infoKey) return;
+    var costRaw = $('jiCost').value.trim(), cost = null;
+    if (costRaw !== '') {
+      var p = parseFloat(costRaw);
+      if (isFinite(p) && p >= 0) cost = Math.round(p * 100) / 100;
+    }
+    var notes = $('jiNotes').value.trim();
+    if (!state.jobInfo) state.jobInfo = {};
+    state.jobInfo[infoKey] = { cost: cost, notes: notes, updatedAt: Date.now() };
+    save();
+    infoDlg.close();
+    renderAll();
+    flash('Job details saved');
+  });
+
+  /* ===================================================================== */
   /* Events                                                                 */
   /* ===================================================================== */
 
@@ -918,6 +1009,9 @@
     if (action === 'tick') {
       var t = def().tasks.filter(function (x) { return x.id === el.getAttribute('data-task'); })[0];
       if (t) openLog(t);
+    } else if (action === 'job-info') {
+      var tInfo = def().tasks.filter(function (x) { return x.id === el.getAttribute('data-task'); })[0];
+      if (tInfo) openJobInfo(tInfo);
     } else if (action === 'print-log') {
       openLogPrint();
     } else if (action === 'edit-hist') {

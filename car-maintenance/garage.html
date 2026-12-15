@@ -31,7 +31,7 @@
   .lockBtn:active { border-color: #FF7A1A; }
   .lockBtn { margin-left: 0; }
 </style>
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
 </head>
 <body>
@@ -203,16 +203,36 @@
   </form>
 </dialog>
 
+<dialog id="jobInfoDialog">
+  <form id="jobInfoForm">
+    <h2 id="jiTitle">Job details</h2>
+    <p class="dlgTask" id="jiJob"></p>
+    <label class="field">
+      <span>Cost in dollars (optional)</span>
+      <input type="number" id="jiCost" inputmode="decimal" step="0.01" min="0" placeholder="45.00">
+    </label>
+    <label class="field">
+      <span>Notes (optional)</span>
+      <textarea id="jiNotes" rows="4" maxlength="2000" placeholder="Link to the part, torque specs, how to do it"></textarea>
+    </label>
+    <div class="notePreview" id="jiPreview" hidden></div>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="jiCancel">Cancel</button>
+      <button type="submit" class="primary" id="jiSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="printLog" class="printLog" aria-hidden="true"></div>
 
 <script src="../maintenance-sync-config.js?v=2"></script>
-<script src="../maintenance-sync.js?v=2"></script>
+<script src="../maintenance-sync.js?v=3"></script>
 <script>
   MaintSync.boot({
     app: 'car',
     store: 'carMaintenance.v1',
     container: document.getElementById('syncBody'),
-    script: 'app.js?v=8',
+    script: 'app.js?v=9',
     hasData: function (d) {
       var c = d.cars || {}, a = c.tundra || {}, b = c.odyssey || {};
       return !((a.history && a.history.length) || (b.history && b.history.length) || a.mileage || b.mileage);

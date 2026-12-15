@@ -23,7 +23,7 @@
   if (!ok) location.replace('./');
 })();
 </script>
-<link rel="stylesheet" href="house.css?v=3">
+<link rel="stylesheet" href="house.css?v=4">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔨</text></svg>">
 </head>
 <body>
@@ -235,16 +235,36 @@
   </form>
 </dialog>
 
+<dialog id="jobInfoDialog">
+  <form id="jobInfoForm">
+    <h2 id="jiTitle">Job details</h2>
+    <p class="dlgTask" id="jiJob"></p>
+    <label class="field">
+      <span>Cost in dollars (optional)</span>
+      <input type="number" id="jiCost" inputmode="decimal" step="0.01" min="0" placeholder="45.00">
+    </label>
+    <label class="field">
+      <span>Notes (optional)</span>
+      <textarea id="jiNotes" rows="4" maxlength="2000" placeholder="Link to the part, instructions, torque specs, anything to keep"></textarea>
+    </label>
+    <div class="notePreview" id="jiPreview" hidden></div>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="jiCancel">Cancel</button>
+      <button type="submit" class="primary" id="jiSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="printOut" class="printOut" aria-hidden="true"></div>
 
 <script src="../maintenance-sync-config.js?v=2"></script>
-<script src="../maintenance-sync.js?v=2"></script>
+<script src="../maintenance-sync.js?v=3"></script>
 <script>
   MaintSync.boot({
     app: 'house',
     store: 'houseUpkeep.v1',
     container: document.getElementById('syncBody'),
-    script: 'house.js?v=5',
+    script: 'house.js?v=6',
     hasData: function (d) { return !(d.history && d.history.length); }
   });
 </script>

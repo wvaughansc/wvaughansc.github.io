@@ -10,6 +10,8 @@
    - The schedule and edited text follow whichever copy was written last.
    - The hidden list joins, so a job never disappears by accident.
    - House custom jobs and facts join too.
+   - Job details (cost and notes) join by key, and the newer record wins, so a
+     copy from a device without job details never clears them.
    A delete is recorded as a small marker, so a merge cannot bring the entry
    back. Markers are capped and only hold ids.
 
@@ -122,6 +124,7 @@
       add(d.history); add(d.custom); add(d.hidden);
       if (d.facts && typeof d.facts === 'object') n += Object.keys(d.facts).length;
     }
+    if (d.jobInfo && typeof d.jobInfo === 'object') n += Object.keys(d.jobInfo).length;
     return n;
   }
 
@@ -232,6 +235,24 @@
     return out;
   }
 
+  /* Job cost and notes: keys join, and each job takes the record with the
+     later stamp. A side with no record for a job never clears it. */
+  function mergeJobInfo(a, b) {
+    var x = obj(a), y = obj(b), out = {}, keys = {};
+    Object.keys(x).forEach(function (k) { keys[k] = 1; });
+    Object.keys(y).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) {
+      var ra = x[k] && typeof x[k] === 'object' && !Array.isArray(x[k]) ? x[k] : null;
+      var rb = y[k] && typeof y[k] === 'object' && !Array.isArray(y[k]) ? y[k] : null;
+      if (!ra) { out[k] = rb; return; }
+      if (!rb) { out[k] = ra; return; }
+      var ta = typeof ra.updatedAt === 'number' ? ra.updatedAt : 0;
+      var tb = typeof rb.updatedAt === 'number' ? rb.updatedAt : 0;
+      out[k] = ta >= tb ? ra : rb;
+    });
+    return out;
+  }
+
   function n(v) { var i = parseInt(v, 10); return isNaN(i) ? 0 : i; }
 
   function mergeCar(a, b) {
@@ -274,6 +295,8 @@
     Object.keys(newer).forEach(function (k) { out[k] = newer[k]; });
     out.cars = cars;
     out.version = newer.version || older.version || 1;
+    var info = mergeJobInfo(a.jobInfo, b.jobInfo);
+    if (Object.keys(info).length) out.jobInfo = info; else delete out.jobInfo;
     /* Which car tab is open is this device's own choice. */
     if (typeof a.lastCar === 'string') out.lastCar = a.lastCar;
     return out;
@@ -298,6 +321,9 @@
       if (typeof id === 'string' && hidden.indexOf(id) === -1 && deleted.c.indexOf(id) === -1) hidden.push(id);
     });
     out.hidden = hidden;
+
+    var info = mergeJobInfo(a.jobInfo, b.jobInfo);
+    if (Object.keys(info).length) out.jobInfo = info; else delete out.jobInfo;
 
     out.version = newer.version || older.version || 1;
     /* The filter and search box on this device stay as they are. */
