@@ -1,0 +1,1162 @@
+:root {
+  color-scheme: dark;
+  --bg: #14161A;
+  --panel: #1E2227;      /* cards and row blocks */
+  --dim: #1A1D21;        /* rows that are not due yet */
+  --btn: #262B31;        /* secondary buttons */
+  --line: #2A2F36;
+  --line-soft: #262B31;
+  --text: #F2F0EC;
+  --muted: #A8AEB4;
+  --faint: #9299A0;
+  --orange: #FF7A1A;
+  --yellow: #F2C14E;
+  --radius: 4px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding-bottom: env(safe-area-inset-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--yellow); }
+
+.skip {
+  position: fixed;
+  left: 12px;
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 100;
+  transform: translateY(-200%);
+  background: var(--btn);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip:focus { transform: none; }
+
+.label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- title block ---------- */
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 14px 40px;
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
+}
+
+.pageHead { padding-top: env(safe-area-inset-top); }
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.carTitle {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.carTitle h1 { font-size: 26px; line-height: 1.1; }
+.tagNum {
+  font: 700 12px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--yellow);
+  border: 1px solid #4A422C;
+  border-radius: 3px;
+  background: #211D14;
+  padding: 5px 7px;
+  white-space: nowrap;
+}
+.carSub {
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.carSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 14px;
+}
+.carSwitch button {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--radius);
+  color: var(--muted);
+  padding: 10px;
+  min-height: 52px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.carSwitch button strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.carSwitch button span {
+  display: block;
+  margin-top: 4px;
+  font: 11px/1.3 var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.carSwitch button[aria-pressed="true"] {
+  border-color: var(--orange);
+  color: var(--text);
+}
+
+.hazard {
+  height: 6px;
+  margin: 14px 0 16px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(45deg, var(--yellow) 0 7px, transparent 7px 14px);
+}
+
+/* ---------- cards ---------- */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.saveNote {
+  font: 10.5px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+/* ---------- mileage ---------- */
+.mileageBig {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.monoNum {
+  font: 700 42px/1 var(--mono);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.mileageUnit {
+  font: 700 10.5px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mileageRow { display: flex; gap: 8px; }
+.mileageInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 52px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 600 18px/1 var(--mono);
+  padding: 0 12px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.mileageInput::placeholder { color: var(--faint); }
+
+input:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.mileageMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.dateLabel { display: flex; align-items: center; gap: 8px; }
+.dateLabel span {
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dateLabel input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 16px var(--mono);
+  padding: 8px 8px;
+  min-height: 40px;
+}
+.rate { font-size: 12px; color: var(--muted); }
+
+/* ---------- buttons ---------- */
+button { font: inherit; }
+.primary {
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--orange);
+  color: #14161A;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0 18px;
+  height: 52px;
+  min-height: 52px;
+  cursor: pointer;
+}
+.primary:active { transform: translateY(1px); }
+.ghost {
+  appearance: none;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 0 14px;
+  height: 52px;
+  min-height: 52px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.danger {
+  appearance: none;
+  background: transparent;
+  border: 1px solid #6B3A2A;
+  color: var(--orange);
+  border-radius: var(--radius);
+  padding: 0 14px;
+  height: 48px;
+  min-height: 48px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wide { width: 100%; margin-top: 12px; }
+
+/* ---------- due now / coming up ---------- */
+.secHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 10px;
+}
+.secLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.badge {
+  background: var(--orange);
+  color: #14161A;
+  font: 700 12px/1 var(--mono);
+  padding: 4px 7px;
+  border-radius: 3px;
+  min-width: 24px;
+  text-align: center;
+}
+.secCount {
+  font: 600 11px/1 var(--mono);
+  color: var(--muted);
+  padding-top: 1px;
+}
+
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.rowEmpty {
+  background: var(--dim);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.row.is-overdue { border-color: var(--orange); }
+.row.is-upcoming { background: var(--dim); border-color: #22262B; }
+.row.is-upcoming .rowName { color: var(--muted); }
+.row.is-upcoming .rowNote { color: var(--faint); }
+.row.is-upcoming .srcLbl { color: var(--faint); }
+
+.tick {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin: -2px 0 0 -2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.tick .box {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--orange);
+  border-radius: 2px;
+  background: transparent;
+}
+.tick:active .box { background: rgba(255, 122, 26, 0.22); }
+
+.rowOpen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rowOpen:active { opacity: 0.85; }
+
+.rowMain { min-width: 0; }
+.rowName {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.srcLbl {
+  display: inline-block;
+  margin-left: 6px;
+  font: 700 9.5px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  vertical-align: 1px;
+}
+.tagLbl {
+  display: inline-block;
+  margin-left: 6px;
+  font: 700 9.5px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  border: 1px solid #4A422C;
+  border-radius: 2px;
+  padding: 3px 5px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.rowDetail {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rowNote {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+.rowSide {
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+.rowNum {
+  display: block;
+  font: 700 15px/1 var(--mono);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.row.is-overdue .rowNum,
+.row.is-overdue .rowUnit { color: var(--orange); }
+.rowUnit {
+  display: block;
+  margin-top: 4px;
+  font: 700 9px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rowDate {
+  display: block;
+  margin-top: 5px;
+  font: 500 10.5px/1 var(--mono);
+  color: var(--faint);
+}
+
+/* ---------- job details on the card ---------- */
+.jobInfoLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.jobCostTag, .jobNoteTag {
+  display: inline-block;
+  font: 700 9.5px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+.jobCostTag { color: var(--yellow); border: 1px solid #4A422C; background: #211D14; }
+.jobNoteTag { color: var(--orange); border: 1px solid #6B3A2A; background: #241812; }
+.jobNotePrev { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; flex: 1 1 140px; min-width: 0; }
+
+/* ---------- action row ---------- */
+.actionRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 18px;
+}
+.act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 6px;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.act.partsAct { color: var(--yellow); }
+.act:active { transform: translateY(1px); }
+
+/* ---------- add job ---------- */
+.addJob { margin-top: 16px; }
+.addJobField { position: relative; margin-top: 8px; }
+.addJobField select {
+  width: 100%;
+  height: 52px;
+  padding: 0 38px 0 12px;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 700 16px/1.35 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.addJobField select:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.addJobField select option { background-color: var(--btn); color: var(--text); }
+.addJobChev {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--orange);
+  font: 11px/1 var(--mono);
+}
+.addJobHint { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+
+/* ---------- monthly email ---------- */
+.remindField { margin: 12px 0 10px; }
+.remindField input { font: 16px var(--mono); }
+
+/* ---------- schedule switch ---------- */
+.scheduleCard { margin-top: 14px; }
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+.segmented button {
+  appearance: none;
+  background: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  min-height: 46px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--btn);
+  border-color: var(--yellow);
+  color: var(--text);
+}
+.scheduleNote {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.scheduleNote b { color: var(--text); font-weight: 700; }
+
+/* ---------- details / specs ---------- */
+details.card { padding: 0; margin-top: 14px; }
+details.card > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+}
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary h2 {
+  flex: 1 1 auto;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.count { font: 600 11px/1 var(--mono); color: var(--muted); }
+.chev { color: var(--muted); font: 11px/1 var(--mono); }
+details[open] > summary .chev { transform: rotate(180deg); }
+details > :not(summary) { padding: 0 14px 14px; }
+
+.specGrid { display: grid; gap: 0; margin: 0; }
+.spec {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.spec:first-child { border-top: 0; padding-top: 0; }
+.spec dt {
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.spec dd { margin: 0; font-size: 14px; }
+.spec dd.mono { font-family: var(--mono); font-size: 13.5px; letter-spacing: 0.02em; }
+.vinRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.vinRow .mono {
+  font-family: var(--mono);
+  font-size: 13px;
+  word-break: break-all;
+}
+.copyBtn {
+  appearance: none;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 0 10px;
+  height: 36px;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+/* ---------- history ---------- */
+.hist {
+  border-top: 1px solid var(--line-soft);
+  padding: 12px 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.hist:first-of-type { border-top: 0; padding-top: 0; }
+.histMain { flex: 1 1 auto; min-width: 0; }
+.histName { font-weight: 800; font-size: 14px; }
+.histMeta {
+  margin-top: 3px;
+  font: 500 11.5px/1.4 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.histNote { font-size: 12.5px; color: var(--faint); margin-top: 4px; overflow-wrap: anywhere; }
+.histBtns { display: flex; gap: 6px; flex: 0 0 auto; }
+.iconBtn {
+  appearance: none;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius);
+  min-width: 44px;
+  min-height: 44px;
+  font: 700 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.iconBtn.del { color: var(--orange); }
+
+/* ---------- odometer ---------- */
+.odoRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line-soft);
+  font-variant-numeric: tabular-nums;
+}
+.odoRow:first-child { border-top: 0; padding-top: 0; }
+.odoRow .odoDate { flex: 0 0 auto; color: var(--muted); font: 11.5px var(--mono); }
+.odoRow .odoMiles { flex: 1 1 auto; font: 700 14px var(--mono); }
+.odoRow .odoDiff { color: var(--faint); font: 11px var(--mono); }
+
+/* ---------- data / footer ---------- */
+#dataCard { margin-top: 14px; }
+#dataCard h2 {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.stmt { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin-top: 8px; }
+.btnRow { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.btnRow .ghost { flex: 1 1 0; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.tiny { font-size: 11.5px; color: var(--faint); margin-top: 10px; }
+.foot { padding: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 20px; }
+.foot p { font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+
+/* ---------- dialog ---------- */
+dialog {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 0;
+  width: min(94vw, 460px);
+  margin: auto;
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+#logForm, #logPrintForm, #jobInfoForm { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+#logForm h2, #logPrintForm h2, #jobInfoForm h2 {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.dlgTask { font-size: 13px; color: var(--muted); margin-top: -6px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span {
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.field > input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 16px var(--mono);
+  padding: 0 12px;
+  height: 50px;
+  min-height: 50px;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.radioField { border: 0; padding: 0; margin: 0; }
+.radioField legend {
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0;
+  margin-bottom: 8px;
+}
+.radioRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  min-height: 50px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.radioRow + .radioRow { margin-top: 8px; }
+.radioRow input { width: 20px; height: 20px; margin: 0; accent-color: var(--orange); flex: 0 0 auto; }
+.radioRow:has(input:checked) { border-color: var(--orange); }
+.field textarea {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding: 10px 12px;
+  min-height: 112px;
+  width: 100%;
+  resize: vertical;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.field textarea::placeholder { color: var(--faint); }
+.notePreview {
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.notePreview a { color: var(--yellow); text-decoration: underline; overflow-wrap: anywhere; }
+.notePrevLbl {
+  display: block;
+  margin-bottom: 4px;
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dlgActions { display: flex; gap: 8px; margin-top: 4px; }
+.dlgActions .ghost { flex: 0 0 auto; }
+.dlgActions .primary { flex: 1 1 auto; }
+
+/* ---------- maintenance log (print only) ---------- */
+.printLog { display: none; }
+
+@media (min-width: 640px) {
+  main { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  .monoNum { font-size: 48px; }
+  .specGrid { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  .spec:nth-child(2) { border-top: 0; padding-top: 0; }
+  .spec:first-child { border-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* ---------- print: checklist ---------- */
+.printHead { display: none; }
+
+@media print {
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .pageHead, .hazard, .mileageCard, .scheduleCard, .actionRow, .addJob, #dataCard, #odoCard, #remindCard,
+  .histBtns, dialog, .foot, .badge, .secCount, .tagLbl, .jobInfoLine { display: none !important; }
+  main { max-width: none; padding: 0; margin: 0; }
+  .secHead { margin: 10pt 0 4pt; break-after: avoid; }
+  .secLabel { color: #000 !important; font-size: 9pt; letter-spacing: 0.1em; }
+  .rows { display: block; }
+  .row, .rowEmpty {
+    background: #fff !important;
+    border: 1px solid #999 !important;
+    color: #000 !important;
+    break-inside: avoid;
+    margin-bottom: 5pt;
+    padding: 7pt;
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 8pt;
+  }
+  .rowOpen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8pt;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #000 !important;
+    font: inherit;
+    text-align: left;
+  }
+  .row.is-overdue { border: 1.5pt solid #000 !important; }
+  .rowName, .rowDetail, .rowNote, .srcLbl, .rowNum, .rowUnit, .rowDate,
+  .row.is-upcoming .rowName, .row.is-upcoming .rowNote, .row.is-upcoming .srcLbl {
+    color: #000 !important;
+  }
+  .rowName { font-size: 10.5pt; }
+  .rowDetail, .rowNote { font-size: 9pt; }
+  .tick .box, .row.is-due .tick .box, .row.is-upcoming .tick .box { border-color: #555 !important; }
+  .printHead { display: block !important; font-size: 10pt; margin-bottom: 6pt; }
+  a { color: #000; }
+}
+
+/* ---------- print: maintenance log ---------- */
+@media print {
+  @page { size: letter; margin: 0.55in; }
+  body.log-print > *:not(#printLog) { display: none !important; }
+  body.log-print .printLog { display: block !important; background: #fff; color: #000; }
+  body.log-print .log-sheet { font-size: 10.5pt; line-height: 1.35; color: #000; }
+  .log-sheet + .log-sheet { break-before: page; page-break-before: always; }
+  .log-sheet h1 { font-size: 16pt; margin: 0; }
+  .log-sheet .log-sub { font-size: 10pt; margin: 2pt 0 0; }
+  .log-sheet .log-vin { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5pt; margin: 3pt 0 0; }
+  .log-sheet .log-meta { font-size: 9.5pt; margin: 7pt 0 0; }
+  .log-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 10pt; }
+  .log-table th, .log-table td {
+    border-bottom: 0.5pt solid #999;
+    padding: 4pt 5pt;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .log-table th {
+    border-bottom: 1pt solid #333;
+    font-size: 8pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .log-table th:nth-child(1) { width: 14%; }
+  .log-table th:nth-child(2) { width: 12%; }
+  .log-table th:nth-child(3) { width: 24%; }
+  .log-table th:nth-child(5) { width: 11%; }
+  .log-table td:nth-child(2), .log-table td:nth-child(5) { text-align: right; }
+  .log-table .c-none { text-align: center; color: #444; }
+  .log-total { margin: 10pt 0 0; font-weight: 700; font-size: 10pt; }
+  .log-table tr, .log-sheet { break-inside: avoid; }
+}
+
+/* empty states in history and odometer */
+.empty {
+  background: var(--dim);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- print: neutral cards ---------- */
+@media print {
+  .card, details.card, details.card > summary, .specGrid, .spec, .hist, .rowEmpty {
+    background: #fff !important;
+    color: #000 !important;
+    border-color: #bbb !important;
+  }
+  .spec dt, .spec dd, .count, .chev, .histName, .histMeta, .histNote, .srcLbl, .stmt, .tiny, .foot p { color: #000 !important; }
+  .copyBtn, .iconBtn, .empty { display: none !important; }
+}
+
+/* ===================================================================== */
+/* v2: accounts, garage, editors and dialogs                             */
+/* ===================================================================== */
+
+body { min-height: 100vh; }
+
+.boot {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.boot.is-bad { color: var(--orange); }
+
+main { padding-top: 14px; }
+.pageHead { padding-top: 0; }
+
+.acctBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-top: env(safe-area-inset-top);
+  margin-bottom: 14px;
+}
+.acctEmail {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.syncStatus {
+  font: 600 10.5px/1.35 var(--mono);
+  color: var(--muted);
+  max-width: 100%;
+}
+.syncStatus.is-bad { color: var(--orange); }
+.signOutTop {
+  appearance: none;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius);
+  min-height: 40px;
+  padding: 0 12px;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.carSwitch { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.addCarBtn {
+  margin-top: 8px;
+  height: 44px;
+  min-height: 44px;
+  width: 100%;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.legacyCard { margin-top: 14px; border-color: #4A422C; }
+.legacyCard h2 {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+.emptyGarage { margin-top: 14px; }
+.emptyGarage h2 { font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+.scheduleEditBtn {
+  width: 100%;
+  margin-top: 12px;
+  height: 44px;
+  min-height: 44px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.specActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.specActions .ghost {
+  height: 44px;
+  min-height: 44px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+dialog { max-height: 92vh; max-height: 92dvh; overflow-y: auto; }
+.dlgForm { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.dlgForm h2 {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.dlgForm .dlgTask { font-size: 13px; color: var(--muted); margin-top: -6px; line-height: 1.45; }
+
+.fieldGroup { display: flex; flex-direction: column; gap: 10px; }
+.formGrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field > select {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 16px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding: 0 10px;
+  height: 50px;
+  min-height: 50px;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.field > select option { background-color: var(--bg); color: var(--text); }
+.field > input::placeholder, .field > textarea::placeholder { color: var(--faint); }
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+.checkRow input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--orange);
+  flex: 0 0 auto;
+}
+.linkBtn {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: var(--yellow);
+  padding: 0;
+  min-height: 40px;
+  text-align: left;
+  text-decoration: underline;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.formError { color: var(--orange); font-size: 13px; font-weight: 700; line-height: 1.4; }
+
+.jobAdv {
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--dim);
+}
+.jobAdv > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.jobAdv > summary::-webkit-details-marker { display: none; }
+.jobAdv > summary::after {
+  content: '▾';
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font: 11px/1 var(--mono);
+}
+.jobAdv[open] > summary::after { transform: rotate(180deg); }
+.jobAdv > .jobAdvBody {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jobsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(52vh, 460px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.jobEditRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  justify-content: space-between;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 10px;
+}
+.jobEditRow.is-hidden { opacity: 0.75; }
+.jobEditMain { flex: 1 1 auto; min-width: 0; }
+.jobEditName {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.jobEditBtns {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.jobEditBtns .iconBtn { min-width: 52px; min-height: 40px; }
+.jobsSub {
+  margin: 6px 0 0;
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@media (max-width: 380px) {
+  .formGrid2 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  .acctBar, .addCarBtn, .legacyCard, .emptyGarage, .scheduleEditBtn, .specActions,
+  #jobsDialog, #jobEditDialog, #carDialog { display: none !important; }
+}
