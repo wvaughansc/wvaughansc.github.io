@@ -162,7 +162,7 @@
         '<div class="rows">' + list.map(partRow).join('') + '</div>' +
       '</details>';
     });
-    $('#tree').innerHTML = html;
+    $('tree').innerHTML = html;
 
     var total = car.parts.length;
     var groupsUsed = allGroups(car).filter(function (g) { return (map[g] || []).length; }).length;
