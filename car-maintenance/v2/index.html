@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161A">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<title>Shop bay — sign in</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔒</text></svg>">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14161A; --card: #1E2227; --card2: #1A1D21; --line: #2B3037;
+    --orange: #FF7A1A; --yellow: #F2C14E; --text: #F2F0EC; --quiet: #9AA0A6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 32px 16px 48px;
+  }
+  .gate { width: 100%; max-width: 390px; }
+  .eyebrow {
+    margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--orange);
+  }
+  h1 {
+    margin: 6px 0 0; font-size: 26px; line-height: 1.1; font-weight: 800;
+    letter-spacing: -.01em; text-transform: uppercase;
+  }
+  .gateSub { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--quiet); }
+  .hazard {
+    height: 6px; margin: 16px 0 18px;
+    background: repeating-linear-gradient(-45deg, var(--yellow) 0 10px, #14161A 10px 20px);
+  }
+  .gateCard { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 16px; }
+  .gateCard + .gateCard { margin-top: 12px; }
+  .label {
+    display: block; margin-top: 12px; font-size: 11px; font-weight: 800;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--quiet);
+  }
+  .label:first-child { margin-top: 0; }
+  input[type=email], input[type=password] {
+    width: 100%; margin-top: 8px; height: 52px; padding: 0 12px;
+    background: var(--card2); border: 1px solid var(--line); border-radius: 4px;
+    color: var(--text); font-family: var(--mono); font-size: 16px;
+  }
+  input[type=email] { letter-spacing: 0; }
+  input[type=password] { font-size: 20px; letter-spacing: .06em; }
+  input:focus { outline: 2px solid var(--orange); outline-offset: -2px; border-color: var(--orange); }
+  button.primary {
+    width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 4px;
+    background: var(--orange); color: #14161A; cursor: pointer;
+    font-size: 14px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  }
+  button.primary:disabled { opacity: .55; cursor: default; }
+  button.linkBtn {
+    appearance: none; background: none; border: 0; color: var(--yellow);
+    padding: 0; min-height: 44px; margin-top: 8px; font: inherit; font-size: 13px;
+    text-decoration: underline; cursor: pointer; text-align: left;
+  }
+  .note { margin: 12px 0 0; min-height: 18px; font-size: 12.5px; line-height: 1.45; color: var(--quiet); }
+  .note.bad { color: var(--orange); font-weight: 700; }
+  .tiny { margin: 14px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--quiet); }
+  .goRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .goRow .linkBtn { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<main class="gate">
+  <header>
+    <p class="eyebrow">Shop bay</p>
+    <h1>Garage log</h1>
+    <p class="gateSub">Sign in to open your car maintenance tracker.</p>
+  </header>
+
+  <div class="hazard" aria-hidden="true"></div>
+
+  <form class="gateCard" id="gateForm">
+    <label class="label" for="email">Email</label>
+    <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+           autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <label class="label" for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="primary" type="submit" id="go">Sign in</button>
+    <p class="note" id="note" role="status" aria-live="polite"></p>
+    <div class="goRow">
+      <button class="linkBtn" type="button" id="forgotToggle">Forgot password?</button>
+    </div>
+    <p class="tiny">Accounts are invite-only. Ask Will to add your email. There is no public sign-up.</p>
+  </form>
+
+  <form class="gateCard" id="forgotForm" hidden>
+    <p class="label" style="margin-top:0">Reset your password</p>
+    <p class="gateSub" style="margin-top:6px">Type your email. We will send a reset link if email sending is set up for this site.</p>
+    <label class="label" for="forgotEmail">Email</label>
+    <input id="forgotEmail" name="forgotEmail" type="email" inputmode="email" autocomplete="email"
+           autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <button class="primary" type="submit" id="forgotGo">Send reset link</button>
+    <button class="linkBtn" type="button" id="forgotBack">Back to sign in</button>
+    <p class="note" id="forgotNote" role="status" aria-live="polite"></p>
+  </form>
+
+  <form class="gateCard" id="resetForm" hidden>
+    <p class="label" style="margin-top:0">Choose a new password</p>
+    <label class="label" for="newPassword">New password</label>
+    <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+    <label class="label" for="newPassword2">Type it again</label>
+    <input id="newPassword2" name="newPassword2" type="password" autocomplete="new-password" minlength="8" required>
+    <button class="primary" type="submit" id="resetGo">Save new password</button>
+    <p class="note" id="resetNote" role="status" aria-live="polite"></p>
+  </form>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="login.js"></script>
+</body>
+</html>
