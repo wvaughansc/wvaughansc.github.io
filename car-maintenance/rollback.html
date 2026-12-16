@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161A">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<title>Shop bay — locked (old tracker)</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔒</text></svg>">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14161A; --card: #1E2227; --card2: #1A1D21; --line: #2B3037;
+    --orange: #FF7A1A; --yellow: #F2C14E; --text: #F2F0EC; --quiet: #9AA0A6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 32px 16px 48px;
+  }
+  .gate { width: 100%; max-width: 390px; }
+  .eyebrow {
+    margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--orange);
+  }
+  h1 {
+    margin: 6px 0 0; font-size: 26px; line-height: 1.1; font-weight: 800;
+    letter-spacing: -.01em; text-transform: uppercase;
+  }
+  .gateSub { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--quiet); }
+  .hazard {
+    height: 6px; margin: 16px 0 18px;
+    background: repeating-linear-gradient(-45deg, var(--yellow) 0 10px, #14161A 10px 20px);
+  }
+  .gateCard { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 16px; }
+  .label {
+    display: block; font-size: 11px; font-weight: 800; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--quiet);
+  }
+  input[type=password] {
+    width: 100%; margin-top: 8px; height: 52px; padding: 0 12px;
+    background: var(--card2); border: 1px solid var(--line); border-radius: 4px;
+    color: var(--text); font-family: var(--mono); font-size: 20px; letter-spacing: .06em;
+  }
+  input[type=password]:focus { outline: 2px solid var(--orange); outline-offset: -2px; border-color: var(--orange); }
+  .stay {
+    display: flex; align-items: center; gap: 9px; margin: 14px 0 16px;
+    font-size: 12.5px; color: var(--quiet); cursor: pointer;
+  }
+  .stay input { width: 18px; height: 18px; margin: 0; accent-color: var(--orange); flex: none; }
+  button.primary {
+    width: 100%; height: 52px; border: 0; border-radius: 4px;
+    background: var(--orange); color: #14161A; cursor: pointer;
+    font-size: 14px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  }
+  button.primary:disabled { opacity: .55; cursor: default; }
+  .note { margin: 12px 0 0; min-height: 18px; font-size: 12.5px; line-height: 1.4; color: var(--quiet); }
+  .note.bad { color: var(--orange); font-weight: 700; }
+  .tiny { margin: 18px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--quiet); }
+</style>
+</head>
+<body>
+
+<main class="gate">
+  <header>
+    <p class="eyebrow">Shop bay</p>
+    <h1>Garage log</h1>
+    <p class="gateSub">Enter the password to open the maintenance tracker.</p>
+  </header>
+
+  <div class="hazard" aria-hidden="true"></div>
+
+  <form class="gateCard" id="gateForm" autocomplete="off">
+    <label class="label" for="pw">Password</label>
+    <input id="pw" name="pw" type="password" inputmode="text" autocomplete="current-password"
+           autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <label class="stay"><input id="stay" type="checkbox" checked> Stay unlocked on this device</label>
+    <button class="primary" type="submit" id="go">Unlock</button>
+    <p class="note" id="note" role="status" aria-live="polite"></p>
+  </form>
+
+  <p class="tiny">The car details are stored encrypted. The password unlocks them only in this browser and is never sent anywhere.</p>
+</main>
+
+<script src="gate.js"></script>
+</body>
+</html>
