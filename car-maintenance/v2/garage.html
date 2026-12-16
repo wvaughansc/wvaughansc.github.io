@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161A">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex, nofollow">
+<title>Car maintenance — My garage</title>
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="stylesheet" href="styles.css?v=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
+</head>
+<body>
+
+<div id="boot" class="boot" role="status">Opening your garage…</div>
+<a class="skip" href="#main">Skip to content</a>
+
+<main id="main" hidden>
+
+  <div class="acctBar">
+    <span class="acctEmail" id="acctEmail"></span>
+    <span class="syncStatus" id="syncStatus" role="status" aria-live="polite"></span>
+    <button type="button" class="signOutTop" data-action="sign-out">Sign out</button>
+  </div>
+
+  <header class="pageHead">
+    <p class="eyebrow">Shop bay</p>
+    <div class="carTitle">
+      <h1 id="carName">—</h1>
+      <span class="tagNum" id="carTag" hidden></span>
+    </div>
+    <p class="carSub" id="carSub"></p>
+    <nav class="carSwitch" id="carTabs" aria-label="Choose vehicle"></nav>
+    <button type="button" class="ghost addCarBtn" id="addCarBtn" data-action="add-car">+ Add car</button>
+  </header>
+
+  <div class="hazard" aria-hidden="true"></div>
+
+  <section class="card legacyCard" id="legacyCard" hidden>
+    <h2>Old tracker data found on this device</h2>
+    <p class="stmt" id="legacyText"></p>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="legacyImportBtn">Import old cars into this account</button>
+    </div>
+  </section>
+
+  <section class="card emptyGarage" id="emptyGarage" hidden>
+    <h2>No cars yet</h2>
+    <p class="stmt">Add a car to start a maintenance log. Pick the year, make and model, or decode a VIN.</p>
+    <div class="btnRow">
+      <button type="button" class="primary" data-action="add-car">Add your first car</button>
+    </div>
+  </section>
+
+  <div id="carArea" hidden>
+
+    <section class="card mileageCard" aria-labelledby="mileageHead">
+      <div class="cardHead">
+        <h2 class="label" id="mileageHead">Current mileage</h2>
+        <span class="saveNote" id="saveNote" role="status"></span>
+      </div>
+      <p class="mileageBig">
+        <span class="monoNum" id="mileageBig">0</span>
+        <span class="mileageUnit">mi</span>
+      </p>
+      <div class="mileageRow">
+        <input id="mileageInput" class="mileageInput" type="number" inputmode="numeric"
+               step="1" min="0" placeholder="0" aria-label="Current mileage">
+        <button id="saveMileage" class="primary" type="button">Save</button>
+      </div>
+      <div class="mileageMeta">
+        <label class="dateLabel">
+          <span>Date</span>
+          <input id="mileageDate" type="date" aria-label="Mileage date">
+        </label>
+        <span class="rate" id="mileageRate"></span>
+      </div>
+    </section>
+
+    <section id="checklist" aria-live="polite"></section>
+
+    <div class="addJob">
+      <label class="label" for="addJobSelect">Add job</label>
+      <div class="addJobField">
+        <select id="addJobSelect" aria-describedby="addJobHint"></select>
+        <span class="addJobChev" aria-hidden="true">▾</span>
+      </div>
+      <p class="addJobHint" id="addJobHint"></p>
+    </div>
+
+    <div class="actionRow">
+      <button type="button" class="act" data-action="print-log">Print log</button>
+      <button type="button" class="act" data-action="print">Print checklist</button>
+      <a class="act partsAct" href="parts.html">Parts</a>
+    </div>
+
+    <section class="card scheduleCard">
+      <h2 class="label">Schedule</h2>
+      <div class="segmented" role="group" aria-label="Service schedule">
+        <button type="button" data-schedule="normal">Normal</button>
+        <button type="button" data-schedule="severe">Severe</button>
+      </div>
+      <p class="scheduleNote" id="scheduleNote"></p>
+      <button type="button" class="ghost scheduleEditBtn" data-action="customize-jobs">Edit jobs &amp; intervals</button>
+    </section>
+
+    <details class="card specs" id="specsCard" open>
+      <summary><h2>Parts &amp; specs</h2><span class="chev" aria-hidden="true">▾</span></summary>
+      <div id="specsBody"></div>
+    </details>
+
+    <details class="card" id="historyCard">
+      <summary><h2>Service history</h2><span class="count" id="histCount"></span><span class="chev" aria-hidden="true">▾</span></summary>
+      <div id="historyBody"></div>
+    </details>
+
+    <details class="card" id="odoCard">
+      <summary><h2>Odometer log</h2><span class="chev" aria-hidden="true">▾</span></summary>
+      <div id="odoBody"></div>
+    </details>
+
+    <section class="card" id="dataCard">
+      <h2>Your data</h2>
+      <p class="stmt">Your cars are saved to your account and sync to this account on other devices. Only you can open them. Export a backup from time to time.</p>
+      <div class="btnRow">
+        <button type="button" id="exportBtn" class="ghost">Export JSON</button>
+        <button type="button" id="importBtn" class="ghost">Import JSON</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <p class="tiny" id="dataStats"></p>
+      <p class="tiny" id="dataSyncNote"></p>
+    </section>
+
+  </div>
+
+  <footer class="foot">
+    <p id="sourceFoot">Starter schedules are general examples, not factory recommendations. Check your owner’s manual for your car before service.</p>
+    <p class="tiny">Vehicle lists and VIN details come from the free US NHTSA vPIC service. VINs are optional. <a href="parts.html">Parts list</a></p>
+    <p class="tiny">Signed in as <span id="footEmail"></span>. <button type="button" class="linkBtn" data-action="sign-out">Sign out</button></p>
+  </footer>
+</main>
+
+<dialog id="logDialog">
+  <form id="logForm" class="dlgForm">
+    <h2 id="dlgTitle">Log service</h2>
+    <p class="dlgTask" id="dlgTask"></p>
+    <label class="field">
+      <span>Date done</span>
+      <input type="date" id="dlgDate" required>
+    </label>
+    <label class="field">
+      <span>Mileage done</span>
+      <input type="number" id="dlgMiles" inputmode="numeric" step="1" min="0" required>
+    </label>
+    <label class="field">
+      <span>Parts cost in dollars (optional)</span>
+      <input type="number" id="dlgCost" inputmode="decimal" step="0.01" min="0" placeholder="45.00">
+    </label>
+    <label class="field">
+      <span>Notes (optional)</span>
+      <input type="text" id="dlgNotes" maxlength="240" placeholder="Brand, shop, part number">
+    </label>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="dlgCancel">Cancel</button>
+      <button type="submit" class="primary" id="dlgSave">Save</button>
+    </div>
+    <button type="button" class="danger wide" id="dlgDelete" hidden>Delete this entry</button>
+  </form>
+</dialog>
+
+<dialog id="logPrintDialog">
+  <form id="logPrintForm" class="dlgForm">
+    <h2>Print maintenance log</h2>
+    <p class="dlgTask">Every completed service, oldest first, in black on white.</p>
+    <fieldset class="field radioField">
+      <legend>Which cars?</legend>
+      <label class="radioRow"><input type="radio" name="which" value="one" checked> <span id="printOneLabel">This car</span></label>
+      <label class="radioRow"><input type="radio" name="which" value="all"> <span id="printAllLabel">All cars, one page each</span></label>
+    </fieldset>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="logPrintCancel">Cancel</button>
+      <button type="submit" class="primary" id="logPrintGo">Print</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="jobInfoDialog">
+  <form id="jobInfoForm" class="dlgForm">
+    <h2 id="jiTitle">Job details</h2>
+    <p class="dlgTask" id="jiJob"></p>
+    <label class="field">
+      <span>Cost in dollars (optional)</span>
+      <input type="number" id="jiCost" inputmode="decimal" step="0.01" min="0" placeholder="45.00">
+    </label>
+    <label class="field">
+      <span>Notes (optional)</span>
+      <textarea id="jiNotes" rows="4" maxlength="2000" placeholder="Link to the part, torque specs, how to do it"></textarea>
+    </label>
+    <div class="notePreview" id="jiPreview" hidden></div>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="jiCancel">Cancel</button>
+      <button type="submit" class="primary" id="jiSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="jobsDialog" aria-labelledby="jobsTitle">
+  <div class="dlgForm">
+    <h2 id="jobsTitle">Edit jobs &amp; intervals</h2>
+    <p class="dlgTask" id="jobsIntro"></p>
+    <div id="jobsList" class="jobsList"></div>
+    <div class="dlgActions">
+      <button type="button" class="ghost" data-action="jobs-close">Close</button>
+      <button type="button" class="primary" data-action="job-add">Add a job</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="jobEditDialog">
+  <form id="jobEditForm" class="dlgForm">
+    <h2 id="jeTitle">Edit job</h2>
+    <p class="dlgTask" id="jeJob"></p>
+    <label class="field">
+      <span>Job name</span>
+      <input id="jeName" type="text" maxlength="120" required>
+    </label>
+    <label class="checkRow">
+      <input type="checkbox" id="jeOnce">
+      <span>One-time item (not on a repeating schedule)</span>
+    </label>
+    <div id="jeIntervals" class="fieldGroup">
+      <div class="formGrid2">
+        <label class="field">
+          <span>Every — miles</span>
+          <input id="jeMiles" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 7500">
+        </label>
+        <label class="field">
+          <span>Every — months</span>
+          <input id="jeMonths" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 12">
+        </label>
+      </div>
+      <details class="jobAdv">
+        <summary>First service and severe-use intervals (optional)</summary>
+        <div class="jobAdvBody">
+          <div class="formGrid2">
+            <label class="field">
+              <span>First at — miles</span>
+              <input id="jeFirstMiles" type="number" inputmode="numeric" min="0" step="1">
+            </label>
+            <label class="field">
+              <span>First at — months</span>
+              <input id="jeFirstMonths" type="number" inputmode="numeric" min="0" step="1">
+            </label>
+          </div>
+          <div class="formGrid2">
+            <label class="field">
+              <span>Severe — miles</span>
+              <input id="jeSevMiles" type="number" inputmode="numeric" min="0" step="1">
+            </label>
+            <label class="field">
+              <span>Severe — months</span>
+              <input id="jeSevMonths" type="number" inputmode="numeric" min="0" step="1">
+            </label>
+          </div>
+          <p class="tiny">First values replace the first due point. Severe values apply when Severe is selected. Leave a box blank to use the normal value.</p>
+        </div>
+      </details>
+    </div>
+    <label class="field">
+      <span>Note (optional)</span>
+      <textarea id="jeNote" rows="3" maxlength="1200"></textarea>
+    </label>
+    <label class="field">
+      <span>Parts cost guess (optional)</span>
+      <input id="jeCost" type="text" maxlength="40" placeholder="≈ $45 parts">
+    </label>
+    <p class="formError" id="jeError" role="alert" hidden></p>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="jeCancel">Cancel</button>
+      <button type="submit" class="primary" id="jeSave">Save job</button>
+    </div>
+    <button type="button" class="danger wide" id="jeReset" hidden>Reset to starter</button>
+  </form>
+</dialog>
+
+<dialog id="carDialog" aria-labelledby="carDlgTitle">
+  <form id="carForm" class="dlgForm" novalidate>
+    <h2 id="carDlgTitle">Add a car</h2>
+    <p class="dlgTask" id="carDlgHint">US vehicles only. Pick the year, make and model, or decode a VIN.</p>
+    <div class="segmented" id="carModeTabs" role="group" aria-label="How to add a car">
+      <button type="button" data-carmode="pick" aria-pressed="true">Pick details</button>
+      <button type="button" data-carmode="vin" aria-pressed="false">Use VIN</button>
+    </div>
+    <div id="carModePicker">
+      <div class="formGrid2">
+        <label class="field">
+          <span>Year</span>
+          <select id="carYear"></select>
+        </label>
+        <label class="field" id="carMakeWrap">
+          <span>Make</span>
+          <select id="carMake"></select>
+        </label>
+      </div>
+      <label class="field" id="carModelWrap">
+        <span>Model</span>
+        <select id="carModel"></select>
+      </label>
+      <label class="field" id="carModelOtherWrap" hidden>
+        <span>Model — type it</span>
+        <input id="carModelOther" maxlength="80" placeholder="e.g. Odyssey">
+      </label>
+      <div id="carManualPick" hidden>
+        <div class="formGrid2">
+          <label class="field">
+            <span>Make</span>
+            <input id="carMakeText" maxlength="60" placeholder="e.g. Honda">
+          </label>
+          <label class="field">
+            <span>Model</span>
+            <input id="carModelText" maxlength="80" placeholder="e.g. Odyssey">
+          </label>
+        </div>
+      </div>
+      <p class="tiny" id="carPickNote">Year, make and model choices come from the free NHTSA list for US vehicles.</p>
+      <button type="button" class="linkBtn" id="carTypeInstead">Can’t find it? Type the make and model</button>
+      <div class="formGrid2">
+        <label class="field">
+          <span>Trim (optional)</span>
+          <input id="carTrim" maxlength="80" placeholder="e.g. EX, XLT">
+        </label>
+        <label class="field">
+          <span>Engine (optional)</span>
+          <input id="carEngine" maxlength="80" placeholder="e.g. 2.5L 4-cyl">
+        </label>
+      </div>
+      <label class="field">
+        <span>Drive (optional)</span>
+        <input id="carDrive" maxlength="40" list="driveList" placeholder="FWD, RWD, AWD or 4WD">
+      </label>
+    </div>
+    <div id="carModeVin" hidden>
+      <label class="field">
+        <span>VIN (17 characters)</span>
+        <input id="carVinInput" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17-character VIN">
+      </label>
+      <div class="btnRow">
+        <button type="button" class="ghost" id="carVinDecode">Decode VIN</button>
+      </div>
+      <p class="tiny">VIN lookup uses the free NHTSA service and sends the VIN to NHTSA. US vehicles only. NHTSA does not fill every field, so check the results.</p>
+      <p class="formError" id="carVinError" role="alert" hidden></p>
+      <div id="carVinResults" hidden>
+        <div class="formGrid2">
+          <label class="field">
+            <span>Year</span>
+            <input id="carVinYear" type="number" inputmode="numeric" min="1900" max="2100">
+          </label>
+          <label class="field">
+            <span>Make</span>
+            <input id="carVinMake" maxlength="60">
+          </label>
+        </div>
+        <label class="field">
+          <span>Model</span>
+          <input id="carVinModel" maxlength="80">
+        </label>
+        <div class="formGrid2">
+          <label class="field">
+            <span>Trim</span>
+            <input id="carVinTrim" maxlength="80">
+          </label>
+          <label class="field">
+            <span>Engine</span>
+            <input id="carVinEngine" maxlength="80">
+          </label>
+        </div>
+        <label class="field">
+          <span>Drive</span>
+          <input id="carVinDrive" maxlength="40" list="driveList">
+        </label>
+        <p class="tiny" id="carVinResultNote"></p>
+      </div>
+    </div>
+    <div id="carEditFields" hidden>
+      <div class="formGrid2">
+        <label class="field">
+          <span>Year</span>
+          <input id="carEditYear" inputmode="numeric" maxlength="4">
+        </label>
+        <label class="field">
+          <span>Make</span>
+          <input id="carEditMake" maxlength="60">
+        </label>
+      </div>
+      <label class="field">
+        <span>Model</span>
+        <input id="carEditModel" maxlength="80">
+      </label>
+      <div class="formGrid2">
+        <label class="field">
+          <span>Trim</span>
+          <input id="carEditTrim" maxlength="80">
+        </label>
+        <label class="field">
+          <span>Engine</span>
+          <input id="carEditEngine" maxlength="80">
+        </label>
+      </div>
+      <label class="field">
+        <span>Drive</span>
+        <input id="carEditDrive" maxlength="40" list="driveList">
+      </label>
+      <label class="field">
+        <span>VIN (optional)</span>
+        <input id="carEditVin" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17-character VIN">
+      </label>
+      <p class="tiny">Your history and notes stay when you change these details.</p>
+    </div>
+    <datalist id="driveList">
+      <option value="FWD"></option>
+      <option value="RWD"></option>
+      <option value="AWD"></option>
+      <option value="4WD"></option>
+    </datalist>
+    <label class="field">
+      <span>Nickname (optional)</span>
+      <input id="carNickname" maxlength="60" placeholder="e.g. Family van">
+    </label>
+    <p class="formError" id="carError" role="alert" hidden></p>
+    <div class="dlgActions">
+      <button type="button" class="ghost" id="carCancel">Cancel</button>
+      <button type="submit" class="primary" id="carSave">Add car</button>
+    </div>
+    <button type="button" class="danger wide" id="carDelete" hidden>Remove this car</button>
+  </form>
+</dialog>
+
+<div id="printLog" class="printLog" aria-hidden="true"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="schedule.js"></script>
+<script src="legacy-data.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
