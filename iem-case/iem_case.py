@@ -14,9 +14,14 @@ How to change the model: edit the PARAMETERS block below, run
 
 and slice the new iem_insert.stl.
 
-Coordinates: x = across the insert (0 = left edge with the cable channel,
-x = INSERT_WIDTH = right edge), y = along the insert (the case length),
-z = up from the print bed (z = 0 is the flat bottom = recess floor).
+Coordinates (insert, local): x = across the insert (0 = left edge with the
+cable channel, x = INSERT_WIDTH = right edge), y = along the insert (its
+length, 83.5 mm), z = up from the print bed (z = 0 = flat bottom = recess floor).
+
+Placement in the case: the insert sits in ONE END of the recess (the end
+opposite the hinge, y = 0) and spans the recess width. Its pockets face that
+end wall and the cable channel faces the open part of the case. See
+local_to_case().
 """
 
 import os
@@ -35,23 +40,28 @@ CASE_RECESS_CORNER_R = 8.0   # corner radius of the recess floor
 CASE_DEPTH = 30.0            # recess floor to the top of the rim
 
 # ---- Fit of the insert in the recess ---------------------------------------
+# The insert sits in ONE END of the recess and spans the recess WIDTH.
+# INSERT_LENGTH (derived below) runs across the case; INSERT_WIDTH runs along
+# the case length (from the end wall toward the open part of the case).
 CLEARANCE_PER_SIDE = 1.25    # gap to the rim on every side (1.0 .. 1.5)
-INSERT_WIDTH = 38.0          # across; sits on the RIGHT side of the recess
+INSERT_WIDTH = 38.0          # along the case length; sits at ONE END of the recess
 INSERT_CORNER_R = 6.0        # outer corner radius of the insert
 INSERT_HEIGHT = 26.0         # top of the insert above the recess floor (26..28)
 LID_CLEARANCE = 4.0          # gap from the top of the insert to the lid (explicit)
 
-# ---- IEM pockets (PLACEHOLDER - Will's shells are not measured yet) --------
-POCKET_LENGTH = 40.0         # PLACEHOLDER - generous, safe to test
-POCKET_WIDTH = 23.0          # PLACEHOLDER - generous, safe to test
-POCKET_DEPTH = 18.0          # PLACEHOLDER - generous, safe to test
+# ---- IEM pockets (PLACEHOLDER - loose pockets, not a measured fit) ----------
+# The pockets only need to hold the shells in place. They do not need to match
+# the shell outline exactly.
+POCKET_LENGTH = 34.0         # PLACEHOLDER - loose pocket, safe to test
+POCKET_WIDTH = 23.0          # PLACEHOLDER - loose pocket, safe to test
+POCKET_DEPTH = 18.0          # PLACEHOLDER - loose pocket, safe to test
 POCKET_CORNER_R = 10.0       # PLACEHOLDER - rounded corners, no sharp corners
 POCKET_CHAMFER = 0.8         # 45 deg chamfer on the pocket top edge
 POCKET_FLOOR_FILLET = 2.0    # round between pocket wall and pocket floor
 
 # ---- Finger notch at the inner end of each pocket --------------------------
 NOTCH_WIDTH = 14.0           # cutout width (centred on the pocket)
-NOTCH_LAND_DEPTH = 4.0       # how far it cuts into the land between the pockets
+NOTCH_LAND_DEPTH = 3.5       # how far it cuts into the land between the pockets
 NOTCH_OVERLAP = 6.0          # how far it reaches back into the pocket
 NOTCH_CORNER_R = 5.0         # rounded end of the cutout
 
@@ -86,18 +96,32 @@ FIT_LABEL_HOLE_D = 3.0       # small through-holes that mark opening 1, 2, 3, 4
 FIT_LABEL_HOLE_PITCH = 5.0
 # (label, opening length, opening width, corner radius, number of label holes)
 FIT_SIZES = [
-    (1, 36.0, 20.0, 9.0, 1),
-    (2, 40.0, 23.0, 10.0, 2),   # same as the insert pockets (placeholder)
-    (3, 44.0, 25.0, 11.0, 3),
-    (4, 48.0, 27.0, 12.0, 4),
+    (1, 30.0, 19.0, 8.0, 1),
+    (2, 34.0, 23.0, 10.0, 2),   # same as the insert pockets (placeholder)
+    (3, 38.0, 25.0, 11.0, 3),
+    (4, 42.0, 27.0, 12.0, 4),
 ]
 
 # ============================================================================
 # Derived values - do not edit
 # ============================================================================
 
-INSERT_LENGTH = CASE_RECESS_LENGTH - 2.0 * CLEARANCE_PER_SIDE
+INSERT_LENGTH = CASE_RECESS_WIDTH - 2.0 * CLEARANCE_PER_SIDE   # spans the case WIDTH
 MID_LAND = INSERT_LENGTH - 2.0 * END_WALL - 2.0 * POCKET_LENGTH
+
+# Placement in the case: the insert sits at the END opposite the hinge
+# (case y = 0 is the clasp end, case y = CASE_RECESS_LENGTH is the hinge end).
+# Insert local y runs along case x; local x runs along case y, with the pocket
+# outer wall (local x = INSERT_WIDTH) next to the end wall and the cable
+# channel (local x = 0) facing the open part of the case.
+INSERT_END = "clasp end (y = 0, opposite the hinge)"
+
+
+def local_to_case(x, y):
+    """Insert local plan point (x, y) -> case plan point (case_x, case_y)."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    return CLEARANCE_PER_SIDE + y, CLEARANCE_PER_SIDE + INSERT_WIDTH - x
 
 X_LIP_END = LIP_WIDTH
 X_LAND_LEFT = LIP_WIDTH + CHANNEL_WIDTH
@@ -161,8 +185,12 @@ def _check_parameters():
         msg.append("insert + lid clearance is higher than the case depth")
     if LID_CLEARANCE < 2.0:
         msg.append("LID_CLEARANCE below 2 mm is risky")
-    if INSERT_WIDTH + 2.0 * CLEARANCE_PER_SIDE > CASE_RECESS_WIDTH + 1e-9:
-        msg.append("insert does not fit across the recess")
+    if INSERT_LENGTH + 2.0 * CLEARANCE_PER_SIDE > CASE_RECESS_WIDTH + 1e-9:
+        msg.append("insert length does not fit across the recess width")
+    if INSERT_WIDTH + 2.0 * CLEARANCE_PER_SIDE > CASE_RECESS_LENGTH + 1e-9:
+        msg.append("insert width does not fit in the recess length")
+    if INSERT_WIDTH > 0.5 * (CASE_RECESS_LENGTH - 2.0 * CLEARANCE_PER_SIDE) + 1e-9:
+        msg.append("insert takes more than half of the recess - leave room for the cable")
     if INSERT_LENGTH <= 3.0 * INSERT_CORNER_R:
         msg.append("insert length is too small")
     if INSERT_CORNER_R + CLEARANCE_PER_SIDE > CASE_RECESS_CORNER_R + 1e-9:
@@ -622,7 +650,7 @@ def build_fit_test_mesh():
     # two opening corners to the top: the wall just steps in by less than one
     # grid cell there.
     N = len(nodes)
-    for _ in range(6):
+    for _ in range(60):
         e = np.vstack([quads[:, [0, 1]], quads[:, [1, 2]], quads[:, [2, 3]], quads[:, [3, 0]]])
         qid = np.tile(np.arange(len(quads)), 4)
         ek = np.sort(e, axis=1).astype(np.int64)
@@ -714,6 +742,8 @@ def insert_summary():
         "pocket": {"length": POCKET_LENGTH, "width": POCKET_WIDTH, "depth": POCKET_DEPTH,
                    "corner_r": POCKET_CORNER_R, "chamfer": POCKET_CHAMFER,
                    "floor_fillet": POCKET_FLOOR_FILLET, "placeholder": True},
+        "placement": {"where": INSERT_END, "insert_at_end_y": CLEARANCE_PER_SIDE,
+                      "open_area_length": round(CASE_RECESS_LENGTH - INSERT_WIDTH - 2 * CLEARANCE_PER_SIDE, 2)},
         "layout": {"end_wall": END_WALL, "mid_land": round(MID_LAND, 2),
                    "pocket_y0": [round(v, 2) for v in POCKET_Y0],
                    "pocket_y1": [round(v, 2) for v in POCKET_Y1],

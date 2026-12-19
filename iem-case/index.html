@@ -58,16 +58,16 @@
 
 <p class="pill">For Will's white hard clamshell case</p>
 <h1>IEM Case Insert</h1>
-<p class="sub">One removable 3D-printed insert. It holds both custom in-ear monitors and keeps the cable in an open-top channel. The cable stays plugged in. The rest of the case stays free for the coiled cable, a silica packet and small accessories. No screws, magnets, glue or hardware.</p>
+<p class="sub">One removable 3D-printed insert. It sits at one end of the case. It holds both custom in-ear monitors in two loose pockets and keeps the cable in an open-top channel. The cable stays plugged in. The rest of the case stays free for the coiled cable, a silica packet and small accessories. No screws, magnets, glue or hardware.</p>
 
 <div class="downloads">
   <a class="dl primary" href="iem_insert.stl" download>
     <span class="ico">STL</span>
-    <span><span class="big">iem_insert.stl</span><br><span class="small">The insert. 38 x 97.5 x 26 mm, one piece. Print this one after the fit test.</span></span>
+    <span><span class="big">iem_insert.stl</span><br><span class="small">The insert. 83.5 x 38 x 26 mm, one piece. Sits at one end of the case. Print this one after the fit test.</span></span>
   </a>
   <a class="dl" href="fit_test.stl" download>
     <span class="ico">STL</span>
-    <span><span class="big">fit_test.stl</span><br><span class="small">Fit-test plate, 118 x 90 x 4 mm. Four pocket openings in four sizes. Print this first.</span></span>
+    <span><span class="big">fit_test.stl</span><br><span class="small">Fit-test plate, 106 x 90 x 4 mm. Four pocket openings in four sizes. Print this first.</span></span>
   </a>
   <a class="dl" href="drawing_top_view.png">
     <span class="ico">PNG</span>
@@ -84,41 +84,41 @@
 </div>
 
 <div class="warn">
-  <strong>Pocket sizes are placeholders.</strong> Will's exact shell measurements are not in yet. The two pockets are 40 x 23 mm, 18 mm deep with R10 corners. Those numbers are a generous guess. They are marked as placeholders on the drawings too. <strong>Print <a href="fit_test.stl">fit_test.stl</a> first</strong> to find the right size, then put that size into <code>iem_case.py</code> and run it again.
+  <strong>Pocket sizes are placeholders.</strong> Will's exact shell measurements are not in yet. The two pockets are 34 x 23 mm, 18 mm deep with R10 corners. Those numbers are a generous guess. The pockets are loose on purpose: they only need to hold the shells in place, so they do not need to match the shell outline. They are marked as placeholders on the drawings too. <strong>Print <a href="fit_test.stl">fit_test.stl</a> first</strong> to find the right size, then put that size into <code>iem_case.py</code> and run it again.
 </div>
 
 <h2>What it looks like</h2>
 
 <figure>
-  <img src="render_insert.jpg" alt="Rendering of the insert on its own: two rounded pockets one above the other, a finger notch at each pocket, and an open cable channel along the left edge" loading="lazy">
-  <figcaption>The insert on its own. Left edge: the low lip and the open-top cable channel. Two pockets one above the other, each with a finger notch at its inner end. Rendered from the model. Pocket sizes are placeholders.</figcaption>
+  <img src="render_insert.jpg" alt="Rendering of the insert on its own: two rounded pockets side by side, a finger notch at each pocket, and an open cable channel along one long edge" loading="lazy">
+  <figcaption>The insert on its own. In the case, the long edge with the pockets sits against the end wall, and the low lip and open-top cable channel face the open part of the case. Each pocket has a finger notch at its inner end. Rendered from the model. Pocket sizes are placeholders.</figcaption>
 </figure>
 
 <figure>
-  <img src="render_in_case.jpg" alt="Illustrative rendering: the insert sits on the right side of the white case, two in-ear monitors in the pockets, the cable runs in the channel and coils in the open left side next to a silica packet" loading="lazy">
-  <figcaption><strong>Illustrative only</strong> - not to scale. It shows how it is meant to sit: the insert on the right side of the case, both monitors in the pockets (connector still plugged in), the cable in the channel and coiled on the open left side, with a silica packet. The monitors and the case are drawings, not the real parts.</figcaption>
+  <img src="render_in_case.jpg" alt="Illustrative rendering: the insert sits at one end of the white case, two in-ear monitors in the pockets, the cable runs in the channel, leaves the insert and coils in the open part of the case next to a silica packet" loading="lazy">
+  <figcaption><strong>Illustrative only</strong> - not to scale. It shows how it is meant to sit: the insert at the clasp end of the case (across the case width), both monitors in the pockets (connector still plugged in), the cable in the channel, then over the low lip and coiled in the open part of the case, with a silica packet. The monitors and the case are drawings, not the real parts.</figcaption>
 </figure>
 
 <h2>How it is built</h2>
 <ul>
-  <li><strong>Right side, lengthwise.</strong> The insert sits on the right side of the recess, running the full length. It is 38 mm wide. The left side of the case stays open.</li>
-  <li><strong>Two pockets, one above the other.</strong> Rounded corners (R10), a 0.8 mm chamfer round the top edge and a 2 mm round where the wall meets the floor, so nothing sharp touches the shells. Room for the ear tip, the nozzle and the cable connector. Pocket 2 and its notch are the mirror image of pocket 1.</li>
-  <li><strong>Finger notch at each pocket.</strong> 14 mm wide. It reaches 4 mm into the land between the pockets and 6 mm back into the pocket, full depth, so a fingertip can lift the monitor out. A 4.5 mm solid web stays between the two notches.</li>
-  <li><strong>Open-top cable channel.</strong> 9 mm wide and 7 mm deep, rounded bottom (R1.5) and sloped sides. It runs along the left edge of the pockets. The cable drops in from above and lifts out - never a closed hole. The lip on the left edge is only 1.6 mm wide and stands 3.5 mm above the channel floor, so the cable can leave to the left into the big compartment. Rounded ramps, 10 mm long, at both ends.</li>
+  <li><strong>At one end of the case.</strong> The insert is 83.5 mm long and 38 mm wide. It sits at the clasp end of the recess and spans the full width of the case. The pockets face the end wall. The other 59.5 mm of the recess stays open for the cable and small items.</li>
+  <li><strong>Two loose pockets, side by side.</strong> Rounded corners (R10), a 0.8 mm chamfer round the top edge and a 2 mm round where the wall meets the floor, so nothing sharp touches the shells. Room for the ear tip, the nozzle and the cable connector. They only hold the shells in place - they do not need to match the shell outline. Pocket 2 and its notch are the mirror image of pocket 1.</li>
+  <li><strong>Finger notch at each pocket.</strong> 14 mm wide. It reaches 3.5 mm into the land between the pockets and 6 mm back into the pocket, full depth, so a fingertip can lift the monitor out. A 3.5 mm solid web stays between the two notches.</li>
+  <li><strong>Open-top cable channel.</strong> 9 mm wide and 7 mm deep, rounded bottom (R1.5) and sloped sides. It runs along the edge of the pockets that faces the open part of the case. The cable drops in from above and lifts out - never a closed hole. The lip on that edge is only 1.6 mm wide and stands 3.5 mm above the channel floor, so the cable can leave over it into the open part of the case. Rounded ramps, 10 mm long, at both ends.</li>
   <li><strong>Fits the recess with room.</strong> 1.25 mm gap to the rim on every side, so it lifts out easily. The top is 26 mm above the recess floor and leaves 4 mm of lid clearance.</li>
   <li><strong>Prints flat, no supports.</strong> One piece, flat bottom on the bed, pockets open upwards, outer walls vertical, inner walls gently sloped with chamfers.</li>
 </ul>
 
 <h2>Print this first: the fit-test plate</h2>
-<p>The plate is 118 x 90 mm and 4 mm thick. It has four rounded openings, the same shape as the pockets, in four sizes. Small through-holes under each opening mark the size: <strong>1 hole = opening 1, 2 holes = opening 2, and so on</strong>.</p>
+<p>The plate is 106 x 90 mm and 4 mm thick. It has four rounded openings, the same shape as the pockets, in four sizes. Small through-holes next to each opening mark the size: <strong>1 hole = opening 1, 2 holes = opening 2, and so on</strong>.</p>
 <table>
   <tr><th>Label</th><th>Opening (mm)</th><th>Note</th></tr>
-  <tr><td class="num"><strong>1</strong> (1 hole)</td><td class="num">36 x 20, R9</td><td>smallest</td></tr>
-  <tr><td class="num"><strong>2</strong> (2 holes)</td><td class="num">40 x 23, R10</td><td>the size used in <code>iem_insert.stl</code> now (placeholder)</td></tr>
-  <tr><td class="num"><strong>3</strong> (3 holes)</td><td class="num">44 x 25, R11</td><td>larger</td></tr>
-  <tr><td class="num"><strong>4</strong> (4 holes)</td><td class="num">48 x 27, R12</td><td>largest</td></tr>
+  <tr><td class="num"><strong>1</strong> (1 hole)</td><td class="num">30 x 19, R8</td><td>smallest</td></tr>
+  <tr><td class="num"><strong>2</strong> (2 holes)</td><td class="num">34 x 23, R10</td><td>the size used in <code>iem_insert.stl</code> now (placeholder)</td></tr>
+  <tr><td class="num"><strong>3</strong> (3 holes)</td><td class="num">38 x 25, R11</td><td>larger</td></tr>
+  <tr><td class="num"><strong>4</strong> (4 holes)</td><td class="num">42 x 27, R12</td><td>largest</td></tr>
 </table>
-<p>Drop each monitor into the openings with the cable still plugged in. Use the smallest opening that the monitor drops into and lifts out of easily. That number goes into <code>POCKET_LENGTH</code>, <code>POCKET_WIDTH</code> and <code>POCKET_CORNER_R</code> in <code>iem_case.py</code>. The depth is tested only on the real insert, so tell me the thickness of the shell too.</p>
+<p>Drop each monitor into the openings with the cable still plugged in. Use the smallest opening that the monitor drops into and lifts out of easily. It does not need to be tight: the pocket only has to hold the shell in place. That number goes into <code>POCKET_LENGTH</code>, <code>POCKET_WIDTH</code> and <code>POCKET_CORNER_R</code> in <code>iem_case.py</code>. The depth is tested only on the real insert, so tell me the thickness of the shell too.</p>
 
 <h2>Dimensions used</h2>
 <table>
@@ -128,15 +128,16 @@
   <tr><th>Recess corner radius</th><td class="num">8 mm (assumed - check this)</td></tr>
   <tr><th>Recess depth to top of rim</th><td class="num">30 mm</td></tr>
   <tr><th>Insert (result)</th><td></td></tr>
-  <tr><th>Length x width x height</th><td class="num">97.5 x 38.0 x 26.0 mm</td></tr>
+  <tr><th>Length (across the case) x width (along the case) x height</th><td class="num">83.5 x 38.0 x 26.0 mm</td></tr>
+  <tr><th>Placement</th><td class="num">one end of the recess (clasp end, opposite the hinge), across the recess width; about 59.5 x 86 mm stays open</td></tr>
   <tr><th>Outer corner radius</th><td class="num">6 mm</td></tr>
   <tr><th>Clearance to the rim</th><td class="num">1.25 mm each side</td></tr>
   <tr><th>Lid clearance</th><td class="num">4 mm (30 - 26, a parameter)</td></tr>
   <tr><th>Pockets <span class="tag">PLACEHOLDER</span></th><td></td></tr>
-  <tr><th>Length x width x depth</th><td class="num">40 x 23 x 18 mm</td></tr>
+  <tr><th>Length x width x depth</th><td class="num">34 x 23 x 18 mm (loose pocket)</td></tr>
   <tr><th>Corner radius</th><td class="num">10 mm</td></tr>
   <tr><th>Top edge chamfer / floor round</th><td class="num">0.8 mm / R2</td></tr>
-  <tr><th>Finger notch</th><td class="num">14 mm wide, 4 mm into the land, 6 mm back into the pocket, full depth</td></tr>
+  <tr><th>Finger notch</th><td class="num">14 mm wide, 3.5 mm into the land, 6 mm back into the pocket, full depth</td></tr>
   <tr><th>Cable channel</th><td></td></tr>
   <tr><th>Width x depth</th><td class="num">9 x 7 mm, bottom radius R1.5, sloped sides 0.75 mm</td></tr>
   <tr><th>Left lip</th><td class="num">1.6 mm wide, top 3.5 mm above the channel floor (22.5 mm above the bed)</td></tr>
@@ -159,7 +160,7 @@
   <li><strong>Export the G-code:</strong> use the export / save button and save one file, for example <code>iem_insert_pla_0.2.gcode</code>.</li>
 </ol>
 <div class="ok">
-  <strong>Time and material (estimate):</strong> the insert is about 34 g of PLA at 2 to 3 walls and 20 % infill. On an Ender-3 V3 KE at 0.2 mm layers that is about 2.5 to 4 hours. The fit-test plate is smaller and faster, about 1 hour.
+  <strong>Time and material (estimate):</strong> the insert is about 30 g of PLA at 2 to 3 walls and 20 % infill. On an Ender-3 V3 KE at 0.2 mm layers that is about 2 to 3.5 hours. The fit-test plate is smaller and faster, about 1 hour.
 </div>
 
 <h2>How to put the file on a USB stick (Windows)</h2>
@@ -175,7 +176,7 @@
 <h2>Drawings</h2>
 <figure>
   <img src="drawing_top_view.png" alt="Dimensioned top view of the insert, placement in the case, and the fit-test plate, all in millimetres" loading="lazy">
-  <figcaption>Top view with dimensions. Panel B shows where the insert sits in the case. Panel C shows the fit-test plate. Tap or open the image for the full size.</figcaption>
+  <figcaption>Top view with dimensions. Panel B shows where the insert sits: at one end of the case, across the width. Panel C shows the fit-test plate. Tap or open the image for the full size.</figcaption>
 </figure>
 <figure>
   <img src="drawing_section.png" alt="Section A-A across the insert and section B-B along the length, showing pocket depth 18 mm, height 26 mm, lid clearance 4 mm and channel depth 7 mm" loading="lazy">
@@ -194,6 +195,7 @@
 <ul>
   <li><strong>Shell size</strong> (the paper trace): outline length and width, thickness, plus how far the nozzle / ear tip and the plugged-in connector stick out.</li>
   <li><strong>Case check:</strong> the recess length (100 mm) and width (86 mm), and the corner radius of the recess floor (8 mm is assumed).</li>
+  <li><strong>End check:</strong> the insert now sits at the clasp end of the case. Say if you want it at the hinge end instead.</li>
   <li><strong>Fit-test result:</strong> which opening number (1 to 4) the monitor likes best.</li>
 </ul>
 
