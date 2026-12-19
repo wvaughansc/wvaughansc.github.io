@@ -1,6 +1,35 @@
-/* Booth dB Meter — page logic: rendering, graph, session log, calibration and
+/* dB Meter — page logic: rendering, graph, session log, calibration and
    microphone start-up. Loaded after meter.js; both share top-level names. */
 "use strict";
+
+  /* ---------- meter segments ---------- */
+
+  const BAR_SEGS = 40;            // LED segments across the live level bar
+  const SPEC_SEGS = 16;           // LED segments in each octave band ladder
+  const barSegEls = [];
+  if (barSegs) {
+    for (let i = 0; i < BAR_SEGS; i++) {
+      const seg = document.createElement("span");
+      const db = BAR_MIN + ((i + 0.5) / BAR_SEGS) * (BAR_MAX - BAR_MIN);
+      seg.className = "bar__seg is-" + (levelZone(db) || "low");
+      barSegs.appendChild(seg);
+      barSegEls.push(seg);
+    }
+  }
+
+  const specSegEls = specCols.map(function (col) {
+    const track = col.querySelector(".spec__track");
+    const arr = [];
+    for (let i = 0; i < SPEC_SEGS; i++) {
+      const seg = document.createElement("span");
+      seg.className = "spec__seg " + (i >= 14 ? "seg--hi" : (i >= 11 ? "seg--mid" : "seg--lo"));
+      track.appendChild(seg);
+      arr.push(seg);
+    }
+    return arr;
+  });
+  const specLit = [];
+  for (let b = 0; b < specCols.length; b++) specLit.push(-1);
 
   /* ---------- rendering ---------- */
 
@@ -14,7 +43,11 @@
 
     // bar
     const pct = shown === null ? 0 : clamp((shown - BAR_MIN) / (BAR_MAX - BAR_MIN) * 100, 0, 100);
-    barFill.style.width = pct.toFixed(1) + "%";
+    const lit = Math.round(pct / 100 * BAR_SEGS);
+    if (lit !== ui.barLit) {
+      ui.barLit = lit;
+      for (let i = 0; i < barSegEls.length; i++) barSegEls[i].classList.toggle("is-on", i < lit);
+    }
 
     // noise floor marker on the bar
     if (noiseFloor !== null) {
@@ -38,7 +71,7 @@
 
     // room tone progress
     if (tone) {
-      toneBtn.textContent = "Measuring room tone… " + Math.max(0, TONE_SECONDS - tone.n).toFixed(1) + " s";
+      toneBtn.textContent = "Room tone… " + Math.max(0, TONE_SECONDS - tone.n).toFixed(1) + " s";
     }
 
     // spectrum
@@ -52,34 +85,41 @@
     renderFeedback();
   }
 
+  function setSpecLit(b, n) {
+    if (specLit[b] === n) return;
+    specLit[b] = n;
+    const segs = specSegEls[b];
+    for (let i = 0; i < segs.length; i++) segs[i].classList.toggle("is-on", i < n);
+  }
+
   function renderSpectrum() {
     if (!bandsInit) {
-      specNote.textContent = "Waiting for mic";
+      specNote.textContent = "—";
       for (let b = 0; b < BAND_COUNT; b++) {
-        specBars[b].style.height = "2%";
+        setSpecLit(b, 0);
         specCols[b].classList.remove("is-loudest");
       }
       return;
     }
 
-    const RANGE = 42; // dB shown from the bottom of the bars to the loudest band
+    const RANGE = 42; // dB shown from the bottom of the ladder to the loudest band
     let loud = 0;
     for (let b = 1; b < BAND_COUNT; b++) {
       if (bandSmooth[b] > bandSmooth[loud]) loud = b;
     }
     for (let b = 0; b < BAND_COUNT; b++) {
       const h = clamp((bandSmooth[b] - bandSmooth[loud] + RANGE) / RANGE, 0, 1);
-      specBars[b].style.height = Math.max(2, h * 100).toFixed(1) + "%";
+      setSpecLit(b, Math.floor(h * SPEC_SEGS + 0.0001));
       specCols[b].classList.toggle("is-loudest", b === loud);
     }
-    specNote.textContent = "Loudest: " + BANDS[loud].label + " Hz · " + fmtDb(bandSmooth[loud] + settings.offset) + " dB";
+    specNote.textContent = BANDS[loud].label + " Hz · " + fmtDb(bandSmooth[loud] + settings.offset) + " dB";
   }
 
   function renderCalibrationUi() {
     const cal = isCalibrated();
     calTag.textContent = cal
-      ? "Calibrated · offset " + signedDb(settings.offset) + " dB"
-      : "Default estimate · offset " + signedDb(settings.offset) + " dB — calibrate to match a meter";
+      ? "Calibrated · " + signedDb(settings.offset) + " dB"
+      : "Uncalibrated · " + signedDb(settings.offset) + " dB";
     calTag.className = "tag " + (cal ? "tag--ok" : "tag--warn");
     calLowVal.textContent = signedDb(settings.lowTrim) + " dB";
     calHighVal.textContent = signedDb(settings.highTrim) + " dB";
@@ -88,13 +128,10 @@
   function renderSessionUi() {
     sessionBox.classList.toggle("is-live", session.active);
     sessionBtn.disabled = !running && !session.active;
-    if (!running && !session.active) {
-      sessionState.textContent = "Start the meter first, then start a session.";
-      sessionElapsed.textContent = "0:00:00";
-    } else if (session.active) {
-      sessionState.textContent = "Session running · tap Stop to save it";
+    if (session.active) {
+      sessionState.textContent = "Session recording";
     } else {
-      sessionState.textContent = "No session running";
+      sessionState.textContent = "No session";
       sessionElapsed.textContent = "0:00:00";
     }
   }
@@ -172,7 +209,7 @@
     function y(v) { return padT + H - ((v - lo) / (hi - lo)) * H; }
     function x(t) { return padL + ((t - tMin) / (tMax - tMin)) * W; }
 
-    ctx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.font = "700 11px 'DIN Alternate', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
 
     // horizontal grid and dB labels
     ctx.textBaseline = "middle";
@@ -181,36 +218,36 @@
     for (let i = 0; i <= 4; i++) {
       const v = lo + step * i;
       const yy = Math.round(y(v)) + 0.5;
-      ctx.strokeStyle = i === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)";
+      ctx.strokeStyle = i === 0 ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.07)";
       ctx.beginPath();
       ctx.moveTo(padL, yy);
       ctx.lineTo(padL + W, yy);
       ctx.stroke();
-      ctx.fillStyle = "#6d768c";
+      ctx.fillStyle = "#7a828a";
       ctx.fillText(String(Math.round(v)), padL - 7, yy);
     }
 
     // noise floor line
     if (floorShown !== null && floorShown >= lo && floorShown <= hi) {
       const fy = Math.round(y(floorShown)) + 0.5;
-      ctx.strokeStyle = "rgba(132,192,255,0.7)";
+      ctx.strokeStyle = "rgba(127,178,255,0.8)";
       ctx.setLineDash([3, 4]);
       ctx.beginPath();
       ctx.moveTo(padL, fy);
       ctx.lineTo(padL + W, fy);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = "#84c0ff";
+      ctx.fillStyle = "#7fb2ff";
       ctx.textAlign = "right";
       ctx.fillText("Noise floor " + fmtDb(floorShown), padL + W - 4, fy - 9);
     }
 
     // time labels
-    ctx.fillStyle = "#6d768c";
+    ctx.fillStyle = "#7a828a";
     ctx.textBaseline = "alphabetic";
     if (rolling) {
       ctx.textAlign = "left";
-      ctx.fillText("5 min ago", padL, cssH - 6);
+      ctx.fillText("−5 min", padL, cssH - 6);
       ctx.textAlign = "right";
       ctx.fillText("now", padL + W, cssH - 6);
     } else {
@@ -221,10 +258,10 @@
     }
 
     if (!pts.length) {
-      ctx.fillStyle = "#6d768c";
+      ctx.fillStyle = "#5e666e";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("The graph fills in as the meter runs", padL + W / 2, padT + H / 2);
+      ctx.fillText("No data", padL + W / 2, padT + H / 2);
       return;
     }
 
@@ -250,9 +287,11 @@
     ctx.lineTo(x(last.t), padT + H);
     ctx.lineTo(x(first.t), padT + H);
     ctx.closePath();
+    const zoneRgb = ui.zone === "high" ? "255,93,93" : (ui.zone === "mid" ? "79,224,153" : "255,216,77");
+    const lineColor = "rgb(" + zoneRgb + ")";
     const grad = ctx.createLinearGradient(0, padT, 0, padT + H);
-    grad.addColorStop(0, "rgba(255,180,84,0.30)");
-    grad.addColorStop(1, "rgba(255,180,84,0.02)");
+    grad.addColorStop(0, "rgba(" + zoneRgb + ",0.20)");
+    grad.addColorStop(1, "rgba(" + zoneRgb + ",0.0)");
     ctx.fillStyle = grad;
     ctx.fill();
 
@@ -263,11 +302,10 @@
       const py = y(clamp(drawn[i].v, lo, hi));
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
-    const lineColor = ui.zone === "high" ? "#ff5d5d" : (ui.zone === "mid" ? "#5fe0b0" : "#ffd84d");
     ctx.strokeStyle = lineColor;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2;
     ctx.lineJoin = "round";
-    ctx.lineCap = "round";
+    ctx.lineCap = "butt";
     ctx.stroke();
 
     // dot at the latest point
@@ -284,6 +322,7 @@
     history = [];
     lastSample = 0;
     ui.zone = "";
+    ui.barLit = -1;
     levelNum.classList.remove("is-low", "is-mid", "is-high");
     fb.cand = -1;
     fb.since = 0;
@@ -301,14 +340,14 @@
     lastUi = 0;
     tone = null;
     toneBtn.disabled = false;
-    toneBtn.textContent = "Measure room tone (10 s)";
+    toneBtn.textContent = "Room tone 10 s";
     resetStats();
   }
 
   function startSession() {
     if (!running || session.active) return;
     session = newSession(true);
-    sessionBtn.textContent = "Stop & save session";
+    sessionBtn.textContent = "Stop & save";
     sessionBtn.classList.add("btn--stop");
     renderSessionUi();
   }
@@ -319,10 +358,11 @@
     session.active = false;
     sessionBtn.textContent = "Start session";
     sessionBtn.classList.remove("btn--stop");
+    sessionBox.classList.remove("is-live");
 
     if (dur < 2 || session.n <= 0) {
       renderSessionUi();
-      sessionState.textContent = "Session was too short to save.";
+      sessionState.textContent = "Too short to save";
       return;
     }
 
@@ -342,7 +382,7 @@
     saveSessions();
     renderSessions();
     renderSessionUi();
-    sessionState.textContent = "Saved session · " + fmtDuration(rec.duration);
+    sessionState.textContent = "Saved · " + fmtDuration(rec.duration);
     liveStatus.textContent = "Session saved.";
   }
 
@@ -350,7 +390,7 @@
     if (!running || tone) return;
     tone = { sum: 0, n: 0 };
     toneBtn.disabled = true;
-    toneBtn.textContent = "Measuring room tone… " + TONE_SECONDS.toFixed(1) + " s";
+    toneBtn.textContent = "Room tone… " + TONE_SECONDS.toFixed(1) + " s";
     liveStatus.textContent = "Measuring room tone for 10 seconds. Keep the room quiet.";
   }
 
@@ -358,7 +398,7 @@
     const raw = tone && tone.n > 0 ? 10 * Math.log10(tone.sum / tone.n) : null;
     tone = null;
     toneBtn.disabled = false;
-    toneBtn.textContent = "Measure room tone (10 s)";
+    toneBtn.textContent = "Room tone 10 s";
     if (raw === null || !isFinite(raw)) return;
     noiseFloor = round1(raw);
     settings.noiseFloor = noiseFloor;
@@ -372,7 +412,7 @@
     if (!sessionsList) return;
     sessionsList.textContent = "";
     const n = sessions.length;
-    sessionsCount.textContent = n ? n + (n === 1 ? " saved session" : " saved sessions") : "";
+    sessionsCount.textContent = n ? n + (n === 1 ? " session" : " sessions") : "";
     sessionsClear.disabled = n === 0;
     sessionsEmpty.hidden = n > 0;
     sessionsList.hidden = n === 0;
