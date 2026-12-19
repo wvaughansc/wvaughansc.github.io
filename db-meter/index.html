@@ -49,7 +49,7 @@
           <span class="meter__unit">dB</span>
         </div>
         <div class="meter__meta">
-          <span class="tag tag--warn" id="cal-tag">Uncalibrated — raw mic reading</span>
+          <span class="tag tag--warn" id="cal-tag">Default estimate — calibrate to match a meter</span>
           <span class="meter__sub">Current · A-weighted SPL-style</span>
         </div>
       </div>
@@ -165,12 +165,12 @@
     <section class="panel" aria-labelledby="cal-heading">
       <div class="panel__head">
         <h2 class="panel__title" id="cal-heading">Calibration</h2>
-        <button class="linkbtn" id="cal-reset" type="button">Reset calibration</button>
+        <button class="linkbtn" id="cal-reset" type="button">Reset to default</button>
       </div>
       <div class="form">
         <div class="calread" aria-live="off">
           <div class="calread__cell">
-            <p class="stat__label">Raw mic (uncalibrated)</p>
+            <p class="stat__label">Raw mic (from full scale)</p>
             <p class="calread__val"><span id="cal-raw">—</span><small>dB</small></p>
           </div>
           <div class="calread__cell">
@@ -181,8 +181,8 @@
 
         <div class="field">
           <label class="field__label" for="cal-offset">dB offset (plus or minus)</label>
-          <input class="input input--num" id="cal-offset" type="number" inputmode="decimal" step="0.1" value="0">
-          <p class="field__hint">Match this page to your handheld meter: set the offset to (handheld reading − raw mic reading). The raw mic number is always shown above.</p>
+          <input class="input input--num" id="cal-offset" type="number" inputmode="decimal" step="0.1" value="120">
+          <p class="field__hint">The raw mic number is measured from the top of the microphone's range, so a quiet room is far below zero. The default offset (+120 dB) shifts it to a normal SPL scale: a quiet room reads about 40, a loud room about 100. To match your handheld meter, set the offset to (handheld reading − raw mic reading).</p>
         </div>
 
         <div class="field">
@@ -250,8 +250,8 @@
   <p style="max-width:760px;margin:24px auto;padding:0 16px;color:#9aa3b8;">This page needs JavaScript to read the microphone and show the meter.</p>
 </noscript>
 
-<script src="meter.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="boot.js?v=5"></script>
+<script src="meter.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="boot.js?v=6"></script>
 </body>
 </html>
