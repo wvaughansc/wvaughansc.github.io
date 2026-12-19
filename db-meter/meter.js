@@ -9,6 +9,8 @@
 
   const BAR_MIN = 30;            // bottom of the level bar, in shown dB
   const BAR_MAX = 110;           // top of the level bar, in shown dB
+  const FFT_TRIM_DB = 8.2;       // corrects the FFT bin sum so a full-scale sine reads -3.0 dB (true level)
+  const DEFAULT_OFFSET = 120;    // default shift from mic level to SPL-style dB: a quiet room reads about 40
   const FFT_SIZE = 4096;
   const TICK_MS = 60;            // analysis rate, about 16 per second
   const UI_MS = 120;             // text refresh, about 8 per second
@@ -35,7 +37,8 @@
   const BAND_COUNT = BANDS.length;
 
   const DEFAULTS = {
-    offset: 0,        // dB added to the raw mic reading
+    v: 2,             // settings format; v2 added the default offset
+    offset: DEFAULT_OFFSET, // dB added to the raw mic reading (starts at the default estimate)
     lowTrim: 0,       // dB, below 250 Hz fading out by 1 kHz
     highTrim: 0,      // dB, above 4 kHz fading in from 1 kHz
     threshold: 85,    // alert level in shown dB
@@ -158,7 +161,9 @@
       const raw = localStorage.getItem(STORE_SETTINGS);
       const saved = raw ? JSON.parse(raw) : null;
       if (saved && typeof saved === "object") {
-        out.offset = clamp(toNum(saved.offset, 0), -60, 200);
+        out.offset = clamp(toNum(saved.offset, DEFAULT_OFFSET), -60, 220);
+        // settings saved before the default offset existed: offset 0 was only the old default
+        if (saved.v !== 2 && Math.abs(toNum(saved.offset, 0)) < 0.05) out.offset = DEFAULT_OFFSET;
         out.lowTrim = clamp(toNum(saved.lowTrim, 0), -12, 12);
         out.highTrim = clamp(toNum(saved.highTrim, 0), -12, 12);
         out.threshold = clamp(toNum(saved.threshold, 85), 30, 140);
@@ -186,7 +191,8 @@
     try { localStorage.setItem(STORE_SESSIONS, JSON.stringify(sessions)); } catch (e) { /* ignore */ }
   }
 
-  function isCalibrated() { return Math.abs(settings.offset) >= 0.05; }
+  /* true once the offset is moved away from the default estimate */
+  function isCalibrated() { return Math.abs(settings.offset - DEFAULT_OFFSET) >= 0.05; }
 
   let settings = loadSettings();
   let sessions = loadSessions();
@@ -355,7 +361,7 @@
     // loudest overall reading, A-weighted with trims, without offset
     let total = 0;
     for (let k = 1; k < binCount; k++) total += Math.pow(10, freqData[k] * 0.1) * binGain[k];
-    const inst = total > 1e-14 ? 10 * Math.log10(total) : -140;
+    const inst = total > 1e-14 ? 10 * Math.log10(total) + FFT_TRIM_DB : -140;
 
     // the analyser can return an empty buffer for the first moment after start; wait for real data
     if (inst <= -139 && !smoothInit) return;
@@ -365,7 +371,7 @@
       let e = 0;
       for (let k = bandStart[b]; k <= bandEnd[b]; k++) e += Math.pow(10, freqData[k] * 0.1) * binGain[k];
       bandEnergy[b] = e;
-      const lv = e > 1e-14 ? 10 * Math.log10(e) : -140;
+      const lv = e > 1e-14 ? 10 * Math.log10(e) + FFT_TRIM_DB : -140;
       bandInstant[b] = lv;
       if (!bandsInit) {
         bandSmooth[b] = lv;
