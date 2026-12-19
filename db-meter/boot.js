@@ -232,9 +232,7 @@
     source = null;
     analyser = null;
 
-    document.body.classList.remove("is-running", "is-over");
-    meterCard.classList.remove("is-over", "is-flashing");
-    ui.over = false;
+    document.body.classList.remove("is-running");
 
     smoothInit = false;
     bandsInit = false;
@@ -253,25 +251,12 @@
 
   /* ---------- settings handlers ---------- */
 
-  function applyThresholdInput() {
-    const v = parseFloat(thrInput.value);
-    if (isFinite(v)) {
-      settings.threshold = clamp(v, 30, 140);
-      saveSettings();
-      renderThresholdUi();
-      // check the new line against the last reading right away
-      if (smoothInit) checkThreshold(performance.now(), smooth + settings.offset);
-      drawGraph();
-    }
-  }
-
   function applyOffsetInput(final) {
     const v = parseFloat(calOffset.value);
     if (isFinite(v)) {
       settings.offset = clamp(v, -60, 220);
       saveSettings();
       renderCalibrationUi();
-      renderThresholdUi();
       renderUi();
       drawGraph();
     }
@@ -304,23 +289,6 @@
     if (session.active) stopSession(); else startSession();
   });
 
-  thrInput.addEventListener("input", applyThresholdInput);
-  thrInput.addEventListener("change", function () {
-    applyThresholdInput();
-    thrInput.value = String(round1(settings.threshold));
-  });
-
-  thrBeep.addEventListener("change", function () {
-    settings.beep = !!thrBeep.checked;
-    saveSettings();
-  });
-
-  thrFlash.addEventListener("change", function () {
-    settings.flash = !!thrFlash.checked;
-    saveSettings();
-    if (!settings.flash) meterCard.classList.remove("is-flashing");
-  });
-
   calOffset.addEventListener("input", function () { applyOffsetInput(false); });
   calOffset.addEventListener("change", function () { applyOffsetInput(true); });
 
@@ -337,7 +305,6 @@
     saveSettings();
     buildGains();
     renderCalibrationUi();
-    renderThresholdUi();
     resetStats();
     liveStatus.textContent = "Calibration reset to the default estimate (offset +" + DEFAULT_OFFSET + " dB).";
   });
@@ -385,9 +352,6 @@
   /* ---------- first paint ---------- */
 
   function init() {
-    thrInput.value = String(round1(settings.threshold));
-    thrBeep.checked = !!settings.beep;
-    thrFlash.checked = !!settings.flash;
     calOffset.value = String(round1(settings.offset));
     calLow.value = String(settings.lowTrim);
     calHigh.value = String(settings.highTrim);
@@ -401,7 +365,6 @@
     stopMicBtn.hidden = true;
 
     renderCalibrationUi();
-    renderThresholdUi();
     renderSessions();
     renderSessionUi();
     renderUi();
