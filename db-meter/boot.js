@@ -1,4 +1,4 @@
-/* Booth dB Meter — start-up: wake lock, microphone permission flow, settings
+/* dB Meter — start-up: wake lock, microphone permission flow, settings
    wiring and first paint. Loaded after app.js; all scripts share top-level names. */
 "use strict";
 
@@ -14,25 +14,20 @@
   function setWakeChip(state, errName) {
     chipWake.classList.remove("is-on", "is-warn");
     if (state === "on") {
-      chipWake.textContent = "Screen stays on";
+      chipWake.textContent = "Screen on";
       chipWake.classList.add("is-on");
       wakeNote.hidden = true;
-    } else if (state === "unavailable") {
-      chipWake.textContent = "Screen lock not supported";
+    } else if (state === "unavailable" || state === "error") {
+      chipWake.textContent = state === "error" ? "Screen lock failed" : "Screen lock off";
       chipWake.classList.add("is-warn");
-      wakeNote.textContent = "This browser does not support Screen Wake Lock, so the page cannot keep the iPad awake. To keep the screen on: Settings → Display & Brightness → Auto-Lock → Never.";
-      wakeNote.hidden = false;
-    } else if (state === "error") {
-      chipWake.textContent = "Screen lock failed";
-      chipWake.classList.add("is-warn");
-      wakeNote.textContent = "Could not keep the screen on automatically" + (errName ? " (" + errName + ")" : "") + ". To keep the screen on: Settings → Display & Brightness → Auto-Lock → Never.";
+      wakeNote.textContent = "To keep the screen on: Settings → Display & Brightness → Auto-Lock → Never." + (state === "error" && errName ? " (" + errName + ")" : "");
       wakeNote.hidden = false;
     } else if (state === "released") {
       chipWake.textContent = "Screen lock off";
       chipWake.classList.add("is-warn");
       wakeNote.hidden = true;
     } else {
-      chipWake.textContent = "Screen lock —";
+      chipWake.textContent = "Screen —";
       wakeNote.hidden = true;
     }
   }
@@ -223,7 +218,7 @@
 
     tone = null;
     toneBtn.disabled = true;
-    toneBtn.textContent = "Measure room tone (10 s)";
+    toneBtn.textContent = "Room tone 10 s";
     resetStatsBtn.disabled = true;
 
     releaseWakeLock();
