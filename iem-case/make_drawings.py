@@ -179,7 +179,7 @@ def top_view():
     draw_insert_plan(ax, ghost_case=False)
     ax.set_aspect("equal")
     ax.set_xlim(-16, 100)
-    ax.set_ylim(-27, 96)
+    ax.set_ylim(-27, 106)
     ax.axis("off")
     titled(ax, "A.  INSERT - TOP VIEW   (all dimensions in mm)",
            f"Shown on its own. In the case it sits at ONE END and spans the case width: "
@@ -249,27 +249,37 @@ def top_view():
     clr = P.CLEARANCE_PER_SIDE
     CRw, CRl = P.CASE_RECESS_WIDTH, P.CASE_RECESS_LENGTH
     mp = draw_insert_plan(axb, ox=clr, oy=clr, ghost_case=True, rot=True)
+    # case hardware: hinge along the left long edge (spine), clasp on the right
+    rrect(axb, -3.6, 12.0, 3.2, CRl - 24.0, 1.3, fc="#d3d9e0", ec=CASE, lw=0.8, zorder=2)
+    for yy in np.linspace(26.0, CRl - 26.0, 7):
+        axb.plot([-3.3, -0.7], [yy, yy], color=CASE, lw=0.5, zorder=2.2)
+    axb.text(-19.5, CRl / 2.0, "HINGE SIDE (spine)", rotation=90, ha="center", va="center",
+             fontsize=6.0, color=CASE, fontweight="bold")
+    for y0 in (0.5 * CRl - 18.0, 0.5 * CRl + 6.0):
+        rrect(axb, CRw - 0.2, y0, 3.4, 12.0, 1.2, fc="#d3d9e0", ec=CASE, lw=0.8, zorder=2)
+    axb.text(CRw + 7.0, CRl / 2.0, "CLASP SIDE", rotation=-90, ha="center", va="center",
+             fontsize=6.0, color=CASE, fontweight="bold")
     axb.set_aspect("equal")
-    axb.set_xlim(-16, CRw + 20)
-    axb.set_ylim(-23, CRl + 19)
+    axb.set_xlim(-28, CRw + 34)
+    axb.set_ylim(-24, CRl + 24)
     axb.axis("off")
     titled(axb, "B.  PLACEMENT IN THE CASE - TOP VIEW",
-           "hinge at the top (y = 100); insert at the clasp end (y = 0), across the width")
+           "hinge = left long side, clasp = right long side; insert at one end (y = 0)")
     # recess width and length
-    dim_h(axb, 0, CRw, -5.0, f"recess {CRw:.0f} wide", ext=0, fs=6.4, above=False, color=CASE)
-    dim_v(axb, 0, CRl, CRw + 6.0, f"recess {CRl:.0f} long (approx. measured)", ext=CRw, fs=6.4, left=False, color=CASE)
+    dim_h(axb, 0, CRw, -5.0, f"recess {CRw:.0f} wide (hinge side to clasp side)", ext=0, fs=6.2, above=False, color=CASE)
+    dim_v(axb, 0, CRl, CRw + 15.0, f"recess {CRl:.0f} long (approx. measured)", ext=CRw, fs=6.2, left=False, color=CASE)
     # insert footprint
-    dim_v(axb, clr, clr + P.INSERT_WIDTH, -4.0, f"{P.INSERT_WIDTH:.1f}", ext=0, fs=6.0, color=DIM)
-    dim_h(axb, clr, clr + P.INSERT_LENGTH, CRl + 4.0, f"{P.INSERT_LENGTH:.1f}  insert length (spans the width)", ext=clr + P.INSERT_WIDTH,
+    dim_v(axb, clr, clr + P.INSERT_WIDTH, -8.0, f"{P.INSERT_WIDTH:.1f}", ext=0, fs=6.0, color=DIM, left=True)
+    dim_h(axb, clr, clr + P.INSERT_LENGTH, CRl + 4.0, f"{P.INSERT_LENGTH:.1f}  insert length (spans the full width)", ext=clr + P.INSERT_WIDTH,
           fs=6.4, bold=True, color=DIM)
-    axb.annotate("", xy=(-2.5, CRl + 15.0), xytext=(CRw / 2.0, CRl + 15.0),
-                 arrowprops=dict(arrowstyle="->", color=CASE, lw=0.9))
-    axb.text(CRw / 2.0 + 1.5, CRl + 15.0, "HINGE END", fontsize=6.6, color=CASE, ha="left", va="center", fontweight="bold")
-    axb.text(CRw / 2.0, -17.5, "CLASP END (y = 0)", fontsize=6.6, color=CASE, ha="center", va="top", fontweight="bold")
-    axb.text(clr + 0.5 * P.INSERT_LENGTH, clr + P.INSERT_WIDTH + 3.0,
-             f"cable channel side faces the open part of the case\n{gap_txt(P.CASE_RECESS_LENGTH - P.INSERT_WIDTH - 2 * clr)} mm open length stays for the cable",
-             fontsize=6.0, color=DIM, ha="center", va="bottom")
-    axb.text(CRw / 2.0, 63.0,
+    axb.text(CRw / 2.0, CRl + 13.0, "the lid half folds open around the hinge spine (left side)",
+             fontsize=6.0, color=CASE, ha="center", va="bottom")
+    axb.text(CRw / 2.0, -19.0, "ONE END OF THE CASE (y = 0) - the pockets face this end wall",
+             fontsize=6.4, color=INK, ha="center", va="top", fontweight="bold")
+    axb.text(clr + 0.5 * P.INSERT_LENGTH, clr + P.INSERT_WIDTH + 2.5,
+             f"low lip + cable channel\nface the open part of the case\n{gap_txt(P.CASE_RECESS_LENGTH - P.INSERT_WIDTH - 2 * clr)} mm open length for the cable",
+             fontsize=5.8, color=DIM, ha="center", va="bottom", linespacing=1.35)
+    axb.text(CRw / 2.0, 68.0,
              "OPEN AREA (about 60 x 86 mm):\ncoiled cable, a silica packet\nand small items go here.",
              fontsize=6.3, color=INK, ha="center", va="center",
              bbox=dict(fc="#f5f6f8", ec=CASE, lw=0.6, ls=(0, (4, 3)), boxstyle="round,pad=0.4"))

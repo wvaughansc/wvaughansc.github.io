@@ -486,13 +486,15 @@ def render_in_case():
     ctris = case_mesh()
     tris_all.append(ctris)
     cols_all.append(scene_colors_case(ctris))
-    mx, ty = Rw / 2.0, Lw + CASE_WALL
-    hinge = tube_mesh([[mx - 30.0, ty - 0.6, 22.5], [mx, ty + 0.2, 23.0], [mx + 30.0, ty - 0.6, 22.5]], 4.4, nseg=20)
-    clasp = tube_mesh([[mx - 13.0, -CASE_WALL + 0.2, 12.5], [mx, -CASE_WALL - 0.4, 13.0], [mx + 13.0, -CASE_WALL + 0.2, 12.5]], 4.6, nseg=20)
+    # hinge along the left long side (the spine), clasp on the right long side
+    hinge = tube_mesh([[1.0, 12.0, P.CASE_DEPTH - 1.4], [0.6, Lw / 2.0, P.CASE_DEPTH - 0.6], [1.0, Lw - 12.0, P.CASE_DEPTH - 1.4]],
+                      3.0, nseg=16)
+    clasp = tube_mesh([[Rw + CASE_WALL + 0.2, Lw / 2.0 - 14.0, 12.5], [Rw + CASE_WALL + 0.8, Lw / 2.0, 13.0],
+                       [Rw + CASE_WALL + 0.2, Lw / 2.0 + 14.0, 12.5]], 4.6, nseg=20)
     tris_all += [hinge, clasp]
     cols_all += [np.tile([0.93, 0.93, 0.92], (len(hinge), 1)), np.tile([0.93, 0.93, 0.92], (len(clasp), 1))]
 
-    # ---- insert (at the clasp end of the case, across the width) ----
+    # ---- insert (one end of the case, across the full width from hinge side to clasp side) ----
     itris, _ = P.build_insert_mesh()
     itris = place(itris)
     base = np.array([0.12, 0.46, 0.52])
@@ -553,7 +555,7 @@ def render_in_case():
     cols = np.vstack(cols_all)
 
     W, H = 2000, 1500
-    cam = Camera(eye=(-46.0, -150.0, 250.0), target=(43.0, 48.0, 2.0), fov_deg=27.5)
+    cam = Camera(eye=(132.0, -150.0, 250.0), target=(43.0, 48.0, 2.0), fov_deg=27.5)
     lights = [((0.30, -0.50, 0.80), 0.72), ((-0.65, 0.30, 0.50), 0.20)]
 
     shadow_src = np.vstack([itris, mon1, mon2])
