@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Booth dB Meter — Grace Church</title>
-<meta name="description" content="Sound booth level meter for Grace Church: live A-weighted reading, history graph, octave bands, feedback spotter, threshold alert and session log. Runs in Safari on an iPad.">
+<meta name="description" content="Sound booth level meter for Grace Church: live A-weighted reading, history graph, octave bands, feedback spotter, level color coding and session log. Runs in Safari on an iPad.">
 <meta name="theme-color" content="#0a0b0f">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0b0f'/%3E%3Crect x='5' y='5' width='22' height='22' rx='6' fill='%23ffb454'/%3E%3Cpath d='M11 21v-5M16 21V10M21 21v-8' stroke='%231d1303' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -51,13 +51,13 @@
         <div class="meter__meta">
           <span class="tag tag--warn" id="cal-tag">Default estimate — calibrate to match a meter</span>
           <span class="meter__sub">Current · A-weighted SPL-style</span>
+          <span class="meter__sub">Yellow under 90 · green 90–95 · red over 95</span>
         </div>
       </div>
 
-      <div class="bar" id="bar" role="img" aria-label="Live level bar with alert marker">
+      <div class="bar" id="bar" role="img" aria-label="Live level bar with noise floor marker">
         <div class="bar__fill" id="bar-fill"></div>
         <div class="bar__floor" id="bar-floor" title="Noise floor" hidden></div>
-        <div class="bar__thresh" id="bar-thresh"><span id="bar-thresh-label">Alert 85</span></div>
       </div>
 
       <div class="actions">
@@ -121,7 +121,7 @@
       <div class="graphwrap">
         <canvas id="graph" role="img" aria-label="Level over time. The table and stats show the same numbers."></canvas>
       </div>
-      <p class="panel__note" id="graph-note">One point per second. The blue dashed line is the noise floor; the red dashed line is the alert level.</p>
+      <p class="panel__note" id="graph-note">One point per second. The blue dashed line is the noise floor. The line is yellow under 90 dB, green from 90 to 95 dB, and red over 95 dB.</p>
     </section>
 
     <section class="panel" aria-labelledby="spec-heading">
@@ -143,25 +143,8 @@
     </section>
   </div>
 
-  <!-- alert settings + calibration -->
-  <div class="grid grid--even">
-    <section class="panel" aria-labelledby="alert-heading">
-      <div class="panel__head">
-        <h2 class="panel__title" id="alert-heading">Alert level</h2>
-      </div>
-      <div class="form">
-        <div class="field">
-          <label class="field__label" for="thr-input">Alert when the level reaches (dB)</label>
-          <input class="input input--num" id="thr-input" type="number" inputmode="decimal" min="30" max="140" step="1" value="85">
-          <p class="field__hint">The bar turns red when the reading crosses this line. It also beeps or flashes if you turn those on below.</p>
-        </div>
-        <div class="checks">
-          <label class="check"><input type="checkbox" id="thr-beep" checked> Beep</label>
-          <label class="check"><input type="checkbox" id="thr-flash" checked> Flash the meter</label>
-        </div>
-      </div>
-    </section>
-
+  <!-- calibration -->
+  <div class="grid">
     <section class="panel" aria-labelledby="cal-heading">
       <div class="panel__head">
         <h2 class="panel__title" id="cal-heading">Calibration</h2>
@@ -250,8 +233,8 @@
   <p style="max-width:760px;margin:24px auto;padding:0 16px;color:#9aa3b8;">This page needs JavaScript to read the microphone and show the meter.</p>
 </noscript>
 
-<script src="meter.js?v=6"></script>
-<script src="app.js?v=6"></script>
-<script src="boot.js?v=6"></script>
+<script src="meter.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="boot.js?v=7"></script>
 </body>
 </html>
