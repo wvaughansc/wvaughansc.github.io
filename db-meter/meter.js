@@ -1,4 +1,4 @@
-/* Booth dB Meter — audio engine: analyser loop, A-weighted level, octave bands,
+/* dB Meter — audio engine: analyser loop, A-weighted level, octave bands,
    feedback spotter and level colors. Loaded before app.js; both share top-level names. */
 "use strict";
 
@@ -62,7 +62,7 @@
   const meterCard = $("meter-card");
   const levelNum = $("level-num");
   const calTag = $("cal-tag");
-  const barFill = $("bar-fill");
+  const barSegs = $("bar-segs");
   const barFloor = $("bar-floor");
   const resetStatsBtn = $("reset-stats");
   const toneBtn = $("tone-btn");
@@ -85,11 +85,9 @@
   const graphCanvas = $("graph");
   const graphWrap = graphCanvas ? graphCanvas.parentElement : null;
   const graphViewBtns = document.querySelectorAll("[data-view]");
-  const graphNote = $("graph-note");
 
   const spec = $("spec");
   const specCols = spec ? Array.prototype.slice.call(spec.querySelectorAll(".spec__col")) : [];
-  const specBars = specCols.map(function (col) { return col.querySelector(".spec__bar"); });
   const specNote = $("spec-note");
 
   const calOffset = $("cal-offset");
@@ -231,6 +229,7 @@
   const ui = {
     graphView: "rolling",
     zone: "",
+    barLit: -1,
     fbAlert: false,
     fbText: ""
   };
@@ -485,10 +484,10 @@
     const group = fb.alert && fb.alertBand >= 0 ? BANDS[fb.alertBand] : null;
     const title = group
       ? "Possible feedback near " + fb.freq + " Hz"
-      : "No feedback detected";
+      : "No feedback";
     const text = group
-      ? "The " + group.label + " Hz band is far above its neighbors and has held for over a second. Check that frequency before it grows."
-      : "A warning appears when one band stays far above its neighbors for a second or more.";
+      ? "The " + group.label + " Hz band is far above its neighbors."
+      : "";
 
     if (feedbackCard.classList.contains("is-alert") !== !!group) {
       feedbackCard.classList.toggle("is-alert", !!group);
