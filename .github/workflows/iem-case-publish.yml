@@ -1,0 +1,52 @@
+name: iem-case build
+
+# Rebuilds the generated files in iem-case/ from the source after every change:
+#   iem_insert.stl, fit_test.stl, drawings and renders.
+# Then commits them back to main, so GitHub Pages serves the new files.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'iem-case/**'
+      - '.github/workflows/iem-case-publish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the three light libraries
+        run: pip install --no-cache-dir numpy matplotlib pillow
+
+      - name: Build STLs, drawings and renders
+        working-directory: iem-case
+        run: |
+          python iem_case.py
+          python make_drawings.py
+          python make_renders.py
+
+      - name: Commit the generated files
+        run: |
+          rm -rf iem-case/__pycache__
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A iem-case
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "iem-case: rebuild STL, drawings and renders from source [skip ci]"
+            git push
+          fi
