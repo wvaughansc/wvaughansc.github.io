@@ -1,0 +1,545 @@
+/* Booth dB Meter — audio engine: analyser loop, A-weighted level, octave bands,
+   feedback spotter and threshold check. Loaded before app.js; both share top-level names. */
+"use strict";
+
+  /* ---------- settings ---------- */
+
+  const STORE_SETTINGS = "dbmeter.v1.settings";
+  const STORE_SESSIONS = "dbmeter.v1.sessions";
+
+  const BAR_MIN = 30;            // bottom of the level bar, in shown dB
+  const BAR_MAX = 110;           // top of the level bar, in shown dB
+  const FFT_SIZE = 4096;
+  const TICK_MS = 60;            // analysis rate, about 16 per second
+  const UI_MS = 120;             // text refresh, about 8 per second
+  const SAMPLE_MS = 1000;        // one history point per second
+  const ROLLING_SECONDS = 300;   // rolling graph window: last 5 minutes
+  const TONE_SECONDS = 10;       // room tone capture length
+  const LOW_WARMUP = 2;          // seconds before the Low stat starts tracking
+  const MAX_SESSIONS = 200;
+  const MAX_HISTORY = 30000;     // about 8 hours at one point per second
+  const FEEDBACK_RISE_DB = 11;   // a band this far above its louder neighbor is a spike
+  const FEEDBACK_HOLD_MS = 1000; // a spike must hold this long before it warns
+
+  /* Octave bands, low to high. */
+  const BANDS = [
+    { hz: 63, label: "63" },
+    { hz: 125, label: "125" },
+    { hz: 250, label: "250" },
+    { hz: 500, label: "500" },
+    { hz: 1000, label: "1k" },
+    { hz: 2000, label: "2k" },
+    { hz: 4000, label: "4k" },
+    { hz: 8000, label: "8k" }
+  ];
+  const BAND_COUNT = BANDS.length;
+
+  const DEFAULTS = {
+    offset: 0,        // dB added to the raw mic reading
+    lowTrim: 0,       // dB, below 250 Hz fading out by 1 kHz
+    highTrim: 0,      // dB, above 4 kHz fading in from 1 kHz
+    threshold: 85,    // alert level in shown dB
+    beep: true,
+    flash: true,
+    noiseFloor: null  // last measured room tone, raw (trims applied, no offset)
+  };
+
+  /* ---------- elements ---------- */
+
+  const $ = function (id) { return document.getElementById(id); };
+  const docEl = document.documentElement;
+
+  const chipMic = $("chip-mic");
+  const chipWake = $("chip-wake");
+  const wakeNote = $("wake-note");
+
+  const startScreen = $("start-screen");
+  const startBtn = $("start-btn");
+  const startError = $("start-error");
+
+  const meterCard = $("meter-card");
+  const levelNum = $("level-num");
+  const calTag = $("cal-tag");
+  const barFill = $("bar-fill");
+  const barFloor = $("bar-floor");
+  const barThresh = $("bar-thresh");
+  const barThreshLabel = $("bar-thresh-label");
+  const resetStatsBtn = $("reset-stats");
+  const toneBtn = $("tone-btn");
+  const stopMicBtn = $("stop-mic");
+
+  const statAvg = $("stat-avg");
+  const statPeak = $("stat-peak");
+  const statLow = $("stat-low");
+  const statFloor = $("stat-floor");
+
+  const sessionBox = $("session-box");
+  const sessionState = $("session-state");
+  const sessionElapsed = $("session-elapsed");
+  const sessionBtn = $("session-btn");
+
+  const feedbackCard = $("feedback-card");
+  const feedbackTitle = $("feedback-title");
+  const feedbackText = $("feedback-text");
+
+  const graphCanvas = $("graph");
+  const graphWrap = graphCanvas ? graphCanvas.parentElement : null;
+  const graphViewBtns = document.querySelectorAll("[data-view]");
+  const graphNote = $("graph-note");
+
+  const spec = $("spec");
+  const specCols = spec ? Array.prototype.slice.call(spec.querySelectorAll(".spec__col")) : [];
+  const specBars = specCols.map(function (col) { return col.querySelector(".spec__bar"); });
+  const specNote = $("spec-note");
+
+  const thrInput = $("thr-input");
+  const thrBeep = $("thr-beep");
+  const thrFlash = $("thr-flash");
+
+  const calOffset = $("cal-offset");
+  const calLow = $("cal-low");
+  const calHigh = $("cal-high");
+  const calLowVal = $("cal-low-val");
+  const calHighVal = $("cal-high-val");
+  const calRaw = $("cal-raw");
+  const calShown = $("cal-shown");
+  const calResetBtn = $("cal-reset");
+
+  const sessionsList = $("sessions-list");
+  const sessionsEmpty = $("sessions-empty");
+  const sessionsCount = $("sessions-count");
+  const sessionsClear = $("sessions-clear");
+
+  const liveStatus = $("live-status");
+
+  /* ---------- small helpers ---------- */
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function toNum(v, fallback) {
+    const n = typeof v === "number" ? v : parseFloat(v);
+    return isFinite(n) ? n : fallback;
+  }
+
+  function fmtDb(v) {
+    return v.toFixed(1).replace("-", "−");
+  }
+
+  function signedDb(v) {
+    if (Math.abs(v) < 0.05) return "0.0";
+    return (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1);
+  }
+
+  function fmtDuration(sec) {
+    sec = Math.max(0, Math.round(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return h + " h " + m + " m";
+    if (m > 0) return m + " m " + s + " s";
+    return s + " s";
+  }
+
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function round1(v) { return Math.round(v * 10) / 10; }
+
+  /* ---------- storage ---------- */
+
+  function loadSettings() {
+    const out = Object.assign({}, DEFAULTS);
+    try {
+      const raw = localStorage.getItem(STORE_SETTINGS);
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && typeof saved === "object") {
+        out.offset = clamp(toNum(saved.offset, 0), -60, 200);
+        out.lowTrim = clamp(toNum(saved.lowTrim, 0), -12, 12);
+        out.highTrim = clamp(toNum(saved.highTrim, 0), -12, 12);
+        out.threshold = clamp(toNum(saved.threshold, 85), 30, 140);
+        out.beep = saved.beep !== false;
+        out.flash = saved.flash !== false;
+        out.noiseFloor = (saved.noiseFloor === null || saved.noiseFloor === undefined) ? null : toNum(saved.noiseFloor, null);
+      }
+    } catch (e) { /* storage can be off or full */ }
+    return out;
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(STORE_SETTINGS, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  }
+
+  function loadSessions() {
+    try {
+      const raw = localStorage.getItem(STORE_SESSIONS);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter(function (s) { return s && typeof s === "object"; }) : [];
+    } catch (e) { return []; }
+  }
+
+  function saveSessions() {
+    try { localStorage.setItem(STORE_SESSIONS, JSON.stringify(sessions)); } catch (e) { /* ignore */ }
+  }
+
+  function isCalibrated() { return Math.abs(settings.offset) >= 0.05; }
+
+  let settings = loadSettings();
+  let sessions = loadSessions();
+
+  /* ---------- state ---------- */
+
+  let audioCtx = null;
+  let stream = null;
+  let source = null;
+  let analyser = null;
+  let running = false;
+  let startBusy = false;
+
+  let binCount = 0;
+  let binHz = 0;
+  let freqData = null;
+  let byteData = null;
+  let useFloat = true;
+  let aWeightDb = null;      // per-bin A-weighting, dB
+  let lowWeightArr = null;   // per-bin low trim weight, 0..1
+  let highWeightArr = null;  // per-bin high trim weight, 0..1
+  let binGain = null;        // 10^((A-weight + trims) / 10) per bin
+  let bandStart = null;      // first FFT bin of each octave band
+  let bandEnd = null;        // last FFT bin of each octave band
+
+  let rafId = 0;
+  let lastTick = 0;
+  let lastUi = 0;
+  let lastSample = 0;
+
+  let smoothInit = false;
+  let smooth = -140;         // fast smoothed raw level (the number on screen, minus offset)
+
+  const bandInstant = new Float32Array(BAND_COUNT);
+  const bandSmooth = new Float32Array(BAND_COUNT);
+  const bandEnergy = new Float32Array(BAND_COUNT);
+  let bandsInit = false;
+
+  let stats = newStats();
+  let session = newSession(false);
+  let history = [];          // { t: seconds since stats reset, v: raw level }
+
+  let tone = null;           // room tone capture in progress
+  let noiseFloor = settings.noiseFloor; // raw, kept in sync with settings.noiseFloor
+
+  const ui = {
+    graphView: "rolling",
+    over: false,
+    fbAlert: false,
+    fbText: "",
+    lastBeep: 0
+  };
+
+  const fb = { cand: -1, since: 0, lastCand: 0, alert: false, alertBand: -1, freq: 0 };
+
+  function newStats() {
+    return { wallStart: Date.now(), sum: 0, n: 0, peak: -Infinity, low: Infinity, lowTrack: null };
+  }
+
+  function newSession(active) {
+    return { active: active, startWall: Date.now(), sum: 0, n: 0, peak: -Infinity, low: Infinity, lowTrack: null };
+  }
+
+  /* ---------- audio weights ---------- */
+
+  /* A-weighting curve in dB, from the IEC 61672 formula. */
+  function aWeight(f) {
+    if (f <= 0) return -120;
+    const f2 = f * f;
+    const num = 12194 * 12194 * f2 * f2;
+    const den = (f2 + 20.6 * 20.6) *
+      Math.sqrt((f2 + 107.7 * 107.7) * (f2 + 737.9 * 737.9)) *
+      (f2 + 12194 * 12194);
+    return Math.max(-120, 20 * Math.log10(num / den) + 2.0);
+  }
+
+  /* Low trim: full below 250 Hz, fading to zero at 1 kHz. */
+  function lowWeight(f) {
+    if (f <= 250) return 1;
+    if (f >= 1000) return 0;
+    return Math.log(1000 / f) / Math.log(1000 / 250);
+  }
+
+  /* High trim: zero at 1 kHz, full above 4 kHz. */
+  function highWeight(f) {
+    if (f <= 1000) return 0;
+    if (f >= 4000) return 1;
+    return Math.log(f / 1000) / Math.log(4000 / 1000);
+  }
+
+  function setupAnalysis() {
+    analyser.fftSize = FFT_SIZE;
+    analyser.smoothingTimeConstant = 0;
+    analyser.minDecibels = -100;
+    analyser.maxDecibels = 0;
+
+    binCount = analyser.frequencyBinCount;
+    binHz = audioCtx.sampleRate / analyser.fftSize;
+    freqData = new Float32Array(binCount);
+    byteData = new Uint8Array(binCount);
+    useFloat = typeof analyser.getFloatFrequencyData === "function";
+
+    aWeightDb = new Float32Array(binCount);
+    lowWeightArr = new Float32Array(binCount);
+    highWeightArr = new Float32Array(binCount);
+    binGain = new Float32Array(binCount);
+
+    for (let k = 0; k < binCount; k++) {
+      const f = k * binHz;
+      aWeightDb[k] = aWeight(f);
+      lowWeightArr[k] = lowWeight(f);
+      highWeightArr[k] = highWeight(f);
+    }
+    buildGains();
+
+    bandStart = new Int32Array(BAND_COUNT);
+    bandEnd = new Int32Array(BAND_COUNT);
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const lo = BANDS[b].hz / Math.SQRT2;
+      const hi = BANDS[b].hz * Math.SQRT2;
+      let s = Math.ceil(lo / binHz);
+      let e = Math.floor(hi / binHz);
+      s = clamp(s, 1, binCount - 1);
+      e = clamp(e, s, binCount - 1);
+      bandStart[b] = s;
+      bandEnd[b] = e;
+    }
+  }
+
+  function buildGains() {
+    if (!binGain) return;
+    for (let k = 0; k < binCount; k++) {
+      const db = aWeightDb[k] + settings.lowTrim * lowWeightArr[k] + settings.highTrim * highWeightArr[k];
+      binGain[k] = Math.pow(10, db * 0.1);
+    }
+  }
+
+  function readFreq() {
+    if (useFloat) {
+      analyser.getFloatFrequencyData(freqData);
+      return;
+    }
+    // Older engines: byte data mapped back to dB.
+    analyser.getByteFrequencyData(byteData);
+    const min = analyser.minDecibels;
+    const span = analyser.maxDecibels - min;
+    for (let k = 0; k < binCount; k++) freqData[k] = min + (byteData[k] / 255) * span;
+  }
+
+  /* ---------- analysis tick ---------- */
+
+  function frame(ts) {
+    if (!running) return;
+    rafId = requestAnimationFrame(frame);
+    if (document.hidden) { lastTick = 0; return; }
+    if (!lastTick) { lastTick = ts - TICK_MS; }
+    if (ts - lastTick < TICK_MS) return;
+    const dt = Math.min(0.5, (ts - lastTick) / 1000);
+    lastTick = ts;
+    tick(ts, dt);
+  }
+
+  function tick(ts, dt) {
+    readFreq();
+
+    // loudest overall reading, A-weighted with trims, without offset
+    let total = 0;
+    for (let k = 1; k < binCount; k++) total += Math.pow(10, freqData[k] * 0.1) * binGain[k];
+    const inst = total > 1e-14 ? 10 * Math.log10(total) : -140;
+
+    // the analyser can return an empty buffer for the first moment after start; wait for real data
+    if (inst <= -139 && !smoothInit) return;
+
+    // octave band energy
+    for (let b = 0; b < BAND_COUNT; b++) {
+      let e = 0;
+      for (let k = bandStart[b]; k <= bandEnd[b]; k++) e += Math.pow(10, freqData[k] * 0.1) * binGain[k];
+      bandEnergy[b] = e;
+      const lv = e > 1e-14 ? 10 * Math.log10(e) : -140;
+      bandInstant[b] = lv;
+      if (!bandsInit) {
+        bandSmooth[b] = lv;
+      } else {
+        const tau = lv > bandSmooth[b] ? 0.18 : 0.55;
+        bandSmooth[b] += (lv - bandSmooth[b]) * (1 - Math.exp(-dt / tau));
+      }
+    }
+    bandsInit = true;
+
+    if (dt <= 0) return;
+
+    // smooth the number: quick to rise, slow to fall, so it stays readable
+    if (!smoothInit) {
+      smooth = inst;
+      smoothInit = true;
+    } else {
+      const tau = inst > smooth ? 0.12 : 0.7;
+      smooth += (inst - smooth) * (1 - Math.exp(-dt / tau));
+    }
+
+    // live stats: energy average (Leq-style), peak, quietest sustained level
+    const energy = Math.pow(10, smooth * 0.1);
+    const lowAlpha = 1 - Math.exp(-dt / 1.5);
+    stats.sum += energy * dt;
+    stats.n += dt;
+    if (inst > stats.peak) stats.peak = inst;
+    if (stats.n >= LOW_WARMUP) {
+      // Low starts tracking after the warm-up, so mic start-up silence is ignored
+      if (stats.lowTrack === null) stats.lowTrack = smooth;
+      stats.lowTrack += (smooth - stats.lowTrack) * lowAlpha;
+      if (stats.lowTrack < stats.low) stats.low = stats.lowTrack;
+    }
+
+    // session stats
+    if (session.active) {
+      session.sum += energy * dt;
+      session.n += dt;
+      if (inst > session.peak) session.peak = inst;
+      if (session.n >= LOW_WARMUP) {
+        if (session.lowTrack === null) session.lowTrack = smooth;
+        session.lowTrack += (smooth - session.lowTrack) * lowAlpha;
+        if (session.lowTrack < session.low) session.low = session.lowTrack;
+      }
+    }
+
+    // room tone capture
+    if (tone) {
+      tone.sum += energy * dt;
+      tone.n += dt;
+      if (tone.n >= TONE_SECONDS) finishTone();
+    }
+
+    checkFeedback(ts);
+    checkThreshold(ts, smooth + settings.offset);
+
+    // history point once per second
+    const now = Date.now();
+    if (now - lastSample >= SAMPLE_MS) {
+      lastSample = now;
+      const t = (now - stats.wallStart) / 1000;
+      history.push({ t: t, v: smooth });
+      if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+      drawGraph();
+    }
+
+    if (ts - lastUi >= UI_MS) {
+      lastUi = ts;
+      renderUi();
+    }
+  }
+
+  /* ---------- feedback spotter ---------- */
+
+  function peakFreqInBand(b) {
+    let bestK = bandStart[b];
+    let bestV = -Infinity;
+    for (let k = bandStart[b]; k <= bandEnd[b]; k++) {
+      if (freqData[k] > bestV) { bestV = freqData[k]; bestK = k; }
+    }
+    const f = bestK * binHz;
+    if (f < 200) return Math.max(20, Math.round(f / 5) * 5);
+    if (1000 > f) return Math.round(f / 10) * 10;
+    return Math.round(f / 50) * 50;
+  }
+
+  function checkFeedback(now) {
+    let cand = -1;
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const v = bandSmooth[b];
+      const left = b > 0 ? bandSmooth[b - 1] : -200;
+      const right = b < BAND_COUNT - 1 ? bandSmooth[b + 1] : -200;
+      const near = Math.max(left, right);
+      // well above both neighbors, and carrying most of the room energy
+      if (v - near >= FEEDBACK_RISE_DB && v > smooth - 12) { cand = b; break; }
+    }
+
+    if (cand !== -1) {
+      fb.lastCand = now;
+      if (fb.cand !== cand) {
+        fb.cand = cand;
+        fb.since = now;
+      }
+      if (now - fb.since >= FEEDBACK_HOLD_MS) {
+        fb.alert = true;
+        fb.alertBand = cand;
+        fb.freq = peakFreqInBand(cand);
+      } else if (fb.alert && fb.alertBand !== cand) {
+        fb.alert = false;
+        fb.alertBand = -1;
+      }
+    } else {
+      fb.cand = -1;
+      if (fb.alert && now - fb.lastCand > 450) {
+        fb.alert = false;
+        fb.alertBand = -1;
+      }
+    }
+  }
+
+  function renderFeedback() {
+    const group = fb.alert && fb.alertBand >= 0 ? BANDS[fb.alertBand] : null;
+    const title = group
+      ? "Possible feedback near " + fb.freq + " Hz"
+      : "No feedback detected";
+    const text = group
+      ? "The " + group.label + " Hz band is far above its neighbors and has held for over a second. Check that frequency before it grows."
+      : "A warning appears when one band stays far above its neighbors for a second or more.";
+
+    if (feedbackCard.classList.contains("is-alert") !== !!group) {
+      feedbackCard.classList.toggle("is-alert", !!group);
+    }
+    if (ui.fbText !== title + "|" + text) {
+      ui.fbText = title + "|" + text;
+      feedbackTitle.textContent = title;
+      feedbackText.textContent = text;
+      if (group) liveStatus.textContent = title + ".";
+    }
+  }
+
+  /* ---------- threshold alert ---------- */
+
+  function beep() {
+    if (!audioCtx || audioCtx.state !== "running") return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const t = audioCtx.currentTime;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(880, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    } catch (e) { /* a missed beep is fine */ }
+  }
+
+  function checkThreshold(now, shown) {
+    const over = shown >= settings.threshold;
+    if (over !== ui.over) {
+      ui.over = over;
+      meterCard.classList.toggle("is-over", over);
+      document.body.classList.toggle("is-over", over);
+      if (over) ui.lastBeep = 0; // beep right away on the crossing
+    }
+    const flashing = over && !!settings.flash;
+    if (meterCard.classList.contains("is-flashing") !== flashing) {
+      meterCard.classList.toggle("is-flashing", flashing);
+    }
+    if (over && settings.beep && now - ui.lastBeep >= 5000) {
+      ui.lastBeep = now;
+      beep();
+    }
+  }
