@@ -75,12 +75,6 @@
     specNote.textContent = "Loudest: " + BANDS[loud].label + " Hz · " + fmtDb(bandSmooth[loud] + settings.offset) + " dB";
   }
 
-  function renderThresholdUi() {
-    const pct = clamp((settings.threshold - BAR_MIN) / (BAR_MAX - BAR_MIN) * 100, 0, 100);
-    barThresh.style.left = pct.toFixed(2) + "%";
-    barThreshLabel.textContent = "Alert " + (Math.round(settings.threshold * 10) / 10);
-  }
-
   function renderCalibrationUi() {
     const cal = isCalibrated();
     calTag.textContent = cal
@@ -164,7 +158,7 @@
     );
     const hiRaw = Math.max(
       isFinite(maxV) ? maxV + 6 : -Infinity,
-      settings.threshold + 10
+      ZONE_HIGH + 10
     );
     // pick a round grid step so the axis reads 20, 40, 60, 80, 100 rather than odd numbers
     const NICE_STEPS = [5, 10, 15, 20, 25, 30, 40, 50];
@@ -194,21 +188,6 @@
       ctx.stroke();
       ctx.fillStyle = "#6d768c";
       ctx.fillText(String(Math.round(v)), padL - 7, yy);
-    }
-
-    // alert level line
-    if (settings.threshold >= lo && settings.threshold <= hi) {
-      const ty = Math.round(y(settings.threshold)) + 0.5;
-      ctx.strokeStyle = "rgba(255,93,93,0.85)";
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.moveTo(padL, ty);
-      ctx.lineTo(padL + W, ty);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#ff8f8f";
-      ctx.textAlign = "left";
-      ctx.fillText("Alert " + settings.threshold, padL + 6, ty - 9);
     }
 
     // noise floor line
@@ -284,7 +263,7 @@
       const py = y(clamp(drawn[i].v, lo, hi));
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
-    const lineColor = ui.over ? "#ff5d5d" : "#ffb454";
+    const lineColor = ui.zone === "high" ? "#ff5d5d" : (ui.zone === "mid" ? "#5fe0b0" : "#ffd84d");
     ctx.strokeStyle = lineColor;
     ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
@@ -304,9 +283,8 @@
     stats = newStats();
     history = [];
     lastSample = 0;
-    ui.over = false;
-    meterCard.classList.remove("is-over", "is-flashing");
-    document.body.classList.remove("is-over");
+    ui.zone = "";
+    levelNum.classList.remove("is-low", "is-mid", "is-high");
     fb.cand = -1;
     fb.since = 0;
     fb.alert = false;
