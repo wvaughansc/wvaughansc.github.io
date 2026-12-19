@@ -1,5 +1,5 @@
 /* Booth dB Meter — audio engine: analyser loop, A-weighted level, octave bands,
-   feedback spotter and threshold check. Loaded before app.js; both share top-level names. */
+   feedback spotter and level colors. Loaded before app.js; both share top-level names. */
 "use strict";
 
   /* ---------- settings ---------- */
@@ -22,6 +22,8 @@
   const MAX_HISTORY = 30000;     // about 8 hours at one point per second
   const FEEDBACK_RISE_DB = 11;   // a band this far above its louder neighbor is a spike
   const FEEDBACK_HOLD_MS = 1000; // a spike must hold this long before it warns
+  const ZONE_LOW = 90;           // below this the number is yellow
+  const ZONE_HIGH = 95;          // above this the number is red; from ZONE_LOW to here it is green
 
   /* Octave bands, low to high. */
   const BANDS = [
@@ -37,13 +39,10 @@
   const BAND_COUNT = BANDS.length;
 
   const DEFAULTS = {
-    v: 2,             // settings format; v2 added the default offset
+    v: 3,             // settings format; v2 added the default offset, v3 dropped the alert level
     offset: DEFAULT_OFFSET, // dB added to the raw mic reading (starts at the default estimate)
     lowTrim: 0,       // dB, below 250 Hz fading out by 1 kHz
     highTrim: 0,      // dB, above 4 kHz fading in from 1 kHz
-    threshold: 85,    // alert level in shown dB
-    beep: true,
-    flash: true,
     noiseFloor: null  // last measured room tone, raw (trims applied, no offset)
   };
 
@@ -65,8 +64,6 @@
   const calTag = $("cal-tag");
   const barFill = $("bar-fill");
   const barFloor = $("bar-floor");
-  const barThresh = $("bar-thresh");
-  const barThreshLabel = $("bar-thresh-label");
   const resetStatsBtn = $("reset-stats");
   const toneBtn = $("tone-btn");
   const stopMicBtn = $("stop-mic");
@@ -94,10 +91,6 @@
   const specCols = spec ? Array.prototype.slice.call(spec.querySelectorAll(".spec__col")) : [];
   const specBars = specCols.map(function (col) { return col.querySelector(".spec__bar"); });
   const specNote = $("spec-note");
-
-  const thrInput = $("thr-input");
-  const thrBeep = $("thr-beep");
-  const thrFlash = $("thr-flash");
 
   const calOffset = $("cal-offset");
   const calLow = $("cal-low");
@@ -166,9 +159,6 @@
         if (saved.v !== 2 && Math.abs(toNum(saved.offset, 0)) < 0.05) out.offset = DEFAULT_OFFSET;
         out.lowTrim = clamp(toNum(saved.lowTrim, 0), -12, 12);
         out.highTrim = clamp(toNum(saved.highTrim, 0), -12, 12);
-        out.threshold = clamp(toNum(saved.threshold, 85), 30, 140);
-        out.beep = saved.beep !== false;
-        out.flash = saved.flash !== false;
         out.noiseFloor = (saved.noiseFloor === null || saved.noiseFloor === undefined) ? null : toNum(saved.noiseFloor, null);
       }
     } catch (e) { /* storage can be off or full */ }
@@ -240,10 +230,9 @@
 
   const ui = {
     graphView: "rolling",
-    over: false,
+    zone: "",
     fbAlert: false,
-    fbText: "",
-    lastBeep: 0
+    fbText: ""
   };
 
   const fb = { cand: -1, since: 0, lastCand: 0, alert: false, alertBand: -1, freq: 0 };
@@ -426,7 +415,7 @@
     }
 
     checkFeedback(ts);
-    checkThreshold(ts, smooth + settings.offset);
+    checkLevelZone(smooth + settings.offset);
 
     // history point once per second
     const now = Date.now();
@@ -512,40 +501,21 @@
     }
   }
 
-  /* ---------- threshold alert ---------- */
+  /* ---------- level colors ---------- */
 
-  function beep() {
-    if (!audioCtx || audioCtx.state !== "running") return;
-    try {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      const t = audioCtx.currentTime;
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(880, t);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(t);
-      osc.stop(t + 0.3);
-    } catch (e) { /* a missed beep is fine */ }
+  /* yellow below ZONE_LOW, green from ZONE_LOW to ZONE_HIGH, red above ZONE_HIGH */
+  function levelZone(shown) {
+    if (shown === null) return "";
+    if (shown < ZONE_LOW) return "low";
+    if (shown <= ZONE_HIGH) return "mid";
+    return "high";
   }
 
-  function checkThreshold(now, shown) {
-    const over = shown >= settings.threshold;
-    if (over !== ui.over) {
-      ui.over = over;
-      meterCard.classList.toggle("is-over", over);
-      document.body.classList.toggle("is-over", over);
-      if (over) ui.lastBeep = 0; // beep right away on the crossing
-    }
-    const flashing = over && !!settings.flash;
-    if (meterCard.classList.contains("is-flashing") !== flashing) {
-      meterCard.classList.toggle("is-flashing", flashing);
-    }
-    if (over && settings.beep && now - ui.lastBeep >= 5000) {
-      ui.lastBeep = now;
-      beep();
-    }
+  function checkLevelZone(shown) {
+    const zone = levelZone(shown);
+    if (zone === ui.zone) return;
+    ui.zone = zone;
+    levelNum.classList.toggle("is-low", zone === "low");
+    levelNum.classList.toggle("is-mid", zone === "mid");
+    levelNum.classList.toggle("is-high", zone === "high");
   }
