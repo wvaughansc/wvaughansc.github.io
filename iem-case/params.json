@@ -1,0 +1,241 @@
+{
+  "project": "iem-case insert - PLACEHOLDER FIT PROTOTYPE v1",
+  "units": "mm",
+  "generated_by": "iem_case.py",
+  "placeholder_notice": "Pocket shapes and depth are deliberately roomy placeholders. They are NOT the final IEM shape. Print fit_test_gauge.stl first, then measure the real IEMs.",
+  "params": {
+    "case_length": 114.3,
+    "case_width": 88.9,
+    "case_depth": 31.75,
+    "case_clearance": 1.5,
+    "insert_width": 42.0,
+    "insert_height": 22.0,
+    "lid_clearance": 2.5,
+    "outer_corner_radius": 6.0,
+    "outer_top_chamfer": 0.8,
+    "rim_chamfer": 0.0,
+    "pocket_control_points": [
+      [
+        0.0,
+        20.0
+      ],
+      [
+        8.0,
+        18.0
+      ],
+      [
+        11.0,
+        11.0
+      ],
+      [
+        13.4,
+        2.0
+      ],
+      [
+        13.2,
+        -6.0
+      ],
+      [
+        10.5,
+        -14.0
+      ],
+      [
+        5.0,
+        -19.0
+      ],
+      [
+        -2.0,
+        -20.0
+      ],
+      [
+        -8.5,
+        -16.5
+      ],
+      [
+        -11.2,
+        -9.0
+      ],
+      [
+        -12.0,
+        0.0
+      ],
+      [
+        -11.0,
+        9.5
+      ],
+      [
+        -7.5,
+        16.5
+      ]
+    ],
+    "pocket_depth": 16.0,
+    "pocket_center_x": 25.9,
+    "pocket_end_margin": 12.0,
+    "pocket_mirror": [
+      true,
+      false
+    ],
+    "pocket_label": "PLACEHOLDER: about 25 x 40 x 16 mm deep, roomy",
+    "floor_thickness": 6.0,
+    "channel_width": 7.0,
+    "channel_left_lip": 3.5,
+    "channel_depth": 8.0,
+    "low_left_wall_height": 12.0,
+    "channel_wall": 3.0,
+    "connector_slot_width": 4.6,
+    "connector_slot_y_offset": 0.0,
+    "connector_slot_floor_z": 15.0,
+    "finger_scoop_width": 12.0,
+    "finger_scoop_depth": 6.0,
+    "finger_scoop_outside": 6.0,
+    "finger_scoop_inside": 4.0,
+    "gauge_size": 184.0,
+    "gauge_thickness": 12.0,
+    "gauge_pocket_depth": 8.0,
+    "gauge_corner_radius": 5.0,
+    "gauge_top_chamfer": 0.8,
+    "gauge_pip_radius": 1.6,
+    "gauge_pip_height": 0.8,
+    "gauge_pockets": [
+      [
+        -60.0,
+        -37.0,
+        22.0,
+        34.0,
+        8.0,
+        1
+      ],
+      [
+        0.0,
+        -37.0,
+        24.0,
+        37.0,
+        9.0,
+        2
+      ],
+      [
+        60.0,
+        -37.0,
+        25.0,
+        40.0,
+        10.0,
+        3
+      ],
+      [
+        -60.0,
+        37.0,
+        26.0,
+        42.0,
+        10.0,
+        4
+      ],
+      [
+        0.0,
+        37.0,
+        27.0,
+        44.0,
+        10.0,
+        5
+      ],
+      [
+        60.0,
+        37.0,
+        28.0,
+        46.0,
+        11.0,
+        6
+      ]
+    ],
+    "stl_linear_tolerance": 0.05,
+    "stl_angular_tolerance": 0.12,
+    "filament_diameter": 1.75,
+    "filament_density": 1.27
+  },
+  "derived": {
+    "insert_length": 111.3,
+    "pocket_floor_z": 6.0,
+    "channel_x0": 3.5,
+    "channel_x1": 10.5,
+    "channel_xc": 7.0,
+    "channel_bottom_z": 14.0,
+    "channel_radius": 3.5,
+    "top_clearance_in_case": 9.75,
+    "insert_x0_in_case_top_view": 45.4,
+    "insert_x1_in_case_top_view": 87.4,
+    "left_open_width_in_case": 43.9,
+    "pocket_centers_y": [
+      32.16,
+      79.253
+    ],
+    "pocket_front_extent": 12.0,
+    "pocket_back_extent": 99.3,
+    "pocket_gap": 6.885,
+    "pocket_span_length": 40.208,
+    "pocket_span_width": 25.63,
+    "pocket_envelope_x": [
+      13.897,
+      39.528
+    ],
+    "measured_insert_bbox": {
+      "x": 42.017,
+      "y": 111.329,
+      "z": 22.017,
+      "xmin": -0.002,
+      "xmax": 42.014,
+      "ymin": -0.014,
+      "ymax": 111.314,
+      "zmin": -0.003,
+      "zmax": 22.014
+    },
+    "measured_pocket_span_width": 25.63,
+    "measured_pocket_span_length": 40.208,
+    "pocket_outline_bounds_local": {
+      "u_min": -12.0,
+      "u_max": 13.63,
+      "v_min": -20.16,
+      "v_max": 20.04
+    }
+  },
+  "stats": {
+    "insert": {
+      "solid_count": 1,
+      "volume_mm3": 64725.3,
+      "bbox_mm": {
+        "x": 42.017,
+        "y": 111.329,
+        "z": 22.017,
+        "xmin": -0.002,
+        "xmax": 42.014,
+        "ymin": -0.014,
+        "ymax": 111.314,
+        "zmin": -0.003,
+        "zmax": 22.014
+      },
+      "if_100pct_solid_filament_m": 26.91,
+      "if_100pct_solid_mass_g": 82.2
+    },
+    "fit_test_gauge": {
+      "solid_count": 1,
+      "volume_mm3": 360172.2,
+      "bbox_mm": {
+        "x": 184.027,
+        "y": 184.027,
+        "z": 12.803,
+        "xmin": -92.014,
+        "xmax": 92.014,
+        "ymin": -92.014,
+        "ymax": 92.014,
+        "zmin": -0.002,
+        "zmax": 12.801
+      },
+      "if_100pct_solid_filament_m": 149.74,
+      "if_100pct_solid_mass_g": 457.4
+    }
+  },
+  "files": {
+    "insert_stl": "iem_case_insert_placeholder_v1.stl",
+    "insert_step": "iem_case_insert_placeholder_v1.step",
+    "gauge_stl": "fit_test_gauge.stl",
+    "gauge_step": "fit_test_gauge.step"
+  }
+}
