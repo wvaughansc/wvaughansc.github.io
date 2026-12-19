@@ -340,7 +340,7 @@ def render_insert_only():
     colors = colors * (1.0 - 0.20 * np.clip(depth / 20.0, 0.0, 1.0))[:, None]
 
     W, H = 2000, 1500
-    cam = Camera(eye=(-68.0, -84.0, 188.0), target=(19.0, 47.0, 9.0), fov_deg=26.0)
+    cam = Camera(eye=(-68.0, -80.0, 178.0), target=(19.0, 0.5 * P.INSERT_LENGTH, 9.0), fov_deg=26.0)
     lights = [((0.20, -0.28, 0.94), 0.62), ((-0.55, 0.35, 0.60), 0.20)]
 
     L = _unit((-0.25, 0.20, -1.0))
@@ -465,8 +465,20 @@ def silica_mesh(center, size=(30.0, 19.0, 4.5), rot_deg=8.0):
 def render_in_case():
     Rw, Lw = P.CASE_RECESS_WIDTH, P.CASE_RECESS_LENGTH
     clr = P.CLEARANCE_PER_SIDE
-    ox = Rw - clr - P.INSERT_WIDTH        # insert sits on the RIGHT side of the recess
-    oy = clr
+
+    def case_pt(x, y):
+        """Insert local plan point (x, y) -> case plan point."""
+        cx, cy = P.local_to_case(x, y)
+        if np.ndim(cx) == 0:
+            return float(cx), float(cy)
+        return cx, cy
+
+    def place(tris):
+        out = tris.copy()
+        cx, cy = case_pt(tris[:, :, 0], tris[:, :, 1])
+        out[:, :, 0] = cx
+        out[:, :, 1] = cy
+        return out
 
     tris_all, cols_all = [], []
 
@@ -480,9 +492,9 @@ def render_in_case():
     tris_all += [hinge, clasp]
     cols_all += [np.tile([0.93, 0.93, 0.92], (len(hinge), 1)), np.tile([0.93, 0.93, 0.92], (len(clasp), 1))]
 
-    # ---- insert ----
+    # ---- insert (at the clasp end of the case, across the width) ----
     itris, _ = P.build_insert_mesh()
-    itris = itris + np.array([ox, oy, 0.0])
+    itris = place(itris)
     base = np.array([0.12, 0.46, 0.52])
     cen = itris.mean(axis=1)
     dz = P.INSERT_HEIGHT - cen[:, 2]
@@ -490,50 +502,50 @@ def render_in_case():
     tris_all.append(itris)
     cols_all.append(icols)
 
-    # ---- monitors (mirror pair) ----
+    # ---- monitors (a pair, one in each pocket) ----
     m1, m1c = monitor_mesh()
-    p1x, p2x = ox + P.POCKET_CX, ox + P.POCKET_CX
-    p1y = oy + 0.5 * (P.POCKET_Y0[0] + P.POCKET_Y1[0])
-    p2y = oy + 0.5 * (P.POCKET_Y0[1] + P.POCKET_Y1[1])
+    p1x, p1y = case_pt(P.POCKET_CX, 0.5 * (P.POCKET_Y0[0] + P.POCKET_Y1[0]))
+    p2x, p2y = case_pt(P.POCKET_CX, 0.5 * (P.POCKET_Y0[1] + P.POCKET_Y1[1]))
     zc = P.INSERT_HEIGHT - P.POCKET_DEPTH + 7.2 + 0.5
-    mon1 = transform(m1, shift=(p1x, p1y, zc))
-    mon2 = transform(m1, scale=(-1, 1, 1), rot_z_deg=180.0, shift=(p2x, p2y, zc))
+    mon1 = transform(m1, rot_z_deg=-90.0, shift=(p1x, p1y, zc))
+    mon2 = transform(m1, scale=(-1, 1, 1), rot_z_deg=-90.0, shift=(p2x, p2y, zc))
     tris_all += [mon1, mon2]
     cols_all += [m1c, m1c]
-    c1 = np.array([p1x - 13.0 * 1.15 - 1.2, p1y, zc + 1.6])
-    c2 = np.array([p2x - 13.0 * 1.15 - 1.2, p2y, zc + 1.6])
+    c1 = np.array([p1x, p1y + 13.0 * 1.15 + 1.6, zc + 1.6])
+    c2 = np.array([p2x, p2y + 13.0 * 1.15 + 1.6, zc + 1.6])
 
-    # ---- cables ----
-    ch_x1, ch_x2 = ox + 4.9, ox + 7.9
+    # ---- cables: connector -> down into the channel -> leave over the lip -> coil ----
+    ch_y1, ch_y2 = case_pt(P.X_LIP_END + 0.30 * P.CHANNEL_WIDTH, 0.0)[1], case_pt(P.X_LIP_END + 0.70 * P.CHANNEL_WIDTH, 0.0)[1]
     ch_z = P.INSERT_HEIGHT - P.CHANNEL_DEPTH + 1.55
     lip_z = P.INSERT_HEIGHT - P.CHANNEL_DEPTH + P.LIP_RETAIN
-    y1 = p1y - 6.0
-    y2 = p2y - 6.0
-    path1 = [c1, c1 + [-5, -2.5, 1.0], [ox + 13.0, p1y - 4.0, ch_z + 5.5], [ox + 10.2, p1y - 5.5, ch_z + 2.5],
-             [ch_x1, y1, ch_z], [ch_x1, 30.0, ch_z], [ch_x1, 16.0, ch_z + 0.15], [ch_x1 - 0.4, 10.5, ch_z + 0.6],
-             [ox + 0.8, 8.8, lip_z + 1.5], [ox - 3.5, 8.0, 14.5], [ox - 9.0, 9.0, 3.4], [ox - 15.0, 12.0, 2.2]]
-    path2 = [c2, c2 + [-5, -1.0, 1.0], [ox + 13.0, p2y - 4.0, ch_z + 5.5], [ox + 10.4, p2y - 5.0, ch_z + 2.5],
-             [ch_x2, y2, ch_z], [ch_x2, 50.0, ch_z], [ch_x2, 30.0, ch_z], [ch_x2, 16.0, ch_z + 0.15], [ch_x2 - 0.4, 11.0, ch_z + 0.7],
-             [ox + 1.2, 10.2, lip_z + 1.6], [ox - 2.6, 10.2, 14.5], [ox - 7.5, 13.0, 3.4], [ox - 12.5, 16.5, 2.2]]
-    for path, offs, turns, th_deg in ((path1, 0.0, 2.2, -100.0), (path2, 3.5, 2.0, -124.0)):
+    lip_y = case_pt(P.X_LIP_END * 0.5, 0.0)[1]
+    x_left = clr + P.INSERT_LENGTH - 8.0
+    x_right = clr + P.INSERT_LENGTH - 6.0
+    path1 = [c1, [c1[0], c1[1] + 4.0, ch_z + 3.0], [p1x, ch_y1 + 0.2, ch_z], [clr + 12.0, ch_y1, ch_z],
+             [clr + 8.5, ch_y1, ch_z + 0.4], [clr + 5.5, ch_y1 + 3.0, lip_z + 1.0],
+             [clr + 4.0, 44.0, 15.0], [clr + 9.0, 49.0, 3.6], [clr + 21.0, 57.0, 2.4]]
+    path2 = [c2, [c2[0], c2[1] + 4.0, ch_z + 3.0], [p2x, ch_y2 - 0.2, ch_z], [x_left, ch_y2, ch_z],
+             [x_right, ch_y2, ch_z + 0.4], [x_right - 2.0, ch_y2 + 2.4, lip_z + 1.0],
+             [x_right - 3.0, 44.5, 15.0], [x_right - 8.0, 50.0, 3.6], [53.0, 60.0, 2.4]]
+    for path, cx0, cy0, turns, th_deg in ((path1, 36.0, 66.0, 2.0, 200.0),
+                                         (path2, 57.0, 73.0, 1.9, 250.0)):
         pts = np.array(path, dtype=float)
-        cx0, cy0 = 26.5 + offs, 41.0 + offs * 0.2
         th0 = np.radians(th_deg)
         n = int(turns * 26)
         coil = []
         for i in range(n + 1):
             f = i / n
             th = th0 - 2 * np.pi * turns * f
-            rad = 15.0 + 4.6 * f
-            coil.append([cx0 + rad * np.cos(th), cy0 + rad * np.sin(th) * 0.86, 1.9 + 0.12 * f])
+            rad = 13.0 + 4.2 * f
+            coil.append([cx0 + rad * np.cos(th), cy0 + rad * np.sin(th) * 0.88, 1.9 + 0.12 * f])
         coil = np.array(coil)
         bridge = np.linspace(pts[-1], coil[0], 10)[1:-1]
         ctube = tube_mesh(np.vstack([pts, bridge, coil]), 1.55, nseg=10)
         tris_all.append(ctube)
         cols_all.append(np.tile([0.13, 0.115, 0.105], (len(ctube), 1)))
 
-    # ---- silica packet in the open left compartment ----
-    st, sc = silica_mesh(center=(23.0, 74.0, 2.3), size=(31.0, 20.0, 4.6), rot_deg=-8.0)
+    # ---- silica packet in the open part of the case ----
+    st, sc = silica_mesh(center=(43.0, 86.0, 2.3), size=(30.0, 17.0, 4.6), rot_deg=-7.0)
     tris_all.append(st)
     cols_all.append(sc)
 
@@ -541,7 +553,7 @@ def render_in_case():
     cols = np.vstack(cols_all)
 
     W, H = 2000, 1500
-    cam = Camera(eye=(-48.0, -128.0, 236.0), target=(43.0, 49.0, 2.0), fov_deg=26.5)
+    cam = Camera(eye=(-46.0, -150.0, 250.0), target=(43.0, 48.0, 2.0), fov_deg=27.5)
     lights = [((0.30, -0.50, 0.80), 0.72), ((-0.65, 0.30, 0.50), 0.20)]
 
     shadow_src = np.vstack([itris, mon1, mon2])
