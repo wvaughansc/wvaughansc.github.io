@@ -85,7 +85,7 @@
     const cal = isCalibrated();
     calTag.textContent = cal
       ? "Calibrated · offset " + signedDb(settings.offset) + " dB"
-      : "Uncalibrated — raw mic reading";
+      : "Default estimate · offset " + signedDb(settings.offset) + " dB — calibrate to match a meter";
     calTag.className = "tag " + (cal ? "tag--ok" : "tag--warn");
     calLowVal.textContent = signedDb(settings.lowTrim) + " dB";
     calHighVal.textContent = signedDb(settings.highTrim) + " dB";
@@ -125,7 +125,6 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     const off = settings.offset;
-    const calibrated = isCalibrated();
     const padL = 40;
     const padR = 10;
     const padT = 12;
@@ -165,7 +164,7 @@
     );
     const hiRaw = Math.max(
       isFinite(maxV) ? maxV + 6 : -Infinity,
-      calibrated ? settings.threshold + 8 : -Infinity
+      settings.threshold + 10
     );
     // pick a round grid step so the axis reads 20, 40, 60, 80, 100 rather than odd numbers
     const NICE_STEPS = [5, 10, 15, 20, 25, 30, 40, 50];
@@ -198,7 +197,7 @@
     }
 
     // alert level line
-    if (calibrated && settings.threshold >= lo && settings.threshold <= hi) {
+    if (settings.threshold >= lo && settings.threshold <= hi) {
       const ty = Math.round(y(settings.threshold)) + 0.5;
       ctx.strokeStyle = "rgba(255,93,93,0.85)";
       ctx.setLineDash([6, 5]);
