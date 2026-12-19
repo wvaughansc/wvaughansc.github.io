@@ -268,7 +268,7 @@
   function applyOffsetInput(final) {
     const v = parseFloat(calOffset.value);
     if (isFinite(v)) {
-      settings.offset = clamp(v, -60, 200);
+      settings.offset = clamp(v, -60, 220);
       saveSettings();
       renderCalibrationUi();
       renderThresholdUi();
@@ -328,10 +328,10 @@
   calHigh.addEventListener("input", applyTrim);
 
   calResetBtn.addEventListener("click", function () {
-    settings.offset = 0;
+    settings.offset = DEFAULT_OFFSET;
     settings.lowTrim = 0;
     settings.highTrim = 0;
-    calOffset.value = "0";
+    calOffset.value = String(DEFAULT_OFFSET);
     calLow.value = "0";
     calHigh.value = "0";
     saveSettings();
@@ -339,7 +339,7 @@
     renderCalibrationUi();
     renderThresholdUi();
     resetStats();
-    liveStatus.textContent = "Calibration reset to raw mic reading.";
+    liveStatus.textContent = "Calibration reset to the default estimate (offset +" + DEFAULT_OFFSET + " dB).";
   });
 
   sessionsClear.addEventListener("click", function () {
