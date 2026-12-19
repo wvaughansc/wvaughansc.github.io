@@ -18,10 +18,12 @@ Coordinates (insert, local): x = across the insert (0 = left edge with the
 cable channel, x = INSERT_WIDTH = right edge), y = along the insert (its
 length, 83.5 mm), z = up from the print bed (z = 0 = flat bottom = recess floor).
 
-Placement in the case: the insert sits in ONE END of the recess (the end
-opposite the hinge, y = 0) and spans the recess width. Its pockets face that
-end wall and the cable channel faces the open part of the case. See
-local_to_case().
+Placement in the case: the case opens flat like a book. The hinge is the spine
+(case x = 0, left long side) and the clasp is on the opposite long side (case
+x = CASE_RECESS_WIDTH). The insert sits in ONE END of the recess (case y = 0)
+and spans the full recess width, from the hinge side to the clasp side. Its
+pockets face that end wall and the cable channel faces the open part of the
+case. See local_to_case().
 """
 
 import os
@@ -109,12 +111,14 @@ FIT_SIZES = [
 INSERT_LENGTH = CASE_RECESS_WIDTH - 2.0 * CLEARANCE_PER_SIDE   # spans the case WIDTH
 MID_LAND = INSERT_LENGTH - 2.0 * END_WALL - 2.0 * POCKET_LENGTH
 
-# Placement in the case: the insert sits at the END opposite the hinge
-# (case y = 0 is the clasp end, case y = CASE_RECESS_LENGTH is the hinge end).
-# Insert local y runs along case x; local x runs along case y, with the pocket
-# outer wall (local x = INSERT_WIDTH) next to the end wall and the cable
-# channel (local x = 0) facing the open part of the case.
-INSERT_END = "clasp end (y = 0, opposite the hinge)"
+# Placement in the case: the case opens flat like a book. The hinge runs
+# along one long side (case x = 0, the spine) and the clasp along the other
+# long side (case x = CASE_RECESS_WIDTH). The insert sits at ONE END of the
+# recess (case y = 0) and spans the full width, from the hinge side to the
+# clasp side. Insert local y runs along case x; local x runs along case y,
+# with the pocket outer wall (local x = INSERT_WIDTH) next to the end wall and
+# the cable channel (local x = 0) facing the open part of the case.
+INSERT_END = "one end of the recess (y = 0), across the full width from the hinge side to the clasp side"
 
 
 def local_to_case(x, y):
