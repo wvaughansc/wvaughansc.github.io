@@ -326,15 +326,17 @@ def rounded_rect_plan(W, L, R, X, Y):
     return np.array(nodes), np.array(quads, dtype=np.int64), (IB, IA, JB, JA)
 
 
-def _snap_to_edges(nodes, quads, carves, reach, push_in=0.0):
+def _snap_to_edges(nodes, quads, carves, reach, push_in=0.0, both_sides=False):
     """Snap grid nodes near a cutout edge onto the edge (exact rounded outline).
 
     The grid is a tensor grid, so a round cutout edge would come out as a
     staircase. Nodes within `reach` OUTSIDE the edge move onto the edge, and
     (for the insert, where the wall sits on the edge) nodes up to `push_in`
     INSIDE the edge move onto a parallel line one step in, so the wall is a
-    clean ruled strip between two rings that follow the outline. A node is
-    put back when snapping would fold or squash one of its grid cells.
+    clean ruled strip between two rings that follow the outline. With
+    `both_sides` nodes just inside the edge also move onto the edge itself
+    (used by the flat fit-test plate). A node is put back when snapping
+    would fold or squash one of its grid cells.
     """
     orig = nodes.copy()
     p = nodes.copy()
@@ -342,7 +344,10 @@ def _snap_to_edges(nodes, quads, carves, reach, push_in=0.0):
         for rnd in range(2 if push_in > 0 else 1):
             u = inside_dist(p[:, 0], p[:, 1], cx, cy, a, b, r)
             if rnd == 0:
-                sel = (u > -reach) & (u < -1e-9)
+                if both_sides:
+                    sel = (u > -reach) & (u < reach) & (np.abs(u) > 1e-9)
+                else:
+                    sel = (u > -reach) & (u < -1e-9)
                 target = 0.0
             else:
                 sel = (u > 1e-6) & (u < push_in)
@@ -598,15 +603,54 @@ def build_fit_test_mesh():
     nodes, quads, _ = rounded_rect_plan(plate_w, plate_l, R, X, Y)
     far_outer = inside_dist(nodes[:, 0], nodes[:, 1], plate_w / 2.0, plate_l / 2.0,
                             plate_w / 2.0, plate_l / 2.0, R) > 2.0 * FIT_GRID
-    snapped = _snap_to_edges(nodes, quads, [(o[0], o[1], o[2], o[3], o[4]) for o in opens], 0.55 * FIT_GRID)
+    snapped = _snap_to_edges(nodes, quads, [(o[0], o[1], o[2], o[3], o[4]) for o in opens],
+                             0.55 * FIT_GRID, both_sides=True)
     nodes = np.where(far_outer[:, None], snapped, nodes)
 
+    # nodes ON an opening outline stay at the top (z = T): the wall is the sloped
+    # cell between the outline ring (z = T) and the first ring inside (z = 0),
+    # so no knife-edge can form along the outline
     inside = np.zeros(len(nodes), dtype=bool)
     for cx, cy, a, b, orr, label, nh in opens:
-        inside |= inside_dist(nodes[:, 0], nodes[:, 1], cx, cy, a, b, orr) > 0.0
+        inside |= inside_dist(nodes[:, 0], nodes[:, 1], cx, cy, a, b, orr) > 1e-4
     for hx, hy in holes:
         inside |= (nodes[:, 0] - hx) ** 2 + (nodes[:, 1] - hy) ** 2 < rr_hole * rr_hole
-    h = np.where(inside, 0.0, T)
+    solid_node = ~inside
+    # A cell that has two opening corners on one edge and solid corners on the
+    # other side makes the top and bottom surfaces touch along that edge (a
+    # knife edge, 4 faces on one edge). Close those pinch edges by lifting the
+    # two opening corners to the top: the wall just steps in by less than one
+    # grid cell there.
+    N = len(nodes)
+    for _ in range(6):
+        e = np.vstack([quads[:, [0, 1]], quads[:, [1, 2]], quads[:, [2, 3]], quads[:, [3, 0]]])
+        qid = np.tile(np.arange(len(quads)), 4)
+        ek = np.sort(e, axis=1).astype(np.int64)
+        key = ek[:, 0] * N + ek[:, 1]
+        order = np.argsort(key, kind="stable")
+        ks = key[order]
+        first = np.searchsorted(ks, ks, side="left")
+        second = np.searchsorted(ks, ks, side="right")
+        pair = second - first == 2
+        if not pair.any():
+            break
+        # the two quads that share each such edge
+        qa = qid[order][first[pair]]
+        qb = qid[order][first[pair] + 1]
+        # the shared edge is the second half of the duplicated list: take the node pair from `e`
+        ea, eb = e[order][first[pair]], e[order][first[pair] + 1]
+        same = (ea[:, 0] == eb[:, 1]) & (ea[:, 1] == eb[:, 0])
+        n1, n2 = eb[same, 0], eb[same, 1]
+        qa, qb = qa[same], qb[same]
+        open_edge = ~solid_node[n1] & ~solid_node[n2]
+        solid_a = solid_node[quads[qa]].any(axis=1)
+        solid_b = solid_node[quads[qb]].any(axis=1)
+        bad = open_edge & solid_a & solid_b
+        if not bad.any():
+            break
+        solid_node[n1[bad]] = True
+        solid_node[n2[bad]] = True
+    h = np.where(solid_node, T, 0.0)
     solid = (h[quads] > 0.0).any(axis=1)
     quads = quads[solid]
 
