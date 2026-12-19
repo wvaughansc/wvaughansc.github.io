@@ -50,7 +50,19 @@ jobs:
           git add -A iem-case
           if git diff --cached --quiet; then
             echo "Nothing changed."
-          else
-            git commit -m "iem-case: rebuild STL, STEP, drawings and renders from source [skip ci]"
-            git push
+            exit 0
           fi
+          git commit -m "iem-case: rebuild STL, STEP, drawings and renders from source [skip ci]"
+          # A page edit may have landed on main while this job was building.
+          # Rebase the generated files onto the latest main and retry the push.
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              echo "Pushed generated files (attempt $attempt)."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; retrying..."
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          echo "Could not push generated files after 3 attempts." >&2
+          exit 1
