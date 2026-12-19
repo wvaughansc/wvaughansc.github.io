@@ -1,12 +1,12 @@
 {
-  "name": "Booth dB Meter — Grace Church",
+  "name": "dB Meter",
   "short_name": "dB Meter",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0b0f",
-  "theme_color": "#0a0b0f",
+  "background_color": "#0c0d0e",
+  "theme_color": "#0c0d0e",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
   ]
