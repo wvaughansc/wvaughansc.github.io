@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Booth dB Meter — Grace Church</title>
-<meta name="description" content="Sound booth level meter for Grace Church: live A-weighted reading, history graph, octave bands, feedback spotter, level color coding and session log. Runs in Safari on an iPad.">
-<meta name="theme-color" content="#0a0b0f">
+<title>dB Meter</title>
+<meta name="description" content="A-weighted sound level meter with history graph, octave-band RTA, feedback spotter and session log. Runs in Safari on iPad.">
+<meta name="theme-color" content="#0c0d0e">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="dB Meter">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0b0f'/%3E%3Crect x='5' y='5' width='22' height='22' rx='6' fill='%23ffb454'/%3E%3Cpath d='M11 21v-5M16 21V10M21 21v-8' stroke='%231d1303' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230c0d0e'/%3E%3Crect x='4' y='4' width='24' height='24' rx='3' fill='%23ff9e1b'/%3E%3Cpath d='M11 22v-6M16 22V10M21 22v-9' stroke='%23120c03' stroke-width='3' stroke-linecap='butt' fill='none'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -22,22 +22,19 @@
   <div class="topbar__inner">
     <div class="brand">
       <span class="brand__mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 18v-6M12 18V6M18 18V9"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt"><path d="M6 18v-6M12 18V6M18 18V9"/></svg>
       </span>
-      <div class="brand__text">
-        <p class="brand__name">Booth dB Meter</p>
-        <p class="brand__sub">Grace Church · sound booth level meter</p>
-      </div>
+      <span class="brand__name">dB Meter</span>
     </div>
     <div class="status" aria-label="Meter status">
       <span class="chip" id="chip-mic">Mic off</span>
-      <span class="chip" id="chip-wake">Screen lock —</span>
+      <span class="chip" id="chip-wake">Screen —</span>
     </div>
   </div>
 </header>
 
 <main id="main">
-  <h1 class="sr-only">Booth dB Meter</h1>
+  <h1 class="sr-only">dB Meter</h1>
   <p class="sr-only" id="live-status" role="status" aria-live="polite"></p>
 
   <!-- live meter -->
@@ -49,20 +46,23 @@
           <span class="meter__unit">dB</span>
         </div>
         <div class="meter__meta">
-          <span class="tag tag--warn" id="cal-tag">Default estimate — calibrate to match a meter</span>
-          <span class="meter__sub">Current · A-weighted SPL-style</span>
-          <span class="meter__sub">Yellow under 90 · green 90–95 · red over 95</span>
+          <span class="meter__mode">A-weighted</span>
+          <span class="zkey zkey--low">under 90</span>
+          <span class="zkey zkey--mid">90–95</span>
+          <span class="zkey zkey--high">over 95</span>
+          <span class="tag tag--warn" id="cal-tag">Uncalibrated</span>
         </div>
       </div>
 
       <div class="bar" id="bar" role="img" aria-label="Live level bar with noise floor marker">
-        <div class="bar__fill" id="bar-fill"></div>
+        <div class="bar__segs" id="bar-segs"></div>
         <div class="bar__floor" id="bar-floor" title="Noise floor" hidden></div>
+        <div class="bar__scale" aria-hidden="true"><span>40</span><span>60</span><span>80</span><span>100</span></div>
       </div>
 
       <div class="actions">
-        <button class="btn btn--ghost" id="reset-stats" type="button">Reset stats</button>
-        <button class="btn btn--ghost" id="tone-btn" type="button" disabled>Measure room tone (10 s)</button>
+        <button class="btn btn--ghost" id="reset-stats" type="button">Reset</button>
+        <button class="btn btn--ghost" id="tone-btn" type="button" disabled>Room tone 10 s</button>
         <button class="linkbtn" id="stop-mic" type="button" hidden>Stop mic</button>
       </div>
 
@@ -91,7 +91,7 @@
 
       <div class="session" id="session-box">
         <div class="session__info">
-          <p class="session__state" id="session-state" aria-live="polite">Start the meter first, then start a session.</p>
+          <p class="session__state" id="session-state" aria-live="polite">No session</p>
           <p class="session__elapsed" id="session-elapsed">0:00:00</p>
         </div>
         <button class="btn btn--primary" id="session-btn" type="button" disabled>Start session</button>
@@ -103,8 +103,8 @@
   <section class="feedback" id="feedback-card" aria-label="Feedback spotter">
     <span class="feedback__dot" aria-hidden="true"></span>
     <div class="feedback__body" aria-live="polite">
-      <p class="feedback__title" id="feedback-title">No feedback detected</p>
-      <p class="feedback__text" id="feedback-text">A warning appears when one band stays far above its neighbors for a second or more.</p>
+      <p class="feedback__title" id="feedback-title">No feedback</p>
+      <p class="feedback__text" id="feedback-text"></p>
     </div>
   </section>
 
@@ -114,32 +114,30 @@
       <div class="panel__head">
         <h2 class="panel__title" id="graph-heading">History</h2>
         <div class="seg" id="graph-views" role="group" aria-label="Graph time range">
-          <button class="seg__btn" type="button" data-view="rolling" aria-pressed="true">Last 5 min</button>
-          <button class="seg__btn" type="button" data-view="full" aria-pressed="false">Full view</button>
+          <button class="seg__btn" type="button" data-view="rolling" aria-pressed="true">5 min</button>
+          <button class="seg__btn" type="button" data-view="full" aria-pressed="false">Full</button>
         </div>
       </div>
       <div class="graphwrap">
-        <canvas id="graph" role="img" aria-label="Level over time. The table and stats show the same numbers."></canvas>
+        <canvas id="graph" role="img" aria-label="Level over time."></canvas>
       </div>
-      <p class="panel__note" id="graph-note">One point per second. The blue dashed line is the noise floor. The line is yellow under 90 dB, green from 90 to 95 dB, and red over 95 dB.</p>
     </section>
 
     <section class="panel" aria-labelledby="spec-heading">
       <div class="panel__head">
         <h2 class="panel__title" id="spec-heading">Octave bands (Hz)</h2>
-        <span class="panel__meta" id="spec-note">Waiting for mic</span>
+        <span class="panel__meta" id="spec-note">—</span>
       </div>
       <div class="spec" id="spec" aria-hidden="true">
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">63</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">125</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">250</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">500</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">1k</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">2k</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">4k</span></div>
-        <div class="spec__col"><div class="spec__track"><div class="spec__bar"></div></div><span class="spec__hz">8k</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">63</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">125</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">250</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">500</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">1k</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">2k</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">4k</span></div>
+        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">8k</span></div>
       </div>
-      <p class="panel__note" id="spec-text">Bars show the balance across the room. The loudest band is orange. The full height of a bar is 42 dB.</p>
     </section>
   </div>
 
@@ -148,24 +146,24 @@
     <section class="panel" aria-labelledby="cal-heading">
       <div class="panel__head">
         <h2 class="panel__title" id="cal-heading">Calibration</h2>
-        <button class="linkbtn" id="cal-reset" type="button">Reset to default</button>
+        <button class="linkbtn" id="cal-reset" type="button">Reset</button>
       </div>
       <div class="form">
         <div class="calread" aria-live="off">
           <div class="calread__cell">
-            <p class="stat__label">Raw mic (from full scale)</p>
+            <p class="stat__label">Raw mic</p>
             <p class="calread__val"><span id="cal-raw">—</span><small>dB</small></p>
           </div>
           <div class="calread__cell">
-            <p class="stat__label">Shown on the meter</p>
+            <p class="stat__label">Meter</p>
             <p class="calread__val calread__val--accent"><span id="cal-shown">—</span><small>dB</small></p>
           </div>
         </div>
 
         <div class="field">
-          <label class="field__label" for="cal-offset">dB offset (plus or minus)</label>
+          <label class="field__label" for="cal-offset">Offset (dB)</label>
           <input class="input input--num" id="cal-offset" type="number" inputmode="decimal" step="0.1" value="120">
-          <p class="field__hint">The raw mic number is measured from the top of the microphone's range, so a quiet room is far below zero. The default offset (+120 dB) shifts it to a normal SPL scale: a quiet room reads about 40, a loud room about 100. To match your handheld meter, set the offset to (handheld reading − raw mic reading).</p>
+          <p class="field__hint">Offset = reference meter reading − raw mic reading.</p>
         </div>
 
         <div class="field">
@@ -183,8 +181,6 @@
           </div>
           <input class="slider" id="cal-high" type="range" min="-12" max="12" step="0.5" value="0">
         </div>
-
-        <p class="field__hint">Low trim lifts or lowers the bass; high trim lifts or lowers the treble. Changing a trim resets the live stats so the numbers stay true.</p>
       </div>
     </section>
   </div>
@@ -195,46 +191,37 @@
       <h2 class="panel__title" id="log-heading">Session log</h2>
       <div class="panel__tools">
         <span class="panel__meta" id="sessions-count"></span>
-        <button class="btn btn--danger btn--small" id="sessions-clear" type="button" disabled>Clear all</button>
+        <button class="btn btn--danger btn--small" id="sessions-clear" type="button" disabled>Clear</button>
       </div>
     </div>
     <ul class="loglist" id="sessions-list" hidden></ul>
-    <p class="empty" id="sessions-empty">No saved sessions yet. Tap Start session while the meter runs, then Stop &amp; save session to keep the numbers here.</p>
-    <p class="panel__note">Sessions are saved on this iPad only, in this browser. Average is Leq-style (energy average), Low is the quietest sustained level, and Noise floor is the last room tone you measured.</p>
+    <p class="empty" id="sessions-empty">No sessions saved.</p>
   </section>
 </main>
 
 <footer class="site-footer">
-  <p>Readings are SPL-style estimates from the iPad microphone, not a certified sound level meter. Calibrate against a handheld meter before you compare numbers.</p>
-  <p>Grace Church · Sound booth · <span id="footer-version">v1</span></p>
+  <p>SPL-style estimate from the iPad microphone. Not a certified sound level meter.</p>
 </footer>
 
 <!-- tap to start -->
 <div class="start" id="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-title">
   <div class="start__panel">
     <span class="start__mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5.5 18v-7M12 18V5.5M18.5 18V9"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="butt"><path d="M5.5 18v-7M12 18V5.5M18.5 18V9"/></svg>
     </span>
-    <p class="start__kicker">Grace Church · Sound booth</p>
-    <h2 class="start__title" id="start-title">Tap to start the meter</h2>
-    <p class="start__text">This page listens to the room through the iPad microphone. Safari will ask for microphone access — tap <strong>Allow</strong>.</p>
-    <ul class="start__list">
-      <li>Keep this page open and the screen on during rehearsal and service.</li>
-      <li>The page asks to keep the screen awake when it can. If not, set Settings → Display &amp; Brightness → Auto-Lock → Never.</li>
-      <li>Sit the iPad near the mix position, away from the speakers, so it hears the room like you do.</li>
-    </ul>
-    <button class="btn btn--primary btn--big" id="start-btn" type="button">Start meter</button>
+    <h2 class="start__title" id="start-title">dB Meter</h2>
+    <p class="start__text">Uses the iPad microphone. Tap <strong>Allow</strong> when Safari asks. Keep the iPad at the mix position.</p>
+    <button class="btn btn--primary btn--big" id="start-btn" type="button">Start</button>
     <p class="start__error" id="start-error" role="alert" hidden></p>
-    <p class="start__hint">Works best in Safari on iPadOS 15 or newer. Add it to the Home Screen for a full-screen icon.</p>
   </div>
 </div>
 
 <noscript>
-  <p style="max-width:760px;margin:24px auto;padding:0 16px;color:#9aa3b8;">This page needs JavaScript to read the microphone and show the meter.</p>
+  <p style="max-width:760px;margin:24px auto;padding:0 16px;color:#8b939b;">This page needs JavaScript to read the microphone and show the meter.</p>
 </noscript>
 
-<script src="meter.js?v=7"></script>
-<script src="app.js?v=7"></script>
-<script src="boot.js?v=7"></script>
+<script src="meter.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<script src="boot.js?v=8"></script>
 </body>
 </html>
