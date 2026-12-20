@@ -10,7 +10,8 @@ window.TMDB_CONFIG = {
   posterSize: "w342",                        // poster in the detail view
   backdropSize: "w780",                      // backdrop in the detail view
   logoSize: "w92",                           // service logos
-  poolSize: 40,                              // titles loaded per browse tab for filtering
+  poolSize: 40,                              // titles loaded per category tab for filtering
+  catalogParallel: 6,                        // US provider lookups run at once for catalog cards
   searchSize: 40,                            // titles loaded per search
   searchPages: 2,                            // TMDB search pages combined per search
   cacheMinutes: 360                          // keep cached responses this long

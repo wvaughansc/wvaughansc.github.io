@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>What to Watch — streaming finder</title>
-<meta name="description" content="Find where to stream a movie or TV show in the United States. Search by title, filter by service, genre, decade, rating and runtime, or browse documentaries, trending titles, popular movies and TV, and new releases.">
+<meta name="description" content="Find something to watch in the United States. Search by title, browse TMDB's full catalog by service, genre, type, decade, rating, runtime and votes, pick a random title, or browse documentaries, trending titles, popular movies and TV, and new releases.">
 <meta name="theme-color" content="#0a0b0f">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
 <link rel="preconnect" href="https://image.tmdb.org">
 <link rel="stylesheet" href="styles.css?v=1">
-<link rel="stylesheet" href="filters.css?v=2">
+<link rel="stylesheet" href="filters.css?v=3">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -89,11 +89,39 @@
       <button class="linkbtn filterbar__clear" id="browse-clear" type="button" hidden>Clear all</button>
     </div>
 
+    <div class="pickbar">
+      <button class="pickbtn" id="pick-btn" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        <span>Pick for me</span>
+      </button>
+      <span class="pickbar__hint">Shuffle the loaded list.</span>
+    </div>
+
+    <section class="pick" id="pick-panel" aria-labelledby="pick-heading" hidden>
+      <div class="pick__head">
+        <h3 class="pick__heading" id="pick-heading">Your pick</h3>
+        <button class="pick__close" id="pick-close" type="button" aria-label="Hide pick">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div id="pick-body"></div>
+      <div class="pick__actions">
+        <button class="btn pick__btn" id="pick-reroll" type="button">Reroll</button>
+        <button class="btn btn--ghost pick__btn" id="pick-details" type="button">Details</button>
+      </div>
+    </section>
+    <p class="sr-only" id="pick-live" role="status" aria-live="polite"></p>
+
     <div class="sectionhead">
-      <h2 id="browse-heading">Popular documentaries</h2>
+      <h2 id="browse-heading">All titles</h2>
       <span class="sectionhead__note" id="browse-note"></span>
     </div>
     <div class="list" id="browse-list" role="tabpanel" aria-labelledby="browse-heading"></div>
+
+    <div class="loadmore" id="browse-more" hidden>
+      <button class="btn loadmore__btn" id="load-more" type="button">Load more titles</button>
+      <p class="loadmore__note" id="load-more-note"></p>
+    </div>
   </section>
 </main>
 
@@ -113,6 +141,8 @@
     </div>
 
     <div class="filter-body" id="filter-body">
+      <p class="filter-hint filter-hint--note">“All titles” searches TMDB’s full catalog. The other tabs filter a smaller list.</p>
+
       <button type="button" class="filter-row filter-row--button" id="f-included" role="switch" aria-checked="false">
         <span class="filter-row__copy">
           <span class="filter-row__title">Included only</span>
@@ -152,8 +182,12 @@
           <label class="filter-label" for="f-runtime">Max runtime</label>
           <select class="select" id="f-runtime"></select>
         </div>
+        <div class="filter-group">
+          <label class="filter-label" for="f-votes">Minimum votes</label>
+          <select class="select" id="f-votes"></select>
+        </div>
       </div>
-      <p class="filter-hint">For TV shows, the runtime check uses episode length.</p>
+      <p class="filter-hint">For TV shows, the runtime check uses episode length. Highest rated uses at least 50 votes unless you set a higher minimum.</p>
 
       <div class="filter-group">
         <div class="service-head">
@@ -188,7 +222,7 @@
   <p class="state__text" style="max-width:760px;margin:24px auto;padding:0 16px;">This page needs JavaScript to search for titles and load watch options.</p>
 </noscript>
 
-<script src="config.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
