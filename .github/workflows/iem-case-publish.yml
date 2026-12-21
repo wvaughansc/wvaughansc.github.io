@@ -1,14 +1,15 @@
-name: iem-case proposal drawings
+name: iem-case drawings and STL
 
-# PROPOSAL STAGE: drawings only.
-# This workflow does NOT run iem_case.py and does NOT build or commit any STL.
-# The STL rebuild will be turned back on after Will approves the drawings.
+# Will approved the 76.0 x 36.0 x 22.0 mm proposal (Dec 21).
+# This workflow redraws the 3 sheets and builds iem_case/iem_insert.stl.
+# It does not touch the old files under iem-case/files/.
 
 on:
   push:
     branches: [main]
     paths:
       - 'iem-case/make_proposal_drawings.py'
+      - 'iem-case/iem_case.py'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 
 jobs:
-  draw:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,31 +28,35 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install drawing libraries
+      - name: Install Python libraries
         run: pip install --no-cache-dir numpy matplotlib pillow
 
-      - name: Draw the proposal sheets (no STL)
+      - name: Draw the 3 sheets
         working-directory: iem-case
         run: python make_proposal_drawings.py
 
-      - name: Commit the proposal drawings
+      - name: Build the insert STL
+        working-directory: iem-case
+        run: python iem_case.py
+
+      - name: Commit the drawings and the STL
         run: |
           rm -rf iem-case/__pycache__
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add iem-case/drawing_proposal_top.png iem-case/drawing_proposal_section.png iem-case/drawing_proposal_case.png
+          git add iem-case/drawing_proposal_top.png iem-case/drawing_proposal_section.png iem-case/drawing_proposal_case.png iem-case/iem_insert.stl
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
           fi
-          git commit -m "iem-case: proposal drawings (top view, sections, case readings) [skip ci]"
+          git commit -m "iem-case: redraw sheets and build approved insert STL [skip ci]"
           for attempt in 1 2 3; do
             if git pull --rebase origin main && git push origin HEAD:main; then
-              echo "Pushed proposal drawings (attempt $attempt)."
+              echo "Pushed drawings and STL (attempt $attempt)."
               exit 0
             fi
             git rebase --abort 2>/dev/null || true
             sleep 5
           done
-          echo "Could not push proposal drawings after 3 attempts." >&2
+          echo "Could not push after 3 attempts." >&2
           exit 1
