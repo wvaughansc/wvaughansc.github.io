@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>IEM Case Insert - 3D print</title>
-<meta name="description" content="A one-piece 3D-printable insert for a clamshell in-ear monitor case. It sits along the right side, holds two custom IEMs in mirrored placeholder pockets and keeps the cable in an open-top channel.">
+<title>IEM Case Insert - new smaller fit (proposal)</title>
+<meta name="description" content="Proposal drawings for a smaller 3D-printable insert for a white hard clamshell case. Waiting for approval before any new STL is built.">
 <style>
   :root{
     --ink:#1d2733; --muted:#5b6875; --line:#d8dee6; --bg:#f4f6f8; --card:#ffffff;
@@ -17,23 +17,20 @@
   a{color:var(--blue)}
   h1{font-size:1.7rem;line-height:1.15;margin:6px 0 6px;letter-spacing:-.01em}
   h2{font-size:1.22rem;margin:34px 0 10px;line-height:1.25}
-  h3{font-size:1.02rem;margin:20px 0 6px}
   p{margin:0 0 12px}
   .sub{color:var(--muted);font-size:1.02rem;margin:0 0 16px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 14px}
   .downloads{display:grid;gap:10px;margin:14px 0 6px}
   .dl{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-decoration:none;color:var(--ink);min-height:60px}
   .dl:active{background:var(--blue-soft)}
   .dl .big{font-weight:700;font-size:1.06rem;color:var(--blue)}
   .dl .small{color:var(--muted);font-size:.88rem}
-  .dl .ico{flex:0 0 46px;height:46px;border-radius:11px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.76rem;letter-spacing:.02em}
+  .dl .ico{flex:0 0 44px;height:44px;border-radius:11px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.82rem;letter-spacing:.02em}
   .dl.primary{border-color:var(--blue);background:#f7fbff}
   .dl.primary .ico{background:var(--blue);color:#fff}
   .warn{background:var(--warn-soft);border:1px solid #e7b4ae;border-radius:14px;padding:13px 15px;margin:14px 0}
   .warn strong{color:var(--warn)}
   .ok{background:var(--ok-soft);border:1px solid #b9dcc7;border-radius:14px;padding:13px 15px;margin:14px 0}
   .ok strong{color:var(--ok)}
-  .note{background:var(--blue-soft);border:1px solid #b9d4ee;border-radius:14px;padding:13px 15px;margin:14px 0}
   figure{margin:16px 0}
   figure img{width:100%;height:auto;display:block;border-radius:14px;border:1px solid var(--line);background:#fff}
   figcaption{color:var(--muted);font-size:.9rem;margin-top:7px}
@@ -44,186 +41,98 @@
   th{color:var(--muted);font-weight:600;width:42%}
   th,td{overflow-wrap:break-word}
   td.num{font-variant-numeric:tabular-nums}
-  ol,ul{margin:0 0 12px;padding-left:1.3em}
+  ul,ol{margin:0 0 12px;padding-left:1.3em}
   li{margin:0 0 7px}
   code,kbd{font:0.92em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#edf1f5;border-radius:5px;padding:1px 5px}
   .pill{display:inline-block;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;margin:0 0 8px}
-  .linklist{list-style:none;padding-left:0}
-  .linklist li{margin:0 0 9px}
   footer{margin-top:36px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);padding-top:14px}
-  .steps{counter-reset:s;list-style:none;padding-left:0}
-  .steps>li{counter-increment:s;position:relative;padding-left:2.2em;margin-bottom:10px}
-  .steps>li::before{content:counter(s);position:absolute;left:0;top:.05em;width:1.6em;height:1.6em;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;font-size:.85rem;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
 <main>
 
-<p class="pill">For Will's hard clamshell IEM case &nbsp;•&nbsp; PROTOTYPE v1 — PLACEHOLDER POCKETS</p>
-<h1>IEM Case Insert</h1>
-<p class="sub">One removable, single-piece 3D-printed insert. It sits along the <strong>right side</strong> of the case (hinge at the top), runs the full length, and holds both custom in-ear monitors in two mirrored pockets. An open-top cable channel runs along its left edge so the cable can lift out to the big open compartment on the left. No screws, magnets, glue or hardware. <strong>The pocket shapes are placeholders until Will measures the real IEMs.</strong></p>
+<p class="pill">For Will's white hard clamshell case &nbsp;•&nbsp; PROPOSAL - drawings only, waiting for approval</p>
+<h1>IEM Case Insert - smaller fit</h1>
+<p class="sub">The insert he printed (83.5 x 38 x 26 mm) was too tall and too wide for the case. The pockets and the finger notches were fine. This is a new, smaller design based on two caliper photos of the case. <strong>These are drawings only. No new STL has been built yet.</strong> When Will approves the drawings, the STL files will be rebuilt.</p>
+
+<div class="warn">
+  <strong>PROPOSAL - waiting for Will's approval.</strong> Drawings come first this time. The insert will be <strong>77.0 x 36.5 x 22.0 mm</strong>, with the same 34 x 23 mm R10 pockets and finger notches, now cut all the way through (no pocket floor) so the curved case floor has room. The old STL downloads below have NOT been changed and do not fit this new design. Do not print them.
+</div>
 
 <div class="downloads">
-  <a class="dl primary" href="files/iem_case_insert_placeholder_v1.stl" download>
-    <span class="ico">STL</span>
-    <span><span class="big">Insert STL (placeholder v1)</span><br><span class="small">One piece, 42.0 × 111.3 × 22.0 mm. Print this after the fit test. Pockets are roomy guesses.</span></span>
+  <a class="dl primary" href="drawing_proposal_top.png">
+    <span class="ico">PNG</span>
+    <span><span class="big">Proposal 1 - top view of the insert</span><br><span class="small">Overall width, depth, pocket sizes and the cable channel, in millimetres.</span></span>
   </a>
-  <a class="dl" href="files/fit_test_gauge.stl" download>
-    <span class="ico">STL</span>
-    <span><span class="big">Fit-test gauge STL — print this first</span><br><span class="small">184 × 184 × 12 mm plate with six rounded test openings and raised dots 1–6.</span></span>
+  <a class="dl primary" href="drawing_proposal_section.png">
+    <span class="ico">PNG</span>
+    <span><span class="big">Proposal 2 - sections in the case</span><br><span class="small">Case rim, curved floor, through-pocket holes, height below the rim and wall clearance.</span></span>
   </a>
-  <a class="dl" href="files/iem_case_insert_placeholder_v1.step" download>
-    <span class="ico">STEP</span>
-    <span><span class="big">Insert STEP model</span><br><span class="small">Editable CAD solid of the insert for Fusion, FreeCAD, SolidWorks and similar.</span></span>
-  </a>
-  <a class="dl" href="files/fit_test_gauge.step" download>
-    <span class="ico">STEP</span>
-    <span><span class="big">Fit-test gauge STEP model</span><br><span class="small">Editable CAD solid of the fit-test plate.</span></span>
+  <a class="dl primary" href="drawing_proposal_case.png">
+    <span class="ico">PNG</span>
+    <span><span class="big">Proposal 3 - case caliper readings</span><br><span class="small">The 24 mm and 78 to 80 mm readings marked, so Will can check them.</span></span>
   </a>
   <a class="dl" href="iem_case.py" download>
     <span class="ico">PY</span>
-    <span><span class="big">iem_case.py — editable source</span><br><span class="small">All sizes live in one PARAMS block at the top. Run it to export both STL and STEP again.</span></span>
+    <span><span class="big">iem_case.py - editable source</span><br><span class="small">All sizes are in the PARAMETERS block at the top. STL export is switched off until approval.</span></span>
   </a>
-  <a class="dl" href="params.json" download>
-    <span class="ico">JSON</span>
-    <span><span class="big">params.json — values used for this build</span><br><span class="small">Every parameter, derived size and mesh check for version 1.</span></span>
+  <a class="dl" href="make_proposal_drawings.py" download>
+    <span class="ico">PY</span>
+    <span><span class="big">make_proposal_drawings.py</span><br><span class="small">Draws the three proposal sheets above. It does not make any STL file.</span></span>
   </a>
 </div>
 
-<div class="warn">
-  <strong>These pockets are placeholders — not Will's IEM shape.</strong> Will's real IEM measurements are not available yet, so the two pockets are deliberately roomy guesses: about <strong>25.6 × 40.2 mm across, 16.0 mm deep</strong>, with a smooth mirrored ear-side bulge. They are loose on purpose so they cannot scratch or trap a shell. <strong>Print <a href="files/fit_test_gauge.stl">fit_test_gauge.stl</a> first</strong>, try the real IEMs in openings 1–6, and measure them. Then the pocket shape, depth and every other size can be changed in <code>iem_case.py</code> and the model rebuilt.
-</div>
-
-<h2>What it looks like</h2>
+<h2>What the drawings show</h2>
 
 <figure>
-  <img src="images/render_insert.png" alt="Rendered view of the teal 3D insert: two mirrored rounded pockets stacked along its length, a finger scoop at each free end, two open-top doorways, and an open-top cable channel with a low wall along the left edge" loading="lazy">
-  <figcaption>The insert on its own, from the model. The left edge has the low 12 mm wall and open-top cable channel. The two pockets are mirror images: the front pocket bulges toward the channel, the back pocket bulges toward the right wall. Pockets are placeholders.</figcaption>
+  <img src="drawing_proposal_top.png" alt="Top view of the proposed insert: 77 mm across the case, 36.5 mm along the case, two 34 by 23 mm through-hole pockets with R10 corners and finger notches, a 8 mm wide cable channel along the open side" loading="lazy">
+  <figcaption><strong>Proposal 1 - top view.</strong> The insert is 77.0 mm across the case (hinge side to clasp side) and 36.5 mm along the case. The two pockets are the same 34 x 23 mm, R10, as before, but they now go all the way through. The finger notch keeps its 14 mm width and 6 mm reach into the pocket; it reaches 1.0 mm into the land, and 2 mm of solid plastic stays between the two notches. The cable channel is 8.0 mm wide and 7.0 mm deep, open on top.</figcaption>
 </figure>
 
 <figure>
-  <img src="images/render_in_case.png" alt="Illustrative rendering of an open clamshell case with the teal insert on the right, two amber and navy in-ear monitors in the pockets, a silver cable running through the channel and coiling on the left beside a silica packet and a small round accessory" loading="lazy">
-  <figcaption><strong>Illustrative only.</strong> This shows the idea: insert on the right side, hinge at the back, both monitors in the pockets with the cable still plugged in, the cable dropping into the channel through the doorways and lifting over the low left wall to coil in the open left compartment, with a silica packet and a small accessory. The case, lid, IEMs, cable and accessories are simplified drawings, not the real parts.</figcaption>
+  <img src="drawing_proposal_section.png" alt="Two sections through the case with the insert in place: the insert is 22 mm tall and 2 mm below the 24 mm rim, with 1 mm gap to each side wall, pockets open at the bottom, and a curved case floor drawn as an example" loading="lazy">
+  <figcaption><strong>Proposal 2 - sections in the case.</strong> Section A-A crosses the case width through both pockets: 77.0 mm insert inside a 79 mm opening, 1.0 mm gap each side, 22 mm tall, 2 mm below the 24 mm rim. Section B-B runs along the case length and shows the pocket hole, the cable channel and the low lip, with about 61.5 mm left open for the cable. The curved floor is drawn as an example only; its real depth is not measured yet.</figcaption>
 </figure>
 
-<h2>How it is built</h2>
-<ul>
-  <li><strong>Right-hand strip, full length.</strong> With the hinge at the top, the insert occupies the right 42.0 mm of the 88.9 mm case interior. It is 111.3 mm long (114.3 mm case length minus 1.5 mm clearance at each end). About 43.9 mm stays open on the left for the coiled cable, silica packet and small items.</li>
-  <li><strong>Two mirrored pockets, stacked along the length.</strong> One front pocket and one back pocket, about 25.6 × 40.2 mm across and 16.0 mm deep. Their outlines are mirror images: the bulge is on the left of the front pocket and on the right of the back pocket. Walls are vertical and smooth, with no snap lips, so the acrylic shells only touch smooth surfaces and lift straight out.</li>
-  <li><strong>Finger scoops.</strong> Each pocket has a 12 mm wide, 6 mm deep scoop at its free end (front end of the front pocket, back end of the back pocket) so a fingertip can reach under a shell.</li>
-  <li><strong>Open-top connector doorways.</strong> At the centre of each pocket a 4.6 mm wide doorway, open at the top, joins the pocket to the cable channel. The cable drops in from above; nothing is threaded through a hole.</li>
-  <li><strong>Open-top cable channel, never enclosed.</strong> 7.0 mm wide and 8.0 mm deep, with a smooth semicircular bottom (R3.5). It runs along the left edge of the pockets and is open at both ends. The strip to its left is only 3.5 mm wide and 12.0 mm high, which is below the channel bottom, so the cable can lift up and out toward the open left compartment at any point.</li>
-  <li><strong>Low profile and easy to lift out.</strong> Flat bottom, 22.0 mm tall, rounded R6 outer corners and a 0.8 mm chamfer around the outer top edge. It leaves 9.75 mm of empty height inside the 31.75 mm case; the lid-clearance parameter is set to 2.5 mm, so the lid cannot press on it. The 1.5 mm gap all round lets the whole insert lift out without force.</li>
-  <li><strong>Prints flat, no supports.</strong> Single piece, flat bottom on the bed, all pockets and the channel open upward, vertical outer walls. It fits the Ender-3 V3 KE 220 × 220 mm bed easily.</li>
-</ul>
-
-<h2>Print this first: the fit-test gauge</h2>
-<p>The gauge is a flat plate <strong>184 × 184 × 12 mm</strong> with <strong>six rounded openings, each 8 mm deep</strong>. Under each opening are raised dots: count the dots to get its number. Bottom row is openings 1–3 (left to right); top row is openings 4–6.</p>
-<table>
-  <tr><th>Dots / opening</th><th>Opening size (mm)</th><th>Note</th></tr>
-  <tr><td class="num"><strong>1</strong> dot</td><td class="num">22 × 34, R8</td><td>smallest</td></tr>
-  <tr><td class="num"><strong>2</strong> dots</td><td class="num">24 × 37, R9</td><td>smaller</td></tr>
-  <tr><td class="num"><strong>3</strong> dots</td><td class="num">25 × 40, R10</td><td><strong>matches the current placeholder footprint</strong> (the insert pocket adds a small ear bulge)</td></tr>
-  <tr><td class="num"><strong>4</strong> dots</td><td class="num">26 × 42, R10</td><td>larger</td></tr>
-  <tr><td class="num"><strong>5</strong> dots</td><td class="num">27 × 44, R10</td><td>larger</td></tr>
-  <tr><td class="num"><strong>6</strong> dots</td><td class="num">28 × 46, R11</td><td>largest</td></tr>
-</table>
-<p><strong>How to use it:</strong> rest each monitor (cable still plugged in) in the openings one at a time. Pick the <strong>smallest opening that drops in easily, has a little side room (about 1–2 mm all round), and is easy to pinch out</strong>. Do not force a shell. The gauge only checks the footprint — it is only 8 mm deep, so the shell sits proud. Write down the opening number and then measure the real IEMs as listed at the bottom of this page.</p>
+<figure>
+  <img src="drawing_proposal_case.png" alt="Top view and side cut of the case with caliper readings marked: about 24 mm deep inside and 78 to 80 mm across the opening, with a list of assumptions to check" loading="lazy">
+  <figcaption><strong>Proposal 3 - the caliper readings I used.</strong> Across the opening: 78 to 80 mm reading, 79 mm used. Depth: about 24 mm reading; the floor curves down to a deeper point in the middle. Length along the case: still the old 100 mm guess, not measured. Please check all three.</figcaption>
+</figure>
 
 <h2>Dimensions used</h2>
 <table>
-  <tr><th>Case interior <span class="tag blue">PRELIMINARY TAPE MEASURE</span></th><td></td></tr>
-  <tr><th>Length, hinge to front</th><td class="num">114.3 mm (4.5 in)</td></tr>
-  <tr><th>Width, left to right</th><td class="num">88.9 mm (3.5 in)</td></tr>
-  <tr><th>Depth</th><td class="num">about 31.75 mm (1.25 in)</td></tr>
-  <tr><th>Clearance around the insert</th><td class="num">1.5 mm on every side</td></tr>
-
-  <tr><th>Insert</th><td></td></tr>
-  <tr><th>Overall size (width × length × height)</th><td class="num">42.0 × 111.3 × 22.0 mm</td></tr>
-  <tr><th>Placement</th><td>right side viewed from above with the hinge at the top; runs front to back; open left width <span class="num">43.9 mm</span></td></tr>
-  <tr><th>Outer corners / top edge</th><td class="num">R6 corners, 0.8 mm chamfer on the outer top edge</td></tr>
-  <tr><th>Height above case floor / lid clearance</th><td class="num">22.0 mm; lid-clearance parameter 2.5 mm; 9.75 mm empty height actually remains</td></tr>
-  <tr><th>Material under the pockets (floor)</th><td class="num">6.0 mm</td></tr>
-
-  <tr><th>Pockets <span class="tag">PLACEHOLDER</span></th><td></td></tr>
-  <tr><th>Envelope length × width × depth</th><td class="num">40.2 × 25.6 × 16.0 mm</td></tr>
-  <tr><th>Shape</th><td>smooth closed curve with one ear-side bulge; pocket 2 is the mirror image of pocket 1</td></tr>
-  <tr><th>Positions (centre, from front edge)</th><td class="num">32.2 mm and 79.3 mm; 12.0 mm solid margin at each end; 6.9 mm gap between pockets</td></tr>
-  <tr><th>Finger scoops</th><td class="num">12.0 mm wide × 6.0 mm deep; reaches 6.0 mm past the pocket end and 4.0 mm into it</td></tr>
-  <tr><th>Connector doorway (each pocket)</th><td class="num">4.6 mm wide, open at the top, floor 15.0 mm above the base (7.0 mm below the top)</td></tr>
-
-  <tr><th>Cable channel <span class="tag blue">CHECK WITH CABLE</span></th><td></td></tr>
-  <tr><th>Width × depth, bottom</th><td class="num">7.0 × 8.0 mm, rounded bottom R3.5, open at both ends</td></tr>
-  <tr><th>Low left wall</th><td class="num">3.5 mm wide, 12.0 mm tall (2.0 mm below the channel bottom)</td></tr>
-  <tr><th>Wall between channel and pocket edge</th><td class="num">3.4 mm</td></tr>
-
-  <tr><th>Fit-test gauge <span class="tag">PLACEHOLDER SIZES</span></th><td></td></tr>
-  <tr><th>Plate / thickness / corner radius</th><td class="num">184 × 184 × 12.0 mm, R5 corners</td></tr>
-  <tr><th>Openings</th><td>six rounded oblongs, <span class="num">8.0 mm</span> deep, sizes in the table above</td></tr>
-  <tr><th>Tactile dots</th><td class="num">1.6 mm diameter × 0.8 mm high</td></tr>
+  <tr><th>Case (from the caliper photos)</th><td></td></tr>
+  <tr><th>Across the opening</th><td class="num">reading 78 to 80 mm; 79 mm used</td></tr>
+  <tr><th>Depth to the rim</th><td class="num">about 24 mm at the edges; floor curved, deepest in the middle (not measured)</td></tr>
+  <tr><th>Length along the case</th><td class="num">100 mm - still assumed, not measured</td></tr>
+  <tr><th>Recess corner radius</th><td class="num">8 mm - assumed, to check</td></tr>
+  <tr><th>Insert (proposal)</th><td></td></tr>
+  <tr><th>Across the case x along the case x height</th><td class="num">77.0 x 36.5 x 22.0 mm (was 83.5 x 38.0 x 26.0)</td></tr>
+  <tr><th>Gap to the case wall</th><td class="num">1.0 mm each side</td></tr>
+  <tr><th>Insert top below the rim</th><td class="num">2.0 mm (24 - 22), a parameter</td></tr>
+  <tr><th>Pockets <span class="tag blue">UNCHANGED SIZE, NOW THROUGH-HOLES</span></th><td></td></tr>
+  <tr><th>Length x width x corner radius</th><td class="num">34 x 23 mm, R10</td></tr>
+  <tr><th>Depth</th><td class="num">22 mm - all the way through, no floor</td></tr>
+  <tr><th>Finger notches</th><td class="num">14 mm wide, 6 mm into the pocket, 1.0 mm into the land; 2 mm web between them</td></tr>
+  <tr><th>Cable channel</th><td></td></tr>
+  <tr><th>Width x depth</th><td class="num">8.0 x 7.0 mm, open on top, rounded bottom R1.5, sloped sides</td></tr>
+  <tr><th>Low lip</th><td class="num">1.5 mm wide, 3.5 mm above the channel floor</td></tr>
+  <tr><th>Walls</th><td class="num">end wall 2.5 mm; land to channel 2.0 mm; outer wall 2.0 mm</td></tr>
 </table>
-<p>Every one of these values is in the <strong>PARAMS</strong> block at the top of <code>iem_case.py</code>: pocket outline points, pocket depth and positions, channel width and depth, low wall height, clearances, floor thickness and lid clearance.</p>
-
-<h2>Creality Print settings (Ender-3 V3 KE)</h2>
-<ol class="steps">
-  <li><strong>Printer and filament:</strong> Creality Ender-3 V3 KE, 0.4 mm nozzle. <strong>PETG is preferred</strong> (it is tougher and less brittle); <strong>PLA also works</strong> and is easier for a first print. Pick the matching filament profile.</li>
-  <li><strong>Import the STL:</strong> <code>File → Import → Import Plate Models</code>, then choose <code>fit_test_gauge.stl</code> first, or <code>iem_case_insert_placeholder_v1.stl</code> for the insert. Import one plate at a time.</li>
-  <li><strong>Do not rotate it and do not move it off the bed.</strong> It comes in the right way up: flat bottom on the bed, pockets and channel facing up.</li>
-  <li><strong>Layer height:</strong> 0.20 mm (the 0.20 mm Standard profile is fine).</li>
-  <li><strong>Walls:</strong> 3 wall loops (2 is also OK). <strong>Infill:</strong> 15–20 %, Grid or Gyroid. For the big gauge plate, 10–15 % infill is enough and saves time.</li>
-  <li><strong>Supports: OFF.</strong> There are no overhangs steeper than 45°, so the insert needs no supports. <strong>Brim: off</strong> (a skirt is fine).</li>
-  <li><strong>Slice plate</strong> and check the preview. The pockets, doorways and channel must be open at the top, and the first layer should be one clean flat outline. The insert is much smaller than the 220 × 220 mm bed; the gauge leaves 18 mm free on each side.</li>
-  <li><strong>Export the G-code:</strong> click the export / save button and save one file, for example <code>iem_insert_petg_0.2.gcode</code>.</li>
-</ol>
-<div class="ok">
-  <strong>Rough material and time (PLA, 0.2 mm layers, 2–3 walls, 10–20 % infill):</strong> the insert is about 35–45 g and roughly 2–3 hours. The 184 mm gauge plate is about 130–170 g and roughly 4–6 hours. Your slicer's preview gives the exact numbers; these are only estimates. PETG needs slightly slower speeds and a dry spool.
-</div>
-
-<h2>Put the file on a USB stick (Windows)</h2>
-<ol class="steps">
-  <li>Plug the USB stick into the PC.</li>
-  <li>Open <strong>File Explorer</strong> (the yellow folder) and click the USB stick on the left.</li>
-  <li>Copy the saved <code>.gcode</code> file onto the stick (drag it across, or copy and paste). The top folder of the stick is fine.</li>
-  <li>Click the small arrow next to the USB stick and choose <strong>Eject</strong>. Wait until Windows says it is safe to remove it.</li>
-  <li>Pull the stick out, put it into the USB port on the Ender-3 V3 KE, and tap <strong>Print</strong> (or <strong>Files</strong>) on the screen. Pick the file and start.</li>
-  <li>Stay nearby until the bed is hot and the first layer is finished.</li>
-</ol>
-
-<h2>Drawings</h2>
-<p>Both sheets are <strong>true size 1:1 on A4</strong>, in millimetres. Print at 100 % / Actual size (not "fit to page") and check the 50 mm ruler bar with a real ruler. On screen, zoom as needed.</p>
-<ul class="linklist">
-  <li><a href="images/drawing_insert.png" target="_blank" rel="noopener"><strong>Insert drawing (PNG, A4 landscape)</strong></a> — top view, lengthwise section A-A, cross-section B-B, placeholder warning and ruler bar.</li>
-  <li><a href="images/drawing_gauge.png" target="_blank" rel="noopener"><strong>Fit-test gauge drawing (PNG, A4 portrait)</strong></a> — all six opening sizes, dot labels, how to use it and ruler bar.</li>
-  <li><a href="images/render_insert.png" target="_blank" rel="noopener"><strong>Insert render (PNG)</strong></a> &nbsp;•&nbsp; <a href="images/render_in_case.png" target="_blank" rel="noopener"><strong>Illustrative in-case render (PNG)</strong></a></li>
-</ul>
-<figure>
-  <img src="images/drawing_insert.png" alt="Dimensioned drawing of the insert: top view with two mirrored placeholder pockets and the open-top channel, plus section A-A lengthwise and section B-B across the pocket" loading="lazy">
-  <figcaption>Insert drawing. The orange pockets and their sizes are placeholders. Section B-B shows the 7 mm wide channel with its rounded bottom and the low 12 mm left wall.</figcaption>
-</figure>
-<figure>
-  <img src="images/drawing_gauge.png" alt="Drawing of the 184 mm square fit-test gauge with six rounded openings: 22 by 34, 24 by 37, 25 by 40, 26 by 42, 27 by 44 and 28 by 46 millimetres" loading="lazy">
-  <figcaption>Fit-test gauge drawing. Opening 3 (25 × 40 mm) matches the current placeholder footprint. Count the raised dots to identify each opening.</figcaption>
-</figure>
-
-<h2>About the files and the source</h2>
-<ul>
-  <li><strong>STL and STEP</strong> are both made from the same parametric model with CadQuery. The STL is for slicing; the STEP is a real CAD solid you can open and edit in other CAD programs.</li>
-  <li><strong>To change a size:</strong> open <code>iem_case.py</code>, edit the numbers in the <code>PARAMS</code> block at the top, and run <code>python iem_case.py</code>. It writes new STL and STEP files and <code>params.json</code> into <code>files/</code>. It needs Python 3.10+ and CadQuery 2.8 (<code>pip install cadquery==2.8.0</code>).</li>
-  <li><strong>Drawings and renders</strong> are regenerated by <code>tools/make_drawings.py</code> and <code>tools/render.py</code> (needs NumPy, SciPy, Pillow, Matplotlib, trimesh).</li>
-  <li><strong>Checks done on this build:</strong> each STL was loaded and checked: one closed, watertight body with consistent face winding. The insert has 3,100 triangles and the gauge 12,280. The script also checks lid clearance, wall thicknesses, bed fit and that each pocket stays inside the insert.</li>
-</ul>
+<p>All of these values are in the <strong>PARAMETERS</strong> block at the top of <code>iem_case.py</code>. Change one number there and run the drawing script again.</p>
 
 <h2>What is still needed from Will</h2>
-<p>To replace the placeholder pockets with final pockets, these measurements and photos are needed:</p>
 <ul>
-  <li><strong>One IEM next to a ruler — photo from the top.</strong> Lay the monitor flat (both monitors, or mark which is left and which is right) with a ruler beside it. Show the full outline, the nozzle and ear tip, and where the cable connector sits.</li>
-  <li><strong>One IEM next to a ruler — photo from the side.</strong> Show how thick the shell is at its thickest point, and how far the nozzle, ear tip and plugged-in connector stick out.</li>
-  <li><strong>Case interior with a ruler.</strong> One photo looking straight down inside the empty case with a ruler along the length and across the width. Include the hinge, the depth, and the inside corner radius if possible.</li>
-  <li><strong>Cable exit:</strong> does the cable leave the shell straight out or at an angle? A close-up photo of the connector with the cable plugged in helps.</li>
-  <li><strong>Cable thickness next to a ruler</strong>, to confirm that the 7 mm wide channel is right for the braided cable.</li>
-  <li><strong>Fit-test result:</strong> which gauge opening (1–6) the monitor likes best — the smallest one it drops into and lifts out of easily.</li>
+  <li><strong>Approve the drawings</strong>, or say what to change (for example: "make the insert 1 mm narrower", "I want the channel wider", "move it to the other end").</li>
+  <li><strong>Calipers:</strong> the inside width at the rim (78, 79 or 80 mm?), the deepest point of the curved floor (in the middle), the inside length from end wall to end wall, and the inside corner radius of the floor.</li>
 </ul>
-<p>With those, the pocket outline, mirroring, depth and doorway position can be updated in <code>iem_case.py</code> and the insert regenerated.</p>
+<p>After approval, the STL will be rebuilt with the approved sizes. The fit-test plate is unchanged.</p>
+
+<h2>Previous files (not changed)</h2>
+<ul>
+  <li>Old insert STL (previous design, does not fit this case): <a href="files/iem_case_insert_placeholder_v1.stl">files/iem_case_insert_placeholder_v1.stl</a></li>
+  <li>Old fit-test gauge STL: <a href="files/fit_test_gauge.stl">files/fit_test_gauge.stl</a></li>
+</ul>
 
 <footer>
   <p>Files live in <a href="https://github.com/wvaughansc/wvaughansc.github.io/tree/main/iem-case">iem-case/</a> on GitHub. <a href="/">All of wvaughansc.github.io</a></p>
