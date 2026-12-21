@@ -1,5 +1,5 @@
 /* dB Meter — audio engine: analyser loop, A-weighted level, octave bands,
-   feedback spotter and level colors. Loaded before app.js; both share top-level names. */
+   feedback spotter, level colors and session sections. Loaded first; all scripts share top-level names. */
 "use strict";
 
   /* ---------- settings ---------- */
@@ -20,6 +20,7 @@
   const LOW_WARMUP = 2;          // seconds before the Low stat starts tracking
   const MAX_SESSIONS = 200;
   const MAX_HISTORY = 30000;     // about 8 hours at one point per second
+  const MAX_SAVED_SERIES = 2400; // saved timeline points per session
   const FEEDBACK_RISE_DB = 11;   // a band this far above its louder neighbor is a spike
   const FEEDBACK_HOLD_MS = 1000; // a spike must hold this long before it warns
   const ZONE_LOW = 90;           // below this the number is yellow
@@ -39,12 +40,17 @@
   const BAND_COUNT = BANDS.length;
 
   const DEFAULTS = {
-    v: 3,             // settings format; v2 added the default offset, v3 dropped the alert level
+    v: 4,             // settings format; v2 added the default offset, v3 dropped the alert level, v4 added report settings
     offset: DEFAULT_OFFSET, // dB added to the raw mic reading (starts at the default estimate)
     lowTrim: 0,       // dB, below 250 Hz fading out by 1 kHz
     highTrim: 0,      // dB, above 4 kHz fading in from 1 kHz
-    noiseFloor: null  // last measured room tone, raw (trims applied, no offset)
+    noiseFloor: null, // last measured room tone, raw (trims applied, no offset)
+    recipients: [],   // report email addresses
+    relayUrl: "",     // report relay web app URL
+    relaySecret: ""   // shared secret sent to the relay
   };
+
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   /* ---------- elements ---------- */
 
@@ -68,15 +74,30 @@
   const toneBtn = $("tone-btn");
   const stopMicBtn = $("stop-mic");
 
+  const statScope = $("stats-scope");
+  const statsTotal = $("stats-total");
   const statAvg = $("stat-avg");
   const statPeak = $("stat-peak");
   const statLow = $("stat-low");
   const statFloor = $("stat-floor");
+  const totalAvg = $("total-avg");
+  const totalPeak = $("total-peak");
+  const totalLow = $("total-low");
 
   const sessionBox = $("session-box");
   const sessionState = $("session-state");
   const sessionElapsed = $("session-elapsed");
   const sessionBtn = $("session-btn");
+  const emailLastBtn = $("email-last");
+  const emailStatus = $("email-status");
+
+  const sectionsPanel = $("sections-panel");
+  const sectionsList = $("sections-list");
+  const sectionsMeta = $("sections-meta");
+  const markerBtn = $("marker-btn");
+  const markerWorship = $("marker-worship");
+  const markerTeaching = $("marker-teaching");
+  const markerUndo = $("marker-undo");
 
   const feedbackCard = $("feedback-card");
   const feedbackTitle = $("feedback-title");
@@ -86,8 +107,8 @@
   const graphWrap = graphCanvas ? graphCanvas.parentElement : null;
   const graphViewBtns = document.querySelectorAll("[data-view]");
 
-  const spec = $("spec");
-  const specCols = spec ? Array.prototype.slice.call(spec.querySelectorAll(".spec__col")) : [];
+  const specWrap = $("spec-wrap");
+  const specCanvas = $("spec");
   const specNote = $("spec-note");
 
   const calOffset = $("cal-offset");
@@ -148,6 +169,7 @@
 
   function loadSettings() {
     const out = Object.assign({}, DEFAULTS);
+    out.recipients = [];
     try {
       const raw = localStorage.getItem(STORE_SETTINGS);
       const saved = raw ? JSON.parse(raw) : null;
@@ -158,6 +180,11 @@
         out.lowTrim = clamp(toNum(saved.lowTrim, 0), -12, 12);
         out.highTrim = clamp(toNum(saved.highTrim, 0), -12, 12);
         out.noiseFloor = (saved.noiseFloor === null || saved.noiseFloor === undefined) ? null : toNum(saved.noiseFloor, null);
+        if (Array.isArray(saved.recipients)) {
+          out.recipients = saved.recipients.filter(function (r) { return typeof r === "string" && EMAIL_RE.test(r); }).slice(0, 20);
+        }
+        out.relayUrl = typeof saved.relayUrl === "string" ? saved.relayUrl : "";
+        out.relaySecret = typeof saved.relaySecret === "string" ? saved.relaySecret : "";
       }
     } catch (e) { /* storage can be off or full */ }
     return out;
@@ -176,7 +203,17 @@
   }
 
   function saveSessions() {
-    try { localStorage.setItem(STORE_SESSIONS, JSON.stringify(sessions)); } catch (e) { /* ignore */ }
+    try {
+      localStorage.setItem(STORE_SESSIONS, JSON.stringify(sessions));
+      return;
+    } catch (e) { /* storage may be full: drop timeline detail from older sessions and retry */ }
+    for (let i = sessions.length - 1; i >= 0; i--) {
+      if (sessions[i].series) delete sessions[i].series;
+      try {
+        localStorage.setItem(STORE_SESSIONS, JSON.stringify(sessions));
+        return;
+      } catch (e2) { /* keep trimming */ }
+    }
   }
 
   /* true once the offset is moved away from the default estimate */
@@ -221,6 +258,7 @@
 
   let stats = newStats();
   let session = newSession(false);
+  let lastSaved = null;      // saved record of the most recent session, ready to email
   let history = [];          // { t: seconds since stats reset, v: raw level }
 
   let tone = null;           // room tone capture in progress
@@ -231,7 +269,10 @@
     zone: "",
     barLit: -1,
     fbAlert: false,
-    fbText: ""
+    fbText: "",
+    specCursor: -1,
+    emailBusy: false,
+    pendingEmail: null
   };
 
   const fb = { cand: -1, since: 0, lastCand: 0, alert: false, alertBand: -1, freq: 0 };
@@ -240,8 +281,33 @@
     return { wallStart: Date.now(), sum: 0, n: 0, peak: -Infinity, low: Infinity, lowTrack: null };
   }
 
+  /* A section is one part of a session: it starts at a marker and keeps its own stats. */
+  function newSection(label, type, startWall, t0) {
+    return {
+      type: type,
+      label: label,
+      startWall: startWall,
+      endWall: null,
+      t0: t0,           // seconds since session start
+      t1: null,
+      sum: 0,           // energy sum for the average (Leq)
+      n: 0,             // seconds counted
+      peak: -Infinity,
+      low: Infinity,
+      lowTrack: null,
+      bandSum: new Float64Array(BAND_COUNT) // energy sum per octave band
+    };
+  }
+
   function newSession(active) {
-    return { active: active, startWall: Date.now(), sum: 0, n: 0, peak: -Infinity, low: Infinity, lowTrack: null };
+    const now = Date.now();
+    return {
+      active: active,
+      startWall: now,
+      sections: [newSection("Section 1", "section", now, 0)],
+      counters: { section: 1, worship: 0, teaching: 0 },
+      series: []        // [seconds since start, raw level] per second
+    };
   }
 
   /* ---------- audio weights ---------- */
@@ -394,16 +460,18 @@
       if (stats.lowTrack < stats.low) stats.low = stats.lowTrack;
     }
 
-    // session stats
+    // session stats go to the current section only; totals are the sum of all sections
     if (session.active) {
-      session.sum += energy * dt;
-      session.n += dt;
-      if (inst > session.peak) session.peak = inst;
-      if (session.n >= LOW_WARMUP) {
-        if (session.lowTrack === null) session.lowTrack = smooth;
-        session.lowTrack += (smooth - session.lowTrack) * lowAlpha;
-        if (session.lowTrack < session.low) session.low = session.lowTrack;
+      const sec = session.sections[session.sections.length - 1];
+      sec.sum += energy * dt;
+      sec.n += dt;
+      if (inst > sec.peak) sec.peak = inst;
+      if (sec.n >= LOW_WARMUP) {
+        if (sec.lowTrack === null) sec.lowTrack = smooth;
+        sec.lowTrack += (smooth - sec.lowTrack) * lowAlpha;
+        if (sec.lowTrack < sec.low) sec.low = sec.lowTrack;
       }
+      for (let b = 0; b < BAND_COUNT; b++) sec.bandSum[b] += bandEnergy[b] * dt;
     }
 
     // room tone capture
@@ -423,6 +491,11 @@
       const t = (now - stats.wallStart) / 1000;
       history.push({ t: t, v: smooth });
       if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+      if (session.active) {
+        const ts2 = (now - session.startWall) / 1000;
+        session.series.push([round1(ts2), round1(smooth)]);
+        if (session.series.length > MAX_HISTORY) session.series.splice(0, session.series.length - MAX_HISTORY);
+      }
       drawGraph();
     }
 
