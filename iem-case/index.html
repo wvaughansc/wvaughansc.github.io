@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>IEM Case Insert - new smaller fit (proposal)</title>
-<meta name="description" content="Proposal drawings for a slightly undersized 3D-printable insert (76.0 x 36.0 x 22.0 mm) for a white hard clamshell case. Waiting for approval before any new STL is built.">
+<title>IEM Case Insert - new smaller fit (76.0 x 36.0 x 22.0 mm)</title>
+<meta name="description" content="3D-printable insert (76.0 x 36.0 x 22.0 mm) for a white hard clamshell case, with the pocket drawings.">
 <style>
   :root{
     --ink:#1d2733; --muted:#5b6875; --line:#d8dee6; --bg:#f4f6f8; --card:#ffffff;
@@ -51,52 +51,56 @@
 <body>
 <main>
 
-<p class="pill">For Will's white hard clamshell case &nbsp;•&nbsp; PROPOSAL - drawings only, waiting for approval</p>
-<h1>IEM Case Insert - slightly undersized proposal</h1>
-<p class="sub">The insert he printed (83.5 x 38 x 26 mm) was too tall and too wide for the case. The pockets and the finger notches were fine. This is a new, smaller design based on two caliper photos of the case. Will said a little play in the case is OK, so the insert is now slightly undersized. <strong>These are drawings only. No new STL has been built yet.</strong> When Will approves the drawings, the STL files will be rebuilt.</p>
+<p class="pill">For Will's white hard clamshell case &nbsp;•&nbsp; approved - STL built</p>
+<h1>IEM Case Insert - new smaller fit</h1>
+<p class="sub">The insert he printed (83.5 x 38 x 26 mm) was too tall and too wide for the case. The pockets and the finger notches were fine. This is the new, slightly undersized design based on two caliper photos of the case. Will said a little play in the case is OK, so the insert is slightly undersized. <strong>Will approved the drawings, and the STL is built.</strong></p>
 
-<div class="warn">
-  <strong>PROPOSAL - waiting for Will's approval.</strong> Drawings come first this time. The insert will be <strong>76.0 x 36.0 x 22.0 mm</strong> (slightly undersized, since a little play is OK), with the same 34 x 23 mm R10 pockets and finger notches, now cut all the way through (no pocket floor) so the curved case floor has room. The old STL downloads below have NOT been changed and do not fit this new design. Do not print them.
+<div class="ok">
+  <strong>Approved design: 76.0 x 36.0 x 22.0 mm.</strong> Same 34 x 23 mm R10 pockets and finger notches, now cut all the way through (no pocket floor) so the curved case floor has room. The fit-test plate is unchanged. The old STL downloads below have NOT been changed and do not fit this new design. Do not print them.
 </div>
 
 <div class="downloads">
-  <a class="dl primary" href="drawing_proposal_top.png">
-    <span class="ico">PNG</span>
-    <span><span class="big">Proposal 1 - top view of the insert</span><br><span class="small">Overall width, depth, pocket sizes and the cable channel, in millimetres.</span></span>
+  <a class="dl primary" href="iem_insert.stl" download>
+    <span class="ico">STL</span>
+    <span><span class="big">iem_insert.stl - the new insert (print this one)</span><br><span class="small">76.0 x 36.0 x 22.0 mm, one piece, flat bottom, no supports. About 19 g of PLA, 1.4 to 2.1 hours.</span></span>
   </a>
-  <a class="dl primary" href="drawing_proposal_section.png">
+  <a class="dl" href="drawing_proposal_top.png">
     <span class="ico">PNG</span>
-    <span><span class="big">Proposal 2 - sections in the case</span><br><span class="small">Case rim, curved floor, through-pocket holes, height below the rim and play at the walls.</span></span>
+    <span><span class="big">Drawing 1 - top view of the insert</span><br><span class="small">Overall width, depth, pocket sizes and the cable channel, in millimetres.</span></span>
   </a>
-  <a class="dl primary" href="drawing_proposal_case.png">
+  <a class="dl" href="drawing_proposal_section.png">
     <span class="ico">PNG</span>
-    <span><span class="big">Proposal 3 - case caliper readings</span><br><span class="small">The 24 mm and 78 to 80 mm readings marked, so Will can check them.</span></span>
+    <span><span class="big">Drawing 2 - sections in the case</span><br><span class="small">Case rim, curved floor, through-pocket holes, height below the rim and play at the walls.</span></span>
+  </a>
+  <a class="dl" href="drawing_proposal_case.png">
+    <span class="ico">PNG</span>
+    <span><span class="big">Drawing 3 - case caliper readings</span><br><span class="small">The 24 mm and 78 to 80 mm readings marked.</span></span>
   </a>
   <a class="dl" href="iem_case.py" download>
     <span class="ico">PY</span>
-    <span><span class="big">iem_case.py - editable source</span><br><span class="small">All sizes are in the PARAMETERS block at the top. STL export is switched off until approval.</span></span>
+    <span><span class="big">iem_case.py - editable source</span><br><span class="small">All sizes are in the PARAMETERS block at the top. Running it writes iem_insert.stl.</span></span>
   </a>
   <a class="dl" href="make_proposal_drawings.py" download>
     <span class="ico">PY</span>
-    <span><span class="big">make_proposal_drawings.py</span><br><span class="small">Draws the three proposal sheets above. It does not make any STL file.</span></span>
+    <span><span class="big">make_proposal_drawings.py</span><br><span class="small">Draws the three drawing sheets above. It does not make any STL file.</span></span>
   </a>
 </div>
 
 <h2>What the drawings show</h2>
 
 <figure>
-  <img src="drawing_proposal_top.png" alt="Top view of the proposed insert: 76 mm across the case, 36 mm along the case, two 34 by 23 mm through-hole pockets with R10 corners and finger notches, a 8 mm wide cable channel along the open side" loading="lazy">
-  <figcaption><strong>Proposal 1 - top view.</strong> The insert is 76.0 mm across the case (hinge side to clasp side) and 36.0 mm along the case. That gives 1.5 mm of play on each side if the inside is 79 mm, and it still fits if the inside is 78 mm (1.0 mm play each side). The two pockets are the same 34 x 23 mm, R10, as before, but they now go all the way through. The finger notch keeps its 14 mm width and 6 mm reach into the pocket; it reaches 0.5 mm into the land, and 2 mm of solid plastic stays between the two notches. The cable channel is 8.0 mm wide and 7.0 mm deep, open on top.</figcaption>
+  <img src="drawing_proposal_top.png" alt="Top view of the insert: 76 mm across the case, 36 mm along the case, two 34 by 23 mm through-hole pockets with R10 corners and finger notches, a 8 mm wide cable channel along the open side" loading="lazy">
+  <figcaption><strong>Drawing 1 - top view.</strong> The insert is 76.0 mm across the case (hinge side to clasp side) and 36.0 mm along the case. That gives 1.5 mm of play on each side if the inside is 79 mm, and it still fits if the inside is 78 mm (1.0 mm play each side). The two pockets are the same 34 x 23 mm, R10, as before, but they now go all the way through. The finger notch keeps its 14 mm width and 6 mm reach into the pocket; it reaches 0.5 mm into the land, and 2 mm of solid plastic stays between the two notches. The cable channel is 8.0 mm wide and 7.0 mm deep, open on top.</figcaption>
 </figure>
 
 <figure>
   <img src="drawing_proposal_section.png" alt="Two sections through the case with the insert in place: the insert is 22 mm tall and 2 mm below the 24 mm rim, with 1.5 mm play to each side wall, pockets open at the bottom, and a curved case floor drawn as an example" loading="lazy">
-  <figcaption><strong>Proposal 2 - sections in the case.</strong> Section A-A crosses the case width through both pockets: 76.0 mm insert inside a 79 mm opening, 1.5 mm play each side (still 1.0 mm each side if the inside is 78 mm), 22 mm tall, 2 mm below the 24 mm rim. Section B-B runs along the case length and shows the pocket hole, the cable channel and the low lip, with about 62.5 mm left open for the cable. The curved floor is drawn as an example only; its real depth is not measured yet.</figcaption>
+  <figcaption><strong>Drawing 2 - sections in the case.</strong> Section A-A crosses the case width through both pockets: 76.0 mm insert inside a 79 mm opening, 1.5 mm play each side (still 1.0 mm each side if the inside is 78 mm), 22 mm tall, 2 mm below the 24 mm rim. Section B-B runs along the case length and shows the pocket hole, the cable channel and the low lip, with about 62.5 mm left open for the cable. The curved floor is drawn as an example only; its real depth is not measured yet.</figcaption>
 </figure>
 
 <figure>
   <img src="drawing_proposal_case.png" alt="Top view and side cut of the case with caliper readings marked: about 24 mm deep inside and 78 to 80 mm across the opening, with a list of assumptions to check" loading="lazy">
-  <figcaption><strong>Proposal 3 - the caliper readings I used.</strong> Across the opening: 78 to 80 mm reading, 79 mm used. Depth: about 24 mm reading; the floor curves down to a deeper point in the middle. Length along the case: still the old 100 mm guess, not measured. Please check all three.</figcaption>
+  <figcaption><strong>Drawing 3 - the caliper readings I used.</strong> Across the opening: 78 to 80 mm reading, 79 mm used. Depth: about 24 mm reading; the floor curves down to a deeper point in the middle. Length along the case: still the old 100 mm guess, not measured. Please check all three.</figcaption>
 </figure>
 
 <h2>Dimensions used</h2>
@@ -106,13 +110,13 @@
   <tr><th>Depth to the rim</th><td class="num">about 24 mm at the edges; floor curved, deepest in the middle (not measured)</td></tr>
   <tr><th>Length along the case</th><td class="num">100 mm - still assumed, not measured</td></tr>
   <tr><th>Recess corner radius</th><td class="num">8 mm - assumed, to check</td></tr>
-  <tr><th>Insert (proposal, slightly undersized)</th><td></td></tr>
-  <tr><th>Across the case x along the case x height</th><td class="num">76.0 x 36.0 x 22.0 mm (was 77.0 x 36.5 x 22.0; printed one was 83.5 x 38.0 x 26.0)</td></tr>
+  <tr><th>Insert (approved, slightly undersized)</th><td></td></tr>
+  <tr><th>Across the case x along the case x height</th><td class="num">76.0 x 36.0 x 22.0 mm (printed one was 83.5 x 38.0 x 26.0)</td></tr>
   <tr><th>Across the case layout</th><td class="num">end wall 2.5 + pocket 34.0 + land 3.0 + pocket 34.0 + end wall 2.5 = 76.0 mm</td></tr>
   <tr><th>Play to the case wall</th><td class="num">1.5 mm each side if the inside is 79 mm; 1.0 mm each side if 78 mm</td></tr>
   <tr><th>Along the case layout</th><td class="num">lip 1.5 + channel 8.0 + land 1.5 + pocket 23.0 + wall 2.0 = 36.0 mm</td></tr>
   <tr><th>Insert top below the rim</th><td class="num">2.0 mm (24 - 22), a parameter</td></tr>
-  <tr><th>Pockets <span class="tag blue">UNCHANGED SIZE, NOW THROUGH-HOLES</span></th><td></td></tr>
+  <tr><th>Pockets <span class="tag blue">SAME SIZE, NOW THROUGH-HOLES</span></th><td></td></tr>
   <tr><th>Length x width x corner radius</th><td class="num">34 x 23 mm, R10</td></tr>
   <tr><th>Depth</th><td class="num">22 mm - all the way through, no floor</td></tr>
   <tr><th>Finger notches</th><td class="num">14 mm wide, 6 mm into the pocket, 0.5 mm into the land; 2 mm web between them</td></tr>
@@ -121,14 +125,15 @@
   <tr><th>Low lip</th><td class="num">1.5 mm wide, 3.5 mm above the channel floor</td></tr>
   <tr><th>Walls</th><td class="num">end wall 2.5 mm; land 3.0 mm between pockets; land to channel 1.5 mm; outer wall 2.0 mm</td></tr>
 </table>
-<p>All of these values are in the <strong>PARAMETERS</strong> block at the top of <code>iem_case.py</code>. Change one number there and run the drawing script again.</p>
+<p>All of these values are in the <strong>PARAMETERS</strong> block at the top of <code>iem_case.py</code>. Change one number there and run the script again.</p>
 
-<h2>What is still needed from Will</h2>
+<h2>What to check on the print</h2>
 <ul>
-  <li><strong>Approve the drawings</strong>, or say what to change.</li>
-  <li><strong>Calipers:</strong> the inside width at the rim (78, 79 or 80 mm?), the deepest point of the curved floor (in the middle), the inside length from end wall to end wall, and the inside corner radius of the floor.</li>
+  <li><strong>Fit across the case:</strong> the insert should drop in with 1.0 to 1.5 mm of play on each side.</li>
+  <li><strong>Height:</strong> the top should sit about 2 mm below the case rim, so the lid closes.</li>
+  <li><strong>Pocket floor:</strong> the curved case floor should not hit the IEMs through the open pockets. If it does, check the deepest point of the floor with calipers.</li>
+  <li><strong>Pocket size:</strong> the pockets are unchanged from the one that fit.</li>
 </ul>
-<p>After approval, the STL will be rebuilt with the approved sizes. The fit-test plate is unchanged. The STLs are still on hold.</p>
 
 <h2>Previous files (not changed)</h2>
 <ul>
