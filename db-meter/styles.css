@@ -924,6 +924,50 @@ main {
   max-width: 160px;
 }
 
+/* offset field with large minus / plus step buttons */
+
+.offsetrow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  max-width: 300px;
+}
+
+.offsetrow .input--num {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  height: 56px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.stepbtn {
+  flex: none;
+  width: 64px;
+  min-height: 56px;
+  height: 56px;
+  padding: 0;
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.stepbtn:active,
+.stepbtn.is-held {
+  background: rgba(255, 158, 27, 0.18);
+  border-color: rgba(255, 158, 27, 0.7);
+  opacity: 1;
+}
+
 .input::placeholder {
   color: var(--faint);
 }
