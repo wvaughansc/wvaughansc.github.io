@@ -2,11 +2,10 @@
 """
 iem_case.py - removable insert for Will Vaughan's custom IEM case.
 
-Plain Python + NumPy only (no CAD kernel). It writes two 3D-printable files
-next to this script:
+Plain Python + NumPy only (no CAD kernel). It writes a 3D-printable file next
+to this script:
 
     iem_insert.stl   the insert (one piece, flat bottom, no supports)
-    fit_test.stl     flat plate with 4 labelled pocket openings (size test)
 
 How to change the model: edit the PARAMETERS block below, run
 
@@ -14,15 +13,12 @@ How to change the model: edit the PARAMETERS block below, run
 
 and slice the new iem_insert.stl.
 
-PROPOSAL STAGE (Dec 21): Will's caliper photos give a case inside width of
-78-80 mm across the opening and about 24 mm deep (curved floor). Will said a
-little play is OK, so the insert is 76.0 x 36.0 x 22.0 mm (1.5 mm play each
-side if the inside is 79 mm), with the pockets cut ALL THE WAY THROUGH (no
-floor) so the curved floor has room. Drawings come first: run
-
-    python make_proposal_drawings.py
-
-STL export in main() is paused until the drawings are approved.
+Approved design (Dec 21): 76.0 x 36.0 x 22.0 mm (slightly undersized, a little
+play in the case is OK). Pockets 34 x 23 mm, R10, unchanged, now through-holes
+(no floor) so the curved case floor has room. Finger notches unchanged; they
+reach 0.5 mm into the land, leaving a 2.0 mm web between them.
+The fit-test plate is NOT rebuilt here any more; the published fit-test gauge
+(iem-case/files/fit_test_gauge.stl) stays as it is.
 
 Coordinates (insert, local): x = along the case length (0 = edge with the
 cable channel, x = INSERT_WIDTH = edge at the case end wall), y = across the
@@ -71,8 +67,8 @@ LID_CLEARANCE = 2.0          # gap from the top of the insert to the lid (24 - 2
 # The pockets go all the way through the insert so the curved case floor can
 # poke up into them. No pocket floor.
 POCKET_THROUGH = True        # True = open at the bottom (no floor)
-POCKET_LENGTH = 34.0         # unchanged - approved as-is
-POCKET_WIDTH = 23.0          # unchanged - approved as-is
+POCKET_LENGTH = 34.0         # unchanged - approved as-is (across the case)
+POCKET_WIDTH = 23.0          # unchanged - approved as-is (along the case)
 POCKET_DEPTH = 22.0          # = INSERT_HEIGHT: goes all the way through
 POCKET_CORNER_R = 10.0       # unchanged - approved as-is
 POCKET_CHAMFER = 0.8         # 45 deg chamfer on the pocket top edge
@@ -84,7 +80,7 @@ NOTCH_LAND_DEPTH = 0.5       # into the land (0.5 keeps a 2.0 mm web in the 3.0 
 NOTCH_OVERLAP = 6.0          # how far it reaches back into the pocket
 NOTCH_CORNER_R = 5.0         # rounded end of the cutout
 
-# ---- Layout along the length ------------------------------------------------
+# ---- Layout across the case -------------------------------------------------
 END_WALL = 2.5               # solid wall at each end of the insert
 # The land between the two pockets is calculated, see derived values below.
 
@@ -103,23 +99,6 @@ WALL_RIGHT = 2.0             # outer wall to the right of the pockets
 ARC_GRID = 0.4               # grid in the pocket corner zones
 COARSE_GRID = 2.0            # grid where the surface is flat
 RAMP_STEPS = 8               # steps over each channel ramp
-FIT_GRID = 1.2               # grid around the fit-test openings
-FIT_HOLE_GRID = 0.75         # grid around the small label holes
-FIT_COARSE = 4.0             # grid on the flat fit-test plate
-
-# ---- Fit-test plate ----------------------------------------------------------
-FIT_PLATE_THICKNESS = 4.0
-FIT_WALL = 6.0               # material around the openings
-FIT_GAP = 14.0               # room between the rows (holds the label holes)
-FIT_LABEL_HOLE_D = 3.0       # small through-holes that mark opening 1, 2, 3, 4
-FIT_LABEL_HOLE_PITCH = 5.0
-# (label, opening length, opening width, corner radius, number of label holes)
-FIT_SIZES = [
-    (1, 30.0, 19.0, 8.0, 1),
-    (2, 34.0, 23.0, 10.0, 2),   # same as the insert pockets (placeholder)
-    (3, 38.0, 25.0, 11.0, 3),
-    (4, 42.0, 27.0, 12.0, 4),
-]
 
 # ============================================================================
 # Derived values - do not edit
@@ -143,6 +122,7 @@ def local_to_case(x, y):
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     return CLEARANCE_PER_SIDE + y, CLEARANCE_PER_SIDE + INSERT_WIDTH - x
+
 
 X_LIP_END = LIP_WIDTH
 X_LAND_LEFT = LIP_WIDTH + CHANNEL_WIDTH
@@ -220,17 +200,15 @@ def _check_parameters():
         msg.append("insert outer corner radius is larger than the recess corner allows")
     if INSERT_CORNER_R > INSERT_WIDTH / 2 or INSERT_CORNER_R > INSERT_LENGTH / 2:
         msg.append("INSERT_CORNER_R too large")
+    if not POCKET_THROUGH:
+        msg.append("this script builds the approved through-hole insert only (POCKET_THROUGH = True)")
     if POCKET_THROUGH:
         if abs(POCKET_DEPTH - INSERT_HEIGHT) > 1e-6:
             msg.append("POCKET_DEPTH must equal INSERT_HEIGHT for through-holes")
         if POCKET_FLOOR_FILLET > 1e-6:
             msg.append("POCKET_FLOOR_FILLET must be 0 for through-holes")
-    elif POCKET_DEPTH + 2.0 > INSERT_HEIGHT:
-        msg.append("pocket floor is too thin")
     if POCKET_CORNER_R > min(POCKET_WIDTH, POCKET_LENGTH) / 2:
         msg.append("POCKET_CORNER_R too large for the pocket")
-    if POCKET_FLOOR_FILLET > min(POCKET_WIDTH, POCKET_LENGTH) / 2 - 0.5:
-        msg.append("POCKET_FLOOR_FILLET too large")
     if POCKET_CHAMFER <= 0 or POCKET_CHAMFER > 2.0:
         msg.append("POCKET_CHAMFER must be in (0, 2] mm")
     if 2.0 * CHANNEL_BOTTOM_R + 2.0 * CHANNEL_SLOPE_W >= CHANNEL_WIDTH:
@@ -261,17 +239,13 @@ def inside_dist(x, y, cx, cy, a, b, r):
 def carve_depth(u):
     """Depth below the top for one rounded-rectangle cutout (u = inside distance).
 
-    For through-hole pockets (POCKET_FLOOR_FILLET = 0) the cut goes all the way
-    through the insert. For a floored pocket: chamfer for u in [-c, 0], vertical
-    wall just inside u = 0, round fillet for u in [0, fillet], flat floor beyond.
+    Chamfer for u in [-c, 0], vertical wall just inside u = 0, flat floor
+    beyond (the pocket is a through-hole, so the floor is z = 0).
     """
     c, rf, d = POCKET_CHAMFER, POCKET_FLOOR_FILLET, POCKET_DEPTH
     u = np.where(np.abs(u) < 1e-4, 0.0, u)      # nodes snapped onto the edge = wall top
-    if rf <= 1e-9:
-        inner = np.full_like(u, d)
-    else:
-        inner = d - rf + np.sqrt(np.maximum(rf * rf - (rf - u) ** 2, 0.0))
-        inner = np.where(u >= rf, d, inner)
+    inner = d - rf + np.sqrt(np.maximum(rf * rf - (rf - u) ** 2, 0.0))
+    inner = np.where(u >= rf, d, inner)
     # u <= 0: 45 degree chamfer from 0 (at u = -c) to c (wall top, at u = 0)
     return np.where(u <= 0.0, np.clip(c + u, 0.0, c), inner)
 
@@ -389,14 +363,10 @@ def rounded_rect_plan(W, L, R, X, Y):
 def _snap_to_edges(nodes, quads, carves, reach, push_in=0.0, both_sides=False):
     """Snap grid nodes near a cutout edge onto the edge (exact rounded outline).
 
-    The grid is a tensor grid, so a round cutout edge would come out as a
-    staircase. Nodes within `reach` OUTSIDE the edge move onto the edge, and
-    (for the insert, where the wall sits on the edge) nodes up to `push_in`
-    INSIDE the edge move onto a parallel line one step in, so the wall is a
-    clean ruled strip between two rings that follow the outline. With
-    `both_sides` nodes just inside the edge also move onto the edge itself
-    (used by the flat fit-test plate). A node is put back when snapping
-    would fold or squash one of its grid cells.
+    Nodes within `reach` OUTSIDE the edge move onto the edge, and nodes up to
+    `push_in` INSIDE the edge move onto a parallel line one step in, so the
+    wall is a clean ruled strip between two rings that follow the outline. A
+    node is put back when snapping would fold or squash one of its cells.
     """
     orig = nodes.copy()
     p = nodes.copy()
@@ -495,7 +465,6 @@ def check_mesh(tris, name):
     v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
     vol = float(np.sum(np.einsum("ij,ij->i", v0, np.cross(v1, v2))) / 6.0)
     area = float(np.sum(np.linalg.norm(np.cross(v1 - v0, v2 - v0), axis=1)) / 2.0)
-    z = flat[:, 2]
     stats = {
         "name": name,
         "triangles": int(tris.shape[0]),
@@ -517,26 +486,15 @@ def check_mesh(tris, name):
 # Insert
 # ============================================================================
 
-def _fillet_stations():
-    rf = POCKET_FLOOR_FILLET
-    if rf <= 1e-9:
-        return [0.5]
-    s = [0.25, 0.7, 1.2, 1.7, 2.0]
-    return [min(v, rf) for v in s if v < rf - 1e-9] + [rf]
-
-
 def _insert_grid():
     W, L, R = INSERT_WIDTH, INSERT_LENGTH, INSERT_CORNER_R
     c, r = POCKET_CHAMFER, POCKET_CORNER_R
-    fs = _fillet_stations()
 
     # ---- x stations ---------------------------------------------------------
     fx = list(CHANNEL_PROFILE_X)
     fx += [X_POCKET_L - c, X_POCKET_L, X_POCKET_R, X_POCKET_R + c]
-    fx += [X_POCKET_L + s for s in fs] + [X_POCKET_R - s for s in fs]
     for cx, cy, a, b, rr in CARVES[2:]:                 # finger notches
         fx += [cx - a - c, cx - a, cx + a, cx + a + c]
-        fx += [cx - a + s for s in fs] + [cx + a - s for s in fs]
     fx += [R, W - R]
     dense_x = [(X_POCKET_L, X_POCKET_L + r, ARC_GRID), (X_POCKET_R - r, X_POCKET_R, ARC_GRID)]
     X = _stations(0.0, W, fx, dense_x, COARSE_GRID)
@@ -548,23 +506,23 @@ def _insert_grid():
     dense_y = []
     for y0, y1 in zip(POCKET_Y0, POCKET_Y1):
         fy += [y0 - c, y0, y1, y1 + c]
-        fy += [y0 + s for s in fs] + [y1 - s for s in fs]
         dense_y += [(y0, y0 + r, ARC_GRID), (y1 - r, y1, ARC_GRID)]
     for cx, cy, a, b, rr in CARVES[2:]:
         fy += [cy - b - c, cy - b, cy + b, cy + b + c]
-        fy += [cy - b + s for s in fs] + [cy + b - s for s in fs]
         dense_y.append((cy - b - 1.0, cy + b + 1.0, ARC_GRID))
     Y = _stations(0.0, L, fy, dense_y, COARSE_GRID)
     return X, Y
 
 
 def build_insert_mesh():
-    """Insert mesh: returns (tris (T,3,3) float array, stats dict)."""
+    """Through-hole insert mesh: returns (tris (T,3,3) float array, stats dict).
+
+    Nodes inside a pocket/notch outline are open (z = 0, shared with the
+    bottom). Cells fully inside are dropped. A sloped strip between the outline
+    ring and the first ring inside makes the pocket wall, and the chamfer sits
+    on the outline ring at the top.
+    """
     _check_parameters()
-    if POCKET_THROUGH:
-        raise NotImplementedError(
-            "Through-hole insert mesh is built after the drawings are approved."
-        )
     W, L, R = INSERT_WIDTH, INSERT_LENGTH, INSERT_CORNER_R
     X, Y = _insert_grid()
     nodes, quads, _ = rounded_rect_plan(W, L, R, X, Y)
@@ -573,122 +531,15 @@ def build_insert_mesh():
     # only snap nodes well inside the footprint (never the outer boundary)
     far_outer = inside_dist(nodes[:, 0], nodes[:, 1], W / 2.0, L / 2.0, W / 2.0, L / 2.0, R) > 2.0 * ARC_GRID
     nodes = np.where(far_outer[:, None], snapped, nodes)
-    h = top_height(nodes[:, 0], nodes[:, 1])
-    v = np.column_stack([nodes, h])
-    top = v[quads_to_tris(quads)]                       # (T,3,3), CCW from above
 
-    # ---- index topology -----------------------------------------------------
-    flat = np.round(top.reshape(-1, 3), 6)
-    uniq, inv = np.unique(flat, axis=0, return_inverse=True)
-    tb = inv.reshape(-1, 3).astype(np.int64)
-    bnd = directed_boundary(tb)
-    n = len(uniq)
-    assert np.all(uniq[list(bnd.ravel()), 2] > 0.5), "outer boundary must be above the bottom"
-    bot = uniq.copy()
-    bot[:, 2] = 0.0
-    centre = np.array([[W / 2.0, L / 2.0, 0.0]])
-    verts = np.vstack([uniq, bot, centre])
-    cid = len(verts) - 1
-    tris = [tb]
-    # outer side wall: (a_top, a_bot, b_bot) + (a_top, b_bot, b_top) -> outward
-    tris.append(np.column_stack([bnd[:, 0], bnd[:, 0] + n, bnd[:, 1] + n]))
-    tris.append(np.column_stack([bnd[:, 0], bnd[:, 1] + n, bnd[:, 1]]))
-    # flat bottom: fan from the centre (the footprint is convex)
-    tris.append(np.column_stack([np.full(len(bnd), cid), bnd[:, 1] + n, bnd[:, 0] + n]))
-    tris = np.vstack(tris)
-    out = verts[tris]
-    stats = check_mesh(out, "iem_insert")
-    stats["grid"] = [len(X), len(Y)]
-    return out, stats
-
-
-# ============================================================================
-# Fit-test plate: flat plate, 4 rounded openings, 1..4 label holes per opening
-# ============================================================================
-
-def fit_test_layout():
-    """Returns (plate W, L, openings, label holes).
-
-    openings: list of (cx, cy, half_len, half_wid, corner_r, label, n_holes)
-    label holes: list of (x, y)
-    """
-    cols = 2
-    rows = int(np.ceil(len(FIT_SIZES) / cols))
-    col_w = [max(FIT_SIZES[i][1] for i in range(c, len(FIT_SIZES), cols)) for c in range(cols)]
-    row_h = [max(FIT_SIZES[i][2] for i in range(r * cols, min((r + 1) * cols, len(FIT_SIZES))))
-             for r in range(rows)]
-    col_cx, xcur = [], FIT_WALL
-    for w in col_w:
-        col_cx.append(xcur + w / 2.0)
-        xcur += w + FIT_GAP
-    plate_w = xcur - FIT_GAP + FIT_WALL
-    row_cy, ycur = [], FIT_WALL
-    for h in row_h:
-        row_cy.append(ycur + h / 2.0)
-        ycur += h + FIT_GAP
-    plate_l = ycur + FIT_WALL          # the last FIT_GAP band holds label holes
-    opens = []
-    for idx, (label, ol, ow, orr, nh) in enumerate(FIT_SIZES):
-        r, c = divmod(idx, cols)
-        opens.append((col_cx[c], row_cy[r], ol / 2.0, ow / 2.0, orr, label, nh))
-    holes = []
-    for r in range(rows):
-        y = row_cy[r] + row_h[r] / 2.0 + FIT_GAP / 2.0     # band under this row
-        for c in range(cols):
-            idx = r * cols + c
-            if idx >= len(FIT_SIZES):
-                continue
-            nh = FIT_SIZES[idx][4]
-            x0 = col_cx[c] - 0.5 * FIT_LABEL_HOLE_PITCH * (nh - 1)
-            for k in range(nh):
-                holes.append((x0 + k * FIT_LABEL_HOLE_PITCH, y))
-    return plate_w, plate_l, opens, holes, col_cx, row_cy, row_h, col_w
-
-
-def build_fit_test_mesh():
-    """Flat plate with through openings and through label holes."""
-    plate_w, plate_l, opens, holes, col_cx, row_cy, row_h, col_w = fit_test_layout()
-    T = FIT_PLATE_THICKNESS
-    R = 6.0
-    rr_hole = FIT_LABEL_HOLE_D / 2.0
-    forced_x = [R, plate_w - R]
-    forced_y = [R, plate_l - R]
-    dense_x, dense_y = [], []
-    for cx, cy, a, b, orr, label, nh in opens:
-        forced_x += [cx - a, cx + a]
-        forced_y += [cy - b, cy + b]
-        dense_x += [(cx - a, cx - a + orr + 0.8, FIT_GRID), (cx + a - orr - 0.8, cx + a, FIT_GRID)]
-        dense_y += [(cy - b, cy - b + orr + 0.8, FIT_GRID), (cy + b - orr - 0.8, cy + b, FIT_GRID)]
-    for hx, hy in holes:
-        forced_x += [hx - rr_hole, hx + rr_hole]
-        forced_y += [hy - rr_hole, hy + rr_hole]
-        dense_x.append((hx - rr_hole - 0.4, hx + rr_hole + 0.4, FIT_HOLE_GRID))
-        dense_y.append((hy - rr_hole - 0.4, hy + rr_hole + 0.4, FIT_HOLE_GRID))
-    X = _stations(0.0, plate_w, forced_x, dense_x, FIT_COARSE)
-    Y = _stations(0.0, plate_l, forced_y, dense_y, FIT_COARSE)
-    nodes, quads, _ = rounded_rect_plan(plate_w, plate_l, R, X, Y)
-    far_outer = inside_dist(nodes[:, 0], nodes[:, 1], plate_w / 2.0, plate_l / 2.0,
-                            plate_w / 2.0, plate_l / 2.0, R) > 2.0 * FIT_GRID
-    snapped = _snap_to_edges(nodes, quads, [(o[0], o[1], o[2], o[3], o[4]) for o in opens],
-                             0.55 * FIT_GRID, both_sides=True)
-    nodes = np.where(far_outer[:, None], snapped, nodes)
-
-    # nodes ON an opening outline stay at the top (z = T): the wall is the sloped
-    # cell between the outline ring (z = T) and the first ring inside (z = 0),
-    # so no knife-edge can form along the outline
     inside = np.zeros(len(nodes), dtype=bool)
-    for cx, cy, a, b, orr, label, nh in opens:
-        inside |= inside_dist(nodes[:, 0], nodes[:, 1], cx, cy, a, b, orr) > 1e-4
-    for hx, hy in holes:
-        inside |= (nodes[:, 0] - hx) ** 2 + (nodes[:, 1] - hy) ** 2 < rr_hole * rr_hole
+    for cx, cy, a, b, rr in CARVES:
+        inside |= inside_dist(nodes[:, 0], nodes[:, 1], cx, cy, a, b, rr) > 1e-4
     solid_node = ~inside
-    # A cell that has two opening corners on one edge and solid corners on the
-    # other side makes the top and bottom surfaces touch along that edge (a
-    # knife edge, 4 faces on one edge). Close those pinch edges by lifting the
-    # two opening corners to the top: the wall just steps in by less than one
-    # grid cell there.
     N = len(nodes)
-    for _ in range(60):
+    # close pinch edges (an edge with two open corners shared by two cells that
+    # both have a solid corner) by lifting those corners to the top
+    for _ in range(80):
         e = np.vstack([quads[:, [0, 1]], quads[:, [1, 2]], quads[:, [2, 3]], quads[:, [3, 0]]])
         qid = np.tile(np.arange(len(quads)), 4)
         ek = np.sort(e, axis=1).astype(np.int64)
@@ -700,27 +551,33 @@ def build_fit_test_mesh():
         pair = second - first == 2
         if not pair.any():
             break
-        # the two quads that share each such edge
         qa = qid[order][first[pair]]
         qb = qid[order][first[pair] + 1]
-        # the shared edge is the second half of the duplicated list: take the node pair from `e`
         ea, eb = e[order][first[pair]], e[order][first[pair] + 1]
         same = (ea[:, 0] == eb[:, 1]) & (ea[:, 1] == eb[:, 0])
         n1, n2 = eb[same, 0], eb[same, 1]
         qa, qb = qa[same], qb[same]
-        open_edge = ~solid_node[n1] & ~solid_node[n2]
-        solid_a = solid_node[quads[qa]].any(axis=1)
-        solid_b = solid_node[quads[qb]].any(axis=1)
-        bad = open_edge & solid_a & solid_b
+        bad = (~solid_node[n1] & ~solid_node[n2]
+               & solid_node[quads[qa]].any(axis=1) & solid_node[quads[qb]].any(axis=1))
         if not bad.any():
             break
         solid_node[n1[bad]] = True
         solid_node[n2[bad]] = True
-    h = np.where(solid_node, T, 0.0)
+    h_all = top_height(nodes[:, 0], nodes[:, 1])
+    h = np.where(solid_node, h_all, 0.0)
+    # lifted nodes that sit just inside an outline take the height of the solid
+    # corners of the cells they belong to (the wall steps in, no knife edge)
+    lifted = solid_node & (h_all < 0.5)
+    if lifted.any():
+        for qi in np.where(lifted[quads].any(axis=1))[0]:
+            corners = quads[qi]
+            for nid in corners[lifted[corners]]:
+                vals = [h_all[c] for c in corners
+                        if c != nid and solid_node[c] and not lifted[c]]
+                h[nid] = max(vals) if vals else INSERT_HEIGHT
     solid = (h[quads] > 0.0).any(axis=1)
     quads = quads[solid]
 
-    # vertices: top surface (z = h) + bottom twins (z = 0) for top vertices above 0
     keep_nodes = np.unique(quads)
     hk = h[keep_nodes]
     vtop = np.column_stack([nodes[keep_nodes], hk])
@@ -731,22 +588,20 @@ def build_fit_test_mesh():
     verts = np.vstack([vtop, vbot])
     remap = -np.ones(len(nodes), dtype=np.int64)
     remap[keep_nodes] = np.arange(n_top)
-    bot_id = np.arange(n_top, dtype=np.int64)               # h == 0: shared vertex
-    bot_id[above] = n_top + np.arange(int(above.sum()))     # h > 0: bottom twin
+    bot_id = np.arange(n_top, dtype=np.int64)
+    bot_id[above] = n_top + np.arange(int(above.sum()))
     tq = remap[quads]
     bq = bot_id[tq]
     ta = tq[:, [0, 1, 2]]
     tb_ = tq[:, [0, 2, 3]]
     ba = bq[:, [0, 2, 1]]
     bb = bq[:, [0, 3, 2]]                                           # normal -z
-    # a cell inside an opening has all corners on z = 0: drop its top and bottom pair
-    keep_a = ((verts[ta[:, 0], 2] > 0) | (verts[ta[:, 1], 2] > 0) | (verts[ta[:, 2], 2] > 0))
-    keep_b = ((verts[tb_[:, 0], 2] > 0) | (verts[tb_[:, 1], 2] > 0) | (verts[tb_[:, 2], 2] > 0))
+    keep_a = (verts[ta[:, 0], 2] > 0) | (verts[ta[:, 1], 2] > 0) | (verts[ta[:, 2], 2] > 0)
+    keep_b = (verts[tb_[:, 0], 2] > 0) | (verts[tb_[:, 1], 2] > 0) | (verts[tb_[:, 2], 2] > 0)
     top_idx = np.vstack([ta[keep_a], tb_[keep_b]])
     bot_idx = np.vstack([ba[keep_a], bb[keep_b]])
     bnd = directed_boundary(top_idx)
     all_idx = np.vstack([top_idx, bot_idx])
-    # walls only around the outer rim (boundary edges whose top vertices are at z = T)
     wall = []
     for a, b in bnd:
         za, zb = verts[a, 2], verts[b, 2]
@@ -754,15 +609,16 @@ def build_fit_test_mesh():
         if za > 0.5 and zb > 0.5:               # outer rim
             wall.append([int(a), ai, bi])
             wall.append([int(a), bi, int(b)])
-        elif za > 0.5:                          # half wall next to an opening
+        elif za > 0.5:                          # half wall next to a hole
             wall.append([int(a), ai, int(b)])
         elif zb > 0.5:
             wall.append([int(a), bi, int(b)])
     if wall:
         all_idx = np.vstack([all_idx, np.array(wall, dtype=np.int64)])
     out = verts[all_idx]
-    stats = check_mesh(out, "fit_test")
+    stats = check_mesh(out, "iem_insert")
     stats["grid"] = [len(X), len(Y)]
+    stats["through_holes"] = True
     return out, stats
 
 
@@ -802,19 +658,6 @@ def insert_summary():
     }
 
 
-def fit_test_info():
-    plate_w, plate_l, opens, holes, col_cx, row_cy, row_h, col_w = fit_test_layout()
-    return {
-        "plate": [round(plate_w, 2), round(plate_l, 2), FIT_PLATE_THICKNESS],
-        "openings": [{"label": int(o[5]), "length": o[2] * 2, "width": o[3] * 2,
-                      "corner_r": o[4], "cx": round(o[0], 2), "cy": round(o[1], 2),
-                      "n_holes": int(o[6])} for o in opens],
-        "label_holes": [(round(x, 2), round(y, 2)) for x, y in holes],
-        "col_cx": [round(v, 2) for v in col_cx], "row_cy": [round(v, 2) for v in row_cy],
-        "row_h": [round(v, 2) for v in row_h], "col_w": [round(v, 2) for v in col_w],
-    }
-
-
 def print_estimate(stats):
     v = stats["volume_cm3"]
     shell = min(v, stats["surface_cm2"] * 0.105)        # ~2.5 walls x 0.42 mm
@@ -827,25 +670,12 @@ def print_estimate(stats):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     _check_parameters()
-    if POCKET_THROUGH:
-        raise SystemExit(
-            "PROPOSAL STAGE: the through-hole insert mesh is not built yet. "
-            "Drawings come first (python make_proposal_drawings.py); the STL "
-            "will be generated after Will approves the drawings."
-        )
     tris, st = build_insert_mesh()
     p1 = os.path.join(here, "iem_insert.stl")
     write_binary_stl(p1, tris)
     st["file_kb"] = round(os.path.getsize(p1) / 1024.0, 1)
     print("insert:", st)
     print("estimate:", print_estimate(st))
-
-    tris2, st2 = build_fit_test_mesh()
-    p2 = os.path.join(here, "fit_test.stl")
-    write_binary_stl(p2, tris2)
-    st2["file_kb"] = round(os.path.getsize(p2) / 1024.0, 1)
-    print("fit   :", st2)
-    print("fit layout:", fit_test_info()["plate"])
 
 
 if __name__ == "__main__":
