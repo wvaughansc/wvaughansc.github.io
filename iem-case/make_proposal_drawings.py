@@ -134,7 +134,7 @@ def sheet_top():
 
     # view: horizontal = local y (across the case, hinge side left, clasp side right)
     #       vertical   = local x (0 at the bottom = channel / open side, W at the top = end wall)
-    # ghost case: 1.0 mm clearance each side, end wall band at the top
+    # ghost case: play each side, end wall band at the top
     ax.add_patch(Rectangle((-clr, -clr), L + 2 * clr, W + 2 * clr, fc="#f3f5f7",
                            ec=CASE, lw=1.0, ls=(0, (5, 3)), zorder=0.5))
     ax.add_patch(Rectangle((-clr, W + clr), L + 2 * clr, 5.0, fc="#e5e9ee", ec=CASE, lw=1.0, zorder=0.4))
@@ -152,9 +152,9 @@ def sheet_top():
     for ry in (P.CHANNEL_RAMP_LEN, L - P.CHANNEL_RAMP_LEN):
         ax.plot([ry, ry], [P.X_LIP_END, P.X_LAND_LEFT], color=INK, lw=0.7, ls=(0, (3, 2)), zorder=2.6)
     ax.text(L / 2, 0.5 * (P.X_LIP_END + P.X_LAND_LEFT),
-            "open-top cable channel  8.0 wide, 7.0 deep  (cable drops in from above; ramps 10.0 at both ends)",
+            f"open-top cable channel  {P.CHANNEL_WIDTH:.1f} wide, {P.CHANNEL_DEPTH:.1f} deep  (cable drops in from above; ramps {P.CHANNEL_RAMP_LEN:.0f} at both ends)",
             ha="center", va="center", fontsize=7.6, color=INK, zorder=5)
-    ax.text(2.0, 0.5 * P.X_LIP_END, "low lip 1.5", ha="left", va="center", fontsize=6.6, color=INK, zorder=5)
+    ax.text(2.0, 0.5 * P.X_LIP_END, f"low lip {P.LIP_WIDTH:.1f}", ha="left", va="center", fontsize=6.6, color=INK, zorder=5)
 
     # through pockets (white holes) + finger notches merged in
     c = P.POCKET_CHAMFER
@@ -192,7 +192,7 @@ def sheet_top():
     for k in range(len(chain) - 1):
         dh(ax, chain[k], chain[k + 1], W + 9.5, f"{chain[k + 1] - chain[k]:.1f}", ext_from=W + clr + 3.0, fs=7.4)
     ax.text(L / 2, W + 14.2,
-            f"across the case: end wall 2.5 + pocket 34 + land 4.0 + pocket 34 + end wall 2.5 = {L:.1f}",
+            f"across the case: end wall {P.END_WALL:g} + pocket {P.POCKET_LENGTH:.0f} + land {P.MID_LAND:.1f} + pocket {P.POCKET_LENGTH:.0f} + end wall {P.END_WALL:g} = {L:.1f}",
             ha="center", va="bottom", fontsize=7.8, color=DIM)
     dh(ax, 0, L, W + 19.0, f"{L:.1f}  overall (hinge side to clasp side)", ext_from=W + 14.0, fs=8.6)
 
@@ -209,10 +209,10 @@ def sheet_top():
        ext_from=-clr, fs=7.8, below=True, color=HOLE_EDGE)
     # short notes
     ax.text(L / 2, -clr - 2.2,
-            "OPEN PART of the case  ->  coiled cable, silica packet, small items (about 61.5 mm left at this end)",
+            f"OPEN PART of the case  ->  coiled cable, silica packet, small items (about {P.CASE_RECESS_LENGTH - W - clr:.1f} mm left at this end)",
             ha="center", va="top", fontsize=7.6, color=CASE, fontweight="bold")
     ax.text(L / 2, -clr - 8.0,
-            f"1.0 mm gap to the case wall all round  |  notch: 14 wide, 6 into the pocket, {P.NOTCH_LAND_DEPTH:g} into the land, "
+            f"{clr:g} mm play to the case wall all round  |  notch: {P.NOTCH_WIDTH:.0f} wide, {P.NOTCH_OVERLAP:.0f} into the pocket, {P.NOTCH_LAND_DEPTH:g} into the land, "
             f"{P.NOTCH_CY[1] - P.NOTCH_CY[0] - 2 * P._NOTCH_HALF:g} mm web stays between the two notches",
             ha="center", va="top", fontsize=7.3, color=INK)
     ax.text(L / 2, -clr - 13.0,
@@ -227,9 +227,9 @@ def sheet_top():
     axn = fig.add_axes([0.04, 0.055, 0.93, 0.135])
     note_box(axn, [
         f"WHY OPEN AT THE BOTTOM: the case floor is curved. Pockets have no floor, so the floor curve has room. Insert is {H:.0f} mm tall, {P.LID_CLEARANCE:.0f} mm below the ~{P.CASE_DEPTH:.0f} mm rim, so the lid closes.",
-        f"OUTER SIZE: {L:.1f} across (case inside ~{P.CASE_RECESS_WIDTH:.0f} minus 1.0 gap each side) x {W:.1f} along the case x {H:.0f} high. Pockets 34 x 23 mm, R10, unchanged.",
-        "FINGER NOTCH: same 14 mm width and 6 mm reach into the pocket; it reaches 1.0 mm into the land now. 2 mm solid web stays between the two notches.",
-        "STILL A PLACEHOLDER: pocket size 34 x 23 mm is the one you said is fine. Nothing is final until you approve. The STL comes after approval.",
+        f"OUTER SIZE: {L:.1f} across (case inside ~{P.CASE_RECESS_WIDTH:.0f} minus {clr:g} play each side) x {W:.1f} along the case x {H:.0f} high. Pockets {P.POCKET_LENGTH:.0f} x {P.POCKET_WIDTH:.0f} mm, R{P.POCKET_CORNER_R:.0f}, unchanged, through-holes.",
+        f"FINGER NOTCH: same {P.NOTCH_WIDTH:.0f} mm width and {P.NOTCH_OVERLAP:.0f} mm reach into the pocket; it reaches {P.NOTCH_LAND_DEPTH:g} mm into the land now. {P.NOTCH_CY[1] - P.NOTCH_CY[0] - 2 * P._NOTCH_HALF:g} mm solid web stays between the two notches.",
+        "Slightly undersized on purpose (a little play is OK). Still fits a 78 mm inside (1.0 mm play each side). PROPOSAL only - the STL comes after approval.",
     ], title="NOTES")
     fig.savefig(os.path.join(HERE, "drawing_proposal_top.png"), dpi=DPI, facecolor="white")
     plt.close(fig)
@@ -254,8 +254,8 @@ def sheet_section():
     fig.patch.set_facecolor("white")
     header(fig,
            "PROPOSAL  -  SECTIONS: INSERT SITTING IN THE CASE",
-           "Case: ~24 mm deep to the rim, ~79 mm across the opening, floor curved (deepest in the middle). "
-           "Insert: 77.0 x 36.5 x 22.0 mm, through-pockets.")
+           f"Case: ~24 mm deep to the rim, ~79 mm across the opening, floor curved (deepest in the middle). "
+           f"Insert: {L:.1f} x {W:.1f} x {H:.0f} mm, {clr:g} mm play each side, through-pockets.")
     prop_badge(fig)
 
     # ---------------- A-A: across the case width ----------------
@@ -304,7 +304,7 @@ def sheet_section():
 
     # dimensions
     dh(ax, 0, CRw, CD + 5.0, f"case opening {CRw:.0f}   (caliper reading 78 - 80)", ext_from=CD, fs=7.8, color=CASE)
-    dh(ax, clr, clr + L, -10.4, f"insert {L:.1f}   (1.0 gap each side)", ext_from=-12, fs=8.2, below=True)
+    dh(ax, clr, clr + L, -10.4, f"insert {L:.1f}   ({clr:g} play each side)", ext_from=-12, fs=8.2, below=True)
     dv(ax, 0, H, CRw + wall + 8.0, f"insert {H:.0f}", ext_from=clr + L, fs=8.0, left=False)
     dv(ax, H, CD, CRw + wall + 15.5, f"{P.LID_CLEARANCE:.0f} below rim\n(lid closes)", ext_from=clr + L, fs=7.2,
        left=False, color=CASE)
@@ -456,13 +456,13 @@ def sheet_case():
     # ---------------- C: assumptions ----------------
     ax3 = fig.add_axes([0.04, 0.055, 0.93, 0.245])
     note_box(ax3, [
-        f"1.  Inside width at the rim: the 78 - 80 mm reading  ->  I used {CRw:.0f} mm.  With 1.0 mm gap each side the insert is {L:.1f} mm wide.",
-        "     Please check the INSIDE width at the rim (not the outside of the case). If it is 78, the insert becomes 76.0 mm; if 80, it becomes 78.0 mm.",
+        f"1.  Inside width at the rim: the 78 - 80 mm reading  ->  I used {CRw:.0f} mm.  With {clr:g} mm play each side the insert is {L:.1f} mm wide (slightly undersized).",
+        f"     It still fits a 78 mm inside (1.0 mm play each side). If the inside is 80 mm, the play is {0.5 * (80.0 - L):g} mm each side.",
         f"2.  Inside depth: about 24 mm reading  ->  the insert is {H:.0f} mm tall, {P.LID_CLEARANCE:.0f} mm below the rim.  The pockets are through-holes,",
         "     so the floor curve only has to stay below the rim. Please measure the DEEPEST point (middle) to confirm there is room.",
-        f"3.  Inside length along the case: {CRl:.0f} mm is still the old guess (NOT measured).  It sets the open cable area: about {CRl - W - 2 * clr:.1f} mm",
+        f"3.  Inside length along the case: {CRl:.0f} mm is still the old guess (NOT measured).  It sets the open cable area: about {CRl - W - clr:.1f} mm",
         "     with the insert in place. Please measure end wall to end wall, and the inside corner radius (8 mm assumed).",
-        f"4.  Pockets: 34 x 23 mm, R10, through-holes (no floor), finger notches unchanged - you said the pockets are fine. NOT changed here.",
+        f"4.  Pockets: {P.POCKET_LENGTH:.0f} x {P.POCKET_WIDTH:.0f} mm, R{P.POCKET_CORNER_R:.0f}, through-holes (no floor), finger notches unchanged - you said the pockets are fine. NOT changed here.",
     ], title="C.  WHAT I ASSUMED, AND WHAT TO CHECK WITH CALIPERS", tc=INK)
 
     fig.savefig(os.path.join(HERE, "drawing_proposal_case.png"), dpi=DPI, facecolor="white")
