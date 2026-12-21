@@ -284,6 +284,79 @@
     if (session.active) stopSession(); else startSession();
   });
 
+  markerBtn.addEventListener("click", function () { addMarker("section"); });
+  markerWorship.addEventListener("click", function () { addMarker("worship"); });
+  markerTeaching.addEventListener("click", function () { addMarker("teaching"); });
+  markerUndo.addEventListener("click", undoMarker);
+
+  emailLastBtn.addEventListener("click", function () {
+    if (lastSaved) emailSavedSession(lastSaved, emailLastBtn);
+  });
+
+  /* EQ graph: touch-drag to inspect a band */
+  if (specCanvas) {
+    function specPointer(e) {
+      if (!running) return;
+      ui.specCursor = specPickBand(e.clientX);
+      drawSpectrum();
+    }
+    function specRelease() {
+      if (ui.specCursor === -1) return;
+      ui.specCursor = -1;
+      drawSpectrum();
+    }
+    specCanvas.addEventListener("pointerdown", function (e) {
+      if (!running) return;
+      if (specCanvas.setPointerCapture) {
+        try { specCanvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+      specPointer(e);
+    });
+    specCanvas.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "mouse" && e.buttons === 0) return;
+      specPointer(e);
+    });
+    specCanvas.addEventListener("pointerup", specRelease);
+    specCanvas.addEventListener("pointercancel", specRelease);
+    specCanvas.addEventListener("lostpointercapture", specRelease);
+  }
+
+  /* tabs: Meter / Settings */
+  const tabBtns = document.querySelectorAll("[data-tab]");
+  const mainView = $("main");
+  const settingsView = $("view-settings");
+  function showTab(name) {
+    const isSettings = name === "settings";
+    if (mainView) mainView.hidden = isSettings;
+    if (settingsView) settingsView.hidden = !isSettings;
+    tabBtns.forEach(function (b) {
+      const on = b.getAttribute("data-tab") === name;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (!isSettings) {
+      drawGraph();
+      drawSpectrum();
+    }
+  }
+  tabBtns.forEach(function (b) {
+    b.addEventListener("click", function () { showTab(b.getAttribute("data-tab")); });
+  });
+
+  /* report settings */
+  const recipAddBtn = $("recip-add");
+  const recipInput = $("recip-input");
+  const relayUrlInput = $("relay-url");
+  const relaySecretInput = $("relay-secret");
+  if (recipAddBtn) recipAddBtn.addEventListener("click", addRecipient);
+  if (recipInput) recipInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); addRecipient(); }
+  });
+  if (relayUrlInput) relayUrlInput.addEventListener("input", saveRelaySettings);
+  if (relayUrlInput) relayUrlInput.addEventListener("change", saveRelaySettings);
+  if (relaySecretInput) relaySecretInput.addEventListener("input", saveRelaySettings);
+  if (relaySecretInput) relaySecretInput.addEventListener("change", saveRelaySettings);
+
   calOffset.addEventListener("input", function () { applyOffsetInput(false); });
   calOffset.addEventListener("change", function () { applyOffsetInput(true); });
 
@@ -330,6 +403,7 @@
     resizeTimer = setTimeout(function () {
       resizeTimer = 0;
       drawGraph();
+      drawSpectrum();
     }, 120);
   }
   window.addEventListener("resize", onResize);
@@ -360,10 +434,13 @@
     stopMicBtn.hidden = true;
 
     renderCalibrationUi();
+    renderSettings();
     renderSessions();
+    renderSections();
     renderSessionUi();
     renderUi();
     drawGraph();
+    drawSpectrum();
     startBtn.focus({ preventScroll: true });
   }
 

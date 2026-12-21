@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>dB Meter</title>
-<meta name="description" content="A-weighted sound level meter with history graph, octave-band RTA, feedback spotter and session log. Runs in Safari on iPad.">
+<meta name="description" content="A-weighted sound level meter with history graph, octave-band RTA, feedback spotter, session markers and emailed reports. Runs in Safari on iPad.">
 <meta name="theme-color" content="#0c0d0e">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230c0d0e'/%3E%3Crect x='4' y='4' width='24' height='24' rx='3' fill='%23ff9e1b'/%3E%3Cpath d='M11 22v-6M16 22V10M21 22v-9' stroke='%23120c03' stroke-width='3' stroke-linecap='butt' fill='none'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -31,6 +31,10 @@
       <span class="chip" id="chip-wake">Screen —</span>
     </div>
   </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Page">
+    <button class="tab is-on" id="tab-meter" type="button" role="tab" data-tab="meter" aria-selected="true">Meter</button>
+    <button class="tab" id="tab-settings" type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+  </nav>
 </header>
 
 <main id="main">
@@ -70,22 +74,42 @@
     </div>
 
     <div class="meter__side">
-      <div class="stats" aria-label="Live statistics">
-        <div class="stat">
-          <p class="stat__label">Average (Leq)</p>
-          <p class="stat__value"><span id="stat-avg">—</span><small>dB</small></p>
+      <div class="stats-wrap" aria-label="Live statistics">
+        <p class="stats__scope" id="stats-scope">Live stats</p>
+        <div class="stats">
+          <div class="stat">
+            <p class="stat__label">Average (Leq)</p>
+            <p class="stat__value"><span id="stat-avg">—</span><small>dB</small></p>
+          </div>
+          <div class="stat">
+            <p class="stat__label">Peak</p>
+            <p class="stat__value"><span id="stat-peak">—</span><small>dB</small></p>
+          </div>
+          <div class="stat">
+            <p class="stat__label">Low</p>
+            <p class="stat__value"><span id="stat-low">—</span><small>dB</small></p>
+          </div>
+          <div class="stat">
+            <p class="stat__label">Noise floor</p>
+            <p class="stat__value"><span id="stat-floor">—</span><small>dB</small></p>
+          </div>
         </div>
-        <div class="stat">
-          <p class="stat__label">Peak</p>
-          <p class="stat__value"><span id="stat-peak">—</span><small>dB</small></p>
-        </div>
-        <div class="stat">
-          <p class="stat__label">Low</p>
-          <p class="stat__value"><span id="stat-low">—</span><small>dB</small></p>
-        </div>
-        <div class="stat">
-          <p class="stat__label">Noise floor</p>
-          <p class="stat__value"><span id="stat-floor">—</span><small>dB</small></p>
+        <div class="totals" id="stats-total" hidden>
+          <p class="stats__scope stats__scope--total">Whole session</p>
+          <div class="totals__row">
+            <div class="total">
+              <span class="total__label">Average</span>
+              <strong class="total__value"><span id="total-avg">—</span><small>dB</small></strong>
+            </div>
+            <div class="total">
+              <span class="total__label">Peak</span>
+              <strong class="total__value"><span id="total-peak">—</span><small>dB</small></strong>
+            </div>
+            <div class="total">
+              <span class="total__label">Low</span>
+              <strong class="total__value"><span id="total-low">—</span><small>dB</small></strong>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -95,8 +119,25 @@
           <p class="session__elapsed" id="session-elapsed">0:00:00</p>
         </div>
         <button class="btn btn--primary" id="session-btn" type="button" disabled>Start session</button>
+        <button class="btn btn--ghost" id="email-last" type="button" hidden>Email report</button>
       </div>
+      <p class="email-status" id="email-status" role="status" aria-live="polite" hidden></p>
     </div>
+  </section>
+
+  <!-- session sections and markers -->
+  <section class="panel sections" id="sections-panel" aria-labelledby="sections-heading" hidden>
+    <div class="panel__head">
+      <h2 class="panel__title" id="sections-heading">Sections</h2>
+      <span class="panel__meta" id="sections-meta"></span>
+    </div>
+    <div class="markers" role="group" aria-label="Session markers">
+      <button class="btn btn--ghost" id="marker-btn" type="button" disabled>Add marker</button>
+      <button class="btn btn--ghost" id="marker-worship" type="button" disabled>Worship</button>
+      <button class="btn btn--ghost" id="marker-teaching" type="button" disabled>Teaching</button>
+      <button class="btn btn--ghost" id="marker-undo" type="button" disabled>Undo marker</button>
+    </div>
+    <ol class="seclist" id="sections-list"></ol>
   </section>
 
   <!-- feedback spotter -->
@@ -108,82 +149,76 @@
     </div>
   </section>
 
-  <!-- graph + spectrum -->
-  <div class="grid">
-    <section class="panel" aria-labelledby="graph-heading">
-      <div class="panel__head">
-        <h2 class="panel__title" id="graph-heading">History</h2>
-        <div class="seg" id="graph-views" role="group" aria-label="Graph time range">
-          <button class="seg__btn" type="button" data-view="rolling" aria-pressed="true">5 min</button>
-          <button class="seg__btn" type="button" data-view="full" aria-pressed="false">Full</button>
-        </div>
+  <!-- history -->
+  <section class="panel" aria-labelledby="graph-heading">
+    <div class="panel__head">
+      <h2 class="panel__title" id="graph-heading">History</h2>
+      <div class="seg" id="graph-views" role="group" aria-label="Graph time range">
+        <button class="seg__btn" type="button" data-view="rolling" aria-pressed="true">5 min</button>
+        <button class="seg__btn" type="button" data-view="full" aria-pressed="false">Full</button>
       </div>
-      <div class="graphwrap">
-        <canvas id="graph" role="img" aria-label="Level over time."></canvas>
-      </div>
-    </section>
+    </div>
+    <div class="graphwrap">
+      <canvas id="graph" role="img" aria-label="Level over time."></canvas>
+    </div>
+  </section>
 
-    <section class="panel" aria-labelledby="spec-heading">
-      <div class="panel__head">
-        <h2 class="panel__title" id="spec-heading">Octave bands (Hz)</h2>
-        <span class="panel__meta" id="spec-note">—</span>
-      </div>
-      <div class="spec" id="spec" aria-hidden="true">
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">63</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">125</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">250</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">500</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">1k</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">2k</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">4k</span></div>
-        <div class="spec__col"><div class="spec__track"></div><span class="spec__hz">8k</span></div>
-      </div>
-    </section>
-  </div>
+  <!-- octave bands as an EQ graph -->
+  <section class="panel" aria-labelledby="spec-heading">
+    <div class="panel__head">
+      <h2 class="panel__title" id="spec-heading">Octave bands (Hz)</h2>
+      <div class="spec-readout" id="spec-note">—</div>
+    </div>
+    <div class="specwrap" id="spec-wrap">
+      <canvas id="spec" role="img" aria-label="Octave band spectrum. Touch and drag to inspect a band."></canvas>
+    </div>
+    <p class="spec-legend" aria-hidden="true">
+      <span class="spec-legend__item spec-legend__item--now">Now</span>
+      <span class="spec-legend__item spec-legend__item--avg">Section average</span>
+    </p>
+  </section>
 
   <!-- calibration -->
-  <div class="grid">
-    <section class="panel" aria-labelledby="cal-heading">
-      <div class="panel__head">
-        <h2 class="panel__title" id="cal-heading">Calibration</h2>
-        <button class="linkbtn" id="cal-reset" type="button">Reset</button>
-      </div>
-      <div class="form">
-        <div class="calread" aria-live="off">
-          <div class="calread__cell">
-            <p class="stat__label">Raw mic</p>
-            <p class="calread__val"><span id="cal-raw">—</span><small>dB</small></p>
-          </div>
-          <div class="calread__cell">
-            <p class="stat__label">Meter</p>
-            <p class="calread__val calread__val--accent"><span id="cal-shown">—</span><small>dB</small></p>
-          </div>
+  <section class="panel" aria-labelledby="cal-heading">
+    <div class="panel__head">
+      <h2 class="panel__title" id="cal-heading">Calibration</h2>
+      <button class="linkbtn" id="cal-reset" type="button">Reset</button>
+    </div>
+    <div class="form">
+      <div class="calread" aria-live="off">
+        <div class="calread__cell">
+          <p class="stat__label">Raw mic</p>
+          <p class="calread__val"><span id="cal-raw">—</span><small>dB</small></p>
         </div>
-
-        <div class="field">
-          <label class="field__label" for="cal-offset">Offset (dB)</label>
-          <input class="input input--num" id="cal-offset" type="number" inputmode="decimal" step="0.1" value="120">
-          <p class="field__hint">Offset = reference meter reading − raw mic reading.</p>
-        </div>
-
-        <div class="field">
-          <div class="slider-row">
-            <label class="field__label" for="cal-low">Low trim · 20–500 Hz</label>
-            <span class="slider-val" id="cal-low-val">0.0 dB</span>
-          </div>
-          <input class="slider" id="cal-low" type="range" min="-12" max="12" step="0.5" value="0">
-        </div>
-
-        <div class="field">
-          <div class="slider-row">
-            <label class="field__label" for="cal-high">High trim · 2k–8k Hz</label>
-            <span class="slider-val" id="cal-high-val">0.0 dB</span>
-          </div>
-          <input class="slider" id="cal-high" type="range" min="-12" max="12" step="0.5" value="0">
+        <div class="calread__cell">
+          <p class="stat__label">Meter</p>
+          <p class="calread__val calread__val--accent"><span id="cal-shown">—</span><small>dB</small></p>
         </div>
       </div>
-    </section>
-  </div>
+
+      <div class="field">
+        <label class="field__label" for="cal-offset">Offset (dB)</label>
+        <input class="input input--num" id="cal-offset" type="number" inputmode="decimal" step="0.1" value="120">
+        <p class="field__hint">Offset = reference meter reading − raw mic reading.</p>
+      </div>
+
+      <div class="field">
+        <div class="slider-row">
+          <label class="field__label" for="cal-low">Low trim · 20–500 Hz</label>
+          <span class="slider-val" id="cal-low-val">0.0 dB</span>
+        </div>
+        <input class="slider" id="cal-low" type="range" min="-12" max="12" step="0.5" value="0">
+      </div>
+
+      <div class="field">
+        <div class="slider-row">
+          <label class="field__label" for="cal-high">High trim · 2k–8k Hz</label>
+          <span class="slider-val" id="cal-high-val">0.0 dB</span>
+        </div>
+        <input class="slider" id="cal-high" type="range" min="-12" max="12" step="0.5" value="0">
+      </div>
+    </div>
+  </section>
 
   <!-- session log -->
   <section class="panel" aria-labelledby="log-heading">
@@ -198,6 +233,46 @@
     <p class="empty" id="sessions-empty">No sessions saved.</p>
   </section>
 </main>
+
+<!-- settings view -->
+<section class="settings" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+  <section class="panel" aria-labelledby="recip-heading">
+    <div class="panel__head">
+      <h2 class="panel__title" id="recip-heading">Report recipients</h2>
+      <span class="panel__meta" id="recip-count"></span>
+    </div>
+    <div class="form">
+      <div class="field">
+        <label class="field__label" for="recip-input">Add email address</label>
+        <div class="inputrow">
+          <input class="input input--text" id="recip-input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com">
+          <button class="btn btn--primary" id="recip-add" type="button">Add</button>
+        </div>
+        <p class="field__hint" id="recip-hint" role="alert" hidden></p>
+      </div>
+      <ul class="reclist" id="recip-list" hidden></ul>
+      <p class="empty" id="recip-empty">No recipients yet.</p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="relay-heading">
+    <div class="panel__head">
+      <h2 class="panel__title" id="relay-heading">Report relay</h2>
+    </div>
+    <div class="form">
+      <div class="field">
+        <label class="field__label" for="relay-url">Web app URL</label>
+        <input class="input input--text" id="relay-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+        <p class="field__hint">Google Apps Script web app URL. Set access to “Anyone”.</p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="relay-secret">Shared secret</label>
+        <input class="input input--text" id="relay-secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <p class="field__hint">Sent with each report. The script checks it before it sends mail.</p>
+      </div>
+    </div>
+  </section>
+</section>
 
 <footer class="site-footer">
   <p>SPL-style estimate from the iPad microphone. Not a certified sound level meter.</p>
@@ -220,8 +295,9 @@
   <p style="max-width:760px;margin:24px auto;padding:0 16px;color:#8b939b;">This page needs JavaScript to read the microphone and show the meter.</p>
 </noscript>
 
-<script src="meter.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="boot.js?v=8"></script>
+<script src="meter.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="report.js?v=1"></script>
+<script src="boot.js?v=9"></script>
 </body>
 </html>
