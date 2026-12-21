@@ -213,6 +213,107 @@
     return s;
   }
 
+  /* ---------- zone colors for the report (light paper and email background) ---------- */
+
+  /* Same zones as the page: yellow under ZONE_LOW, green ZONE_LOW..ZONE_HIGH, red above ZONE_HIGH.
+     These shades are darker than the page colors so they read well on white. */
+  function zoneKey(db) {
+    if (db === null || db === undefined || !isFinite(db)) return "";
+    if (db < ZONE_LOW) return "low";
+    if (db <= ZONE_HIGH) return "mid";
+    return "high";
+  }
+
+  function zoneHex(db) {
+    const k = zoneKey(db);
+    return k === "low" ? "#8c6b0d" : (k === "mid" ? "#147347" : (k === "high" ? "#b82424" : "#14171a"));
+  }
+
+  /* ---------- octave graph model (shared by the HTML SVG and the PDF graph) ---------- */
+
+  /* 48 dB span in 12 dB steps, top line rounded up from the loudest band, like the page EQ graph. */
+  function octaveGraphModel(bands) {
+    let maxV = -Infinity, loud = -1, has = false;
+    for (let k = 0; k < BAND_COUNT; k++) {
+      const v = bands ? bands[k] : null;
+      if (v === null || v === undefined || !isFinite(v)) continue;
+      has = true;
+      if (v > maxV) { maxV = v; loud = k; }
+    }
+    if (!has) return { lo: 60, hi: 108, loud: -1, has: false };
+    const hi = Math.ceil((maxV + 5) / 12) * 12;
+    return { lo: hi - 48, hi: hi, loud: loud, has: true };
+  }
+
+  function buildOctaveSvg(bands, gid) {
+    const FMIN = 45, FMAX = 11200;
+    const W = 640, H = 208, padL = 38, padR = 12, padT = 14, padB = 44;
+    const gw = W - padL - padR, gh = H - padT - padB;
+    const baseY = padT + gh;
+    const M = octaveGraphModel(bands);
+    const FONT = "Helvetica,Arial,sans-serif";
+    const AMBER = "#ff9e1b";
+    function fx(hz) { return padL + (Math.log(hz / FMIN) / Math.log(FMAX / FMIN)) * gw; }
+    function fy(v) { return padT + gh - ((clamp(v, M.lo, M.hi) - M.lo) / (M.hi - M.lo)) * gh; }
+
+    let s = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + W + " " + H + "\" width=\"100%\" style=\"display:block;max-width:640px;height:auto;border:1px solid #2c3136\">";
+    s += "<defs><linearGradient id=\"" + gid + "\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ff9e1b\" stop-opacity=\"0.26\"/><stop offset=\"1\" stop-color=\"#ff9e1b\" stop-opacity=\"0.02\"/></linearGradient></defs>";
+    s += "<rect x=\"0\" y=\"0\" width=\"" + W + "\" height=\"" + H + "\" fill=\"#0c0d0e\"/>";
+
+    // vertical grid at each band
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const xx = Math.round(fx(BANDS[b].hz)) + 0.5;
+      s += "<line x1=\"" + xx + "\" y1=\"" + padT + "\" x2=\"" + xx + "\" y2=\"" + baseY + "\" stroke=\"#1e2225\" stroke-width=\"1\"/> ";
+    }
+    // horizontal dB grid and side labels
+    for (let i = 0; i <= 4; i++) {
+      const v = M.lo + ((M.hi - M.lo) / 4) * i;
+      const yy = Math.round(fy(v)) + 0.5;
+      s += "<line x1=\"" + padL + "\" y1=\"" + yy + "\" x2=\"" + (padL + gw) + "\" y2=\"" + yy + "\" stroke=\"" + (i === 0 ? "#33383d" : "#1e2225") + "\" stroke-width=\"1\"/>";
+      s += "<text x=\"" + (padL - 7) + "\" y=\"" + (yy + 3.5) + "\" font-family=\"" + FONT + "\" font-size=\"11\" font-weight=\"bold\" fill=\"#7a828a\" text-anchor=\"end\">" + Math.round(v) + "</text>";
+    }
+
+    if (M.has) {
+      const pts = [];
+      for (let b = 0; b < BAND_COUNT; b++) {
+        const v = (bands[b] === null || bands[b] === undefined) ? M.lo : bands[b];
+        pts.push({ x: fx(BANDS[b].hz), y: fy(v) });
+      }
+      // flat ends so the curve runs to the panel edges, like the page graph
+      const all = [{ x: padL, y: pts[0].y }].concat(pts, [{ x: padL + gw, y: pts[BAND_COUNT - 1].y }]);
+      // smooth curve through the points (midpoint quadratics)
+      let d = "M" + all[0].x.toFixed(1) + " " + all[0].y.toFixed(1);
+      for (let i = 1; i < all.length - 1; i++) {
+        const mx = (all[i].x + all[i + 1].x) / 2, my = (all[i].y + all[i + 1].y) / 2;
+        d += " Q" + all[i].x.toFixed(1) + " " + all[i].y.toFixed(1) + " " + mx.toFixed(1) + " " + my.toFixed(1);
+      }
+      const lp = all[all.length - 1];
+      d += " L" + lp.x.toFixed(1) + " " + lp.y.toFixed(1);
+
+      s += "<path d=\"" + d + " L" + (padL + gw) + " " + baseY + " L" + padL + " " + baseY + " Z\" fill=\"url(#" + gid + ")\"/>";
+      s += "<path d=\"" + d + "\" fill=\"none\" stroke=\"" + AMBER + "\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/>";
+      for (let b = 0; b < BAND_COUNT; b++) {
+        s += "<circle cx=\"" + pts[b].x.toFixed(1) + "\" cy=\"" + pts[b].y.toFixed(1) + "\" r=\"" + (b === M.loud ? 4 : 3.2) + "\" fill=\"" + AMBER + "\" stroke=\"#0c0d0e\" stroke-width=\"1.5\"/>";
+      }
+      if (M.loud >= 0) {
+        s += "<circle cx=\"" + pts[M.loud].x.toFixed(1) + "\" cy=\"" + pts[M.loud].y.toFixed(1) + "\" r=\"9\" fill=\"none\" stroke=\"" + AMBER + "\" stroke-opacity=\"0.9\" stroke-width=\"2\"/> ";
+      }
+    } else {
+      s += "<text x=\"" + (padL + gw / 2) + "\" y=\"" + (padT + gh / 2) + "\" font-family=\"" + FONT + "\" font-size=\"12\" font-weight=\"bold\" fill=\"#5e666e\" text-anchor=\"middle\">No octave data</text>";
+    }
+
+    // frequency labels and band levels along the bottom
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const isLoud = M.has && b === M.loud;
+      const v = bands ? bands[b] : null;
+      const x = fx(BANDS[b].hz);
+      s += "<text x=\"" + x.toFixed(1) + "\" y=\"" + (baseY + 16) + "\" font-family=\"" + FONT + "\" font-size=\"11.5\" font-weight=\"bold\" fill=\"" + (isLoud ? AMBER : "#8b939b") + "\" text-anchor=\"middle\">" + BANDS[b].label + "</text>";
+      s += "<text x=\"" + x.toFixed(1) + "\" y=\"" + (baseY + 32) + "\" font-family=\"" + FONT + "\" font-size=\"11\" font-weight=\"bold\" fill=\"" + (isLoud ? AMBER : (M.has ? "#c7cdd3" : "#5e666e")) + "\" text-anchor=\"middle\">" + (v === null || v === undefined ? "—" : htmlEsc(fmtDb(v))) + "</text>";
+    }
+    s += "</svg>";
+    return s;
+  }
+
   /* ---------- plain text email ---------- */
 
   function buildTextEmail(data) {
@@ -268,13 +369,14 @@
     // totals
     h.push("<div style=\"" + F + "font-size:11px;font-weight:bold;letter-spacing:1.4px;color:#4a5158;padding-bottom:6px;border-bottom:1px solid #e2e5e8;\">WHOLE SESSION</div>");
     h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;\"><tr>");
-    const cards = [["Average (Leq)", dbText(data.avg)], ["Peak", dbText(data.peak)], ["Low", dbText(data.low)], ["Noise floor", dbText(data.floor)]];
+    const cards = [["Average (Leq)", dbText(data.avg), "#14171a"], ["Peak", dbText(data.peak), "#14171a"], ["Low", dbText(data.low), "#14171a"], ["Noise floor", dbText(data.floor), "#14171a"]];
+    cards[0][2] = zoneHex(data.avg);
     cards.forEach(function (c, i) {
       const pad = i === 0 ? "0 6px 0 0" : (i === 3 ? "0 0 0 6px" : "0 6px");
       h.push("<td width=\"25%\" valign=\"top\" style=\"padding:" + pad + ";\">");
       h.push("<div style=\"background:#f5f6f7;border:1px solid #d5d8db;border-top:3px solid #ff9e1b;padding:9px 10px;\">");
       h.push("<div style=\"" + F + "font-size:9px;font-weight:bold;letter-spacing:1px;color:#6b7379;text-transform:uppercase;\">" + htmlEsc(c[0]) + "</div>");
-      h.push("<div style=\"" + F + "font-size:19px;font-weight:bold;color:#14171a;padding-top:2px;white-space:nowrap;\">" + htmlEsc(ascii(c[1])) + "</div>");
+      h.push("<div style=\"" + F + "font-size:19px;font-weight:bold;color:" + c[2] + ";padding-top:2px;white-space:nowrap;\">" + htmlEsc(ascii(c[1])) + "</div>");
       h.push("</div></td>");
     });
     h.push("</tr></table>");
@@ -288,7 +390,24 @@
     h.push("<div style=\"padding:4px 24px 20px 24px;\">");
     h.push("<div style=\"" + F + "font-size:11px;font-weight:bold;letter-spacing:1.4px;color:#4a5158;padding:6px 0 8px 0;border-bottom:1px solid #e2e5e8;\">SECTIONS (" + data.sections.length + ")</div>");
 
+    // summary table: one row per section, to compare sections at a glance
+    h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;border:1px solid #d5d8db;border-collapse:collapse;\">");
+    h.push("<tr style=\"background:#eef0f2;\">");
+    [["Section", "left", ""], ["Average", "right", "width:84px;"], ["Peak", "right", "width:84px;"], ["Low", "right", "width:84px;"]].forEach(function (c) {
+      h.push("<td align=\"" + c[1] + "\" style=\"" + F + "font-size:9px;font-weight:bold;letter-spacing:1px;color:#4a5158;text-transform:uppercase;padding:7px 10px;border-bottom:2px solid #14171a;" + c[2] + "\">" + c[0] + "</td>");
+    });
+    h.push("</tr>");
     data.sections.forEach(function (s) {
+      h.push("<tr style=\"background:#ffffff;\">");
+      h.push("<td style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;\">" + htmlEsc(ascii(s.label)) + "</td>");
+      h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:" + zoneHex(s.avg) + ";padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(s.avg))) + "</td>");
+      h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(s.peak))) + "</td>");
+      h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(s.low))) + "</td>");
+      h.push("</tr>");
+    });
+    h.push("</table>");
+
+    data.sections.forEach(function (s, si) {
       h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;border:1px solid #d5d8db;border-collapse:collapse;\">");
       h.push("<tr><td style=\"background:#14171a;padding:8px 12px;\">");
       h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>");
@@ -298,23 +417,15 @@
       h.push("<tr><td style=\"background:#f5f6f7;padding:9px 12px;border-bottom:1px solid #e2e5e8;\">");
       h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>");
       [["Average", s.avg], ["Peak", s.peak], ["Low", s.low]].forEach(function (pair) {
-        h.push("<td style=\"" + F + "font-size:10px;font-weight:bold;letter-spacing:1px;color:#6b7379;text-transform:uppercase;\">" + pair[0] + "<br><span style=\"font-size:15px;letter-spacing:0;color:#14171a;text-transform:none;\">" + htmlEsc(ascii(dbText(pair[1]))) + "</span></td>");
+        h.push("<td style=\"" + F + "font-size:10px;font-weight:bold;letter-spacing:1px;color:#6b7379;text-transform:uppercase;\">" + pair[0] + "<br><span style=\"font-size:15px;letter-spacing:0;color:" + (pair[0] === "Average" ? zoneHex(pair[1]) : "#14171a") + ";text-transform:none;\">" + htmlEsc(ascii(dbText(pair[1]))) + "</span></td>");
       });
       h.push("</tr></table></td></tr>");
 
       if (s.bands) {
-        h.push("<tr><td style=\"padding:8px 12px;background:#ffffff;\">");
-        h.push("<div style=\"" + F + "font-size:9px;font-weight:bold;letter-spacing:1px;color:#6b7379;padding-bottom:4px;\">OCTAVE BANDS (dB)</div>");
-        h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\"><tr>");
-        BANDS.forEach(function (b, k) {
-          h.push("<td align=\"center\" style=\"" + F + "font-size:9px;font-weight:bold;color:#6b7379;padding:3px 0;border:1px solid #e2e5e8;background:#f5f6f7;\">" + b.label + "</td>");
-        });
-        h.push("</tr><tr>");
-        BANDS.forEach(function (b, k) {
-          const v = s.bands[k];
-          h.push("<td align=\"center\" style=\"" + F + "font-size:12px;font-weight:bold;color:#14171a;padding:5px 0;border:1px solid #e2e5e8;\">" + (v === null ? "—" : htmlEsc(fmtDb(v))) + "</td>");
-        });
-        h.push("</tr></table></td></tr>");
+        h.push("<tr><td style=\"padding:8px 12px 12px 12px;background:#ffffff;\">");
+        h.push("<div style=\"" + F + "font-size:9px;font-weight:bold;letter-spacing:1px;color:#6b7379;padding-bottom:6px;\">OCTAVE BANDS (dB)</div>");
+        h.push(buildOctaveSvg(s.bands, "obg" + si));
+        h.push("</td></tr>");
       }
       h.push("</table>");
     });
@@ -421,10 +532,96 @@
     }
 
     function zoneColor(db) {
-      if (db === null || db === undefined || !isFinite(db)) return INK;
-      if (db < ZONE_LOW) return [0.55, 0.42, 0.05];
-      if (db <= ZONE_HIGH) return [0.08, 0.45, 0.28];
-      return [0.72, 0.14, 0.14];
+      const k = zoneKey(db);
+      if (k === "low") return [0.55, 0.42, 0.05];
+      if (k === "mid") return [0.08, 0.45, 0.28];
+      if (k === "high") return [0.72, 0.14, 0.14];
+      return INK;
+    }
+
+    function fillPoly(points, color) {
+      if (points.length < 3) return;
+      let s = rgb(color) + " rg ";
+      for (let i = 0; i < points.length; i++) s += fnum(points[i][0]) + " " + fnum(Y(points[i][1])) + (i ? " l " : " m ");
+      push(s + "h f");
+    }
+
+    function circle(cx, cy, r, fillCol, strokeCol, lw) {
+      const k = 0.5523 * r;
+      const s = fnum(cx + r) + " " + fnum(Y(cy)) + " m " +
+        fnum(cx + r) + " " + fnum(Y(cy - k)) + " " + fnum(cx + k) + " " + fnum(Y(cy - r)) + " " + fnum(cx) + " " + fnum(Y(cy - r)) + " c " +
+        fnum(cx - k) + " " + fnum(Y(cy - r)) + " " + fnum(cx - r) + " " + fnum(Y(cy - k)) + " " + fnum(cx - r) + " " + fnum(Y(cy)) + " c " +
+        fnum(cx - r) + " " + fnum(Y(cy + k)) + " " + fnum(cx - k) + " " + fnum(Y(cy + r)) + " " + fnum(cx) + " " + fnum(Y(cy + r)) + " c " +
+        fnum(cx + k) + " " + fnum(Y(cy + r)) + " " + fnum(cx + r) + " " + fnum(Y(cy + k)) + " " + fnum(cx + r) + " " + fnum(Y(cy)) + " c h";
+      if (fillCol) push(rgb(fillCol) + " rg " + s + " f");
+      if (strokeCol) push(rgb(strokeCol) + " RG " + fnum(lw || 1) + " w " + s + " S");
+    }
+
+    /* sample the midpoint-quadratic curve the page graph uses into a dense polyline */
+    function curveSample(pts, steps) {
+      const out = [[pts[0].x, pts[0].y]];
+      let cur = [pts[0].x, pts[0].y];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const c = pts[i];
+        const e = [(pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2];
+        for (let j = 1; j <= steps; j++) {
+          const t = j / steps, mt = 1 - t;
+          out.push([mt * mt * cur[0] + 2 * mt * t * c.x + t * t * e[0], mt * mt * cur[1] + 2 * mt * t * c.y + t * t * e[1]]);
+        }
+        cur = e;
+      }
+      out.push([pts[pts.length - 1].x, pts[pts.length - 1].y]);
+      return out;
+    }
+
+    /* small octave band graph: dark panel, amber curve with fill, dots, dB side labels and band levels */
+    function drawOctavePdf(gx, gy, gw, gh, bands) {
+      const FMIN = 45, FMAX = 11200;
+      const DARK = [0.047, 0.051, 0.055], EDGE = [0.17, 0.19, 0.21], VGRID = [0.12, 0.13, 0.14], BGRID = [0.2, 0.22, 0.24];
+      const AMBER = [1, 0.62, 0.106], FILL = [0.16, 0.12, 0.06];
+      const LAB = [0.48, 0.51, 0.54], FREQ = [0.545, 0.576, 0.608], VAL = [0.78, 0.8, 0.82];
+      rect(gx, gy, gw, gh, DARK, EDGE, 0.7);
+      const padL = 30, padR = 8, padT = 10, padB = 34;
+      const W2 = gw - padL - padR, H2 = gh - padT - padB;
+      const x0 = gx + padL, y0 = gy + padT, baseY = y0 + H2;
+      const M = octaveGraphModel(bands);
+      function fx(hz) { return x0 + (Math.log(hz / FMIN) / Math.log(FMAX / FMIN)) * W2; }
+      function fy(v) { return y0 + H2 - ((clamp(v, M.lo, M.hi) - M.lo) / (M.hi - M.lo)) * H2; }
+
+      for (let b = 0; b < BAND_COUNT; b++) {
+        const xx = Math.round(fx(BANDS[b].hz)) + 0.5;
+        line(xx, y0, xx, baseY, VGRID, 0.6);
+      }
+      for (let i = 0; i <= 4; i++) {
+        const v = M.lo + ((M.hi - M.lo) / 4) * i;
+        const yy = Math.round(fy(v)) + 0.5;
+        line(x0, yy, x0 + W2, yy, i === 0 ? BGRID : VGRID, 0.6);
+        text(String(Math.round(v)), x0 - 5, yy + 2.6, 7, true, LAB, "right");
+      }
+
+      if (M.has) {
+        const pts = [];
+        for (let b = 0; b < BAND_COUNT; b++) {
+          const v = (bands[b] === null || bands[b] === undefined) ? M.lo : bands[b];
+          pts.push({ x: fx(BANDS[b].hz), y: fy(v) });
+        }
+        const all = [{ x: x0, y: pts[0].y }].concat(pts, [{ x: x0 + W2, y: pts[BAND_COUNT - 1].y }]);
+        const curve = curveSample(all, 6);
+        fillPoly(curve.concat([[x0 + W2, baseY], [x0, baseY]]), FILL);
+        poly(curve, AMBER, 1.5);
+        for (let b = 0; b < BAND_COUNT; b++) circle(pts[b].x, pts[b].y, b === M.loud ? 2.4 : 1.9, AMBER, DARK, 0.8);
+        if (M.loud >= 0) circle(pts[M.loud].x, pts[M.loud].y, 5.2, null, AMBER, 1.1);
+      } else {
+        text("No octave data", x0 + W2 / 2, y0 + H2 / 2 + 3, 8, true, LAB, "center");
+      }
+
+      for (let b = 0; b < BAND_COUNT; b++) {
+        const isLoud = M.has && b === M.loud;
+        const v = bands ? bands[b] : null;
+        const x = fx(BANDS[b].hz);
+        text(BANDS[b].label, x, baseY + 11, 7.5, true, isLoud ? AMBER : FREQ, "center");
+        text(v === null || v === undefined ? "-" : fmtDb(v), x, baseY + 23, 7.5, true, isLoud ? AMBER : (M.has ? VAL : LAB), "center");
+      }
     }
 
     function drawTimelinePdf(x, y, w, h) {
@@ -494,16 +691,39 @@
     drawTimelinePdf(M, y, CW, 150);
     y += 150 + 16;
 
-    /* ---- sections ---- */
-    y = ensure(y, 16 + 60);
+    /* ---- sections: summary table, then one detail card per section ---- */
+    y = ensure(y, 16 + 16 + 20 + 12);
     y = heading(y, "Sections (" + data.sections.length + ")");
+
+    const colLow = M + CW - 12, colPeak = M + CW - 80, colAvg = M + CW - 160;
+    const labelMax = colAvg - 62 - (M + 10);
+    function summaryHead(ty) {
+      rect(M, ty, CW, 16, PANEL, LINE, 0.6);
+      text("SECTION", M + 10, ty + 11, 7, true, MUTED);
+      text("AVERAGE", colAvg, ty + 11, 7, true, MUTED, "right");
+      text("PEAK", colPeak, ty + 11, 7, true, MUTED, "right");
+      text("LOW", colLow, ty + 11, 7, true, MUTED, "right");
+      return ty + 16;
+    }
+    let ty = summaryHead(y);
+    data.sections.forEach(function (s) {
+      if (ty + 18 > H - 56) ty = summaryHead(newPage(true));
+      text(fitText(s.label, 9.5, true, labelMax), M + 10, ty + 12.5, 9.5, true, INK);
+      text(dbText(s.avg), colAvg, ty + 12.5, 9.5, true, zoneColor(s.avg), "right");
+      text(dbText(s.peak), colPeak, ty + 12.5, 9.5, true, INK, "right");
+      text(dbText(s.low), colLow, ty + 12.5, 9.5, true, INK, "right");
+      line(M, ty + 18, M + CW, ty + 18, RULE, 0.6);
+      ty += 18;
+    });
+    y = ty + 14;
 
     data.sections.forEach(function (s) {
       let bands = null;
       if (s.bands) {
         for (let k = 0; k < BAND_COUNT; k++) if (s.bands[k] !== null) { bands = s.bands; break; }
       }
-      const cardH = bands ? 112 : 62;
+      const graphH = 122;
+      const cardH = bands ? 48 + graphH + 10 : 62;
       y = ensure(y, cardH + 8);
       rect(M, y, CW, cardH, PAPER, LINE, 0.7);
       rect(M, y, 3, cardH, [1, 0.62, 0.106], null, 0);
@@ -522,19 +742,7 @@
         sx += text(val, sx, sy, 10.5, true, pair[0] === "Average" ? zoneColor(pair[1]) : INK) + 16;
       });
 
-      if (bands) {
-        const colX0 = M + 42;
-        const colW = (CW - 42 - 10) / BAND_COUNT;
-        const hy = y + 64;
-        text("Hz", M + 13, hy, 8, true, MUTED);
-        line(M + 12, y + 70, W - M - 12, y + 70, RULE, 0.6);
-        text("dB", M + 13, y + 88, 8, true, MUTED);
-        for (let k = 0; k < BAND_COUNT; k++) {
-          const cx = colX0 + colW * k + colW / 2;
-          text(BANDS[k].label, cx, hy, 8.5, true, SOFT, "center");
-          text(bands[k] === null ? "—" : fmtDb(bands[k]), cx, y + 88, 10.5, true, INK, "center");
-        }
-      }
+      if (bands) drawOctavePdf(M + 10, y + 46, CW - 20, graphH, bands);
       y += cardH + 8;
     });
 
