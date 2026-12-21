@@ -258,6 +258,63 @@
     if (final) calOffset.value = String(round1(settings.offset));
   }
 
+  /* minus and plus buttons: each tap moves the offset by 0.5 dB; holding repeats the step */
+  const OFFSET_STEP = 0.5;
+  const HOLD_DELAY_MS = 420;
+  const HOLD_REPEAT_MS = 110;
+  const calOffsetMinus = $("cal-offset-minus");
+  const calOffsetPlus = $("cal-offset-plus");
+
+  function stepOffset(dir) {
+    const next = clamp(round1(settings.offset + dir * OFFSET_STEP), -60, 220);
+    if (next === settings.offset) return;
+    settings.offset = next;
+    saveSettings();
+    calOffset.value = String(round1(settings.offset));
+    renderCalibrationUi();
+    renderUi();
+    drawGraph();
+  }
+
+  function bindStepButton(btn, dir) {
+    if (!btn) return;
+    let delay = 0;
+    let repeat = 0;
+    let fromPointer = false;
+
+    function stop() {
+      if (delay) { clearTimeout(delay); delay = 0; }
+      if (repeat) { clearInterval(repeat); repeat = 0; }
+      btn.classList.remove("is-held");
+      if (fromPointer) {
+        // the pointer click follows pointerup; drop the flag if no click comes (finger slid off)
+        setTimeout(function () { fromPointer = false; }, 60);
+      }
+    }
+
+    btn.addEventListener("pointerdown", function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      fromPointer = true;
+      if (btn.setPointerCapture) {
+        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+      stepOffset(dir);
+      delay = setTimeout(function () {
+        delay = 0;
+        btn.classList.add("is-held");
+        repeat = setInterval(function () { stepOffset(dir); }, HOLD_REPEAT_MS);
+      }, HOLD_DELAY_MS);
+    });
+    btn.addEventListener("pointerup", stop);
+    btn.addEventListener("pointercancel", stop);
+    btn.addEventListener("lostpointercapture", stop);
+    btn.addEventListener("click", function () {
+      // a pointer tap already stepped on pointerdown; keyboard Enter/Space arrive here only
+      if (fromPointer) { fromPointer = false; return; }
+      stepOffset(dir);
+    });
+  }
+
   function applyTrim() {
     settings.lowTrim = clamp(toNum(calLow.value, 0), -12, 12);
     settings.highTrim = clamp(toNum(calHigh.value, 0), -12, 12);
@@ -359,6 +416,9 @@
 
   calOffset.addEventListener("input", function () { applyOffsetInput(false); });
   calOffset.addEventListener("change", function () { applyOffsetInput(true); });
+
+  bindStepButton(calOffsetMinus, -1);
+  bindStepButton(calOffsetPlus, 1);
 
   calLow.addEventListener("input", applyTrim);
   calHigh.addEventListener("input", applyTrim);
