@@ -1,16 +1,14 @@
-name: iem-case build
+name: iem-case proposal drawings
 
-# Rebuilds the generated files in iem-case/ from the source after every change:
-#   files/*.stl, files/*.step, params.json, images/*.png
-# Then commits them back to main, so GitHub Pages serves the new files.
-# A commit made by this workflow includes [skip ci], so it does not loop.
+# PROPOSAL STAGE: drawings only.
+# This workflow does NOT run iem_case.py and does NOT build or commit any STL.
+# The STL rebuild will be turned back on after Will approves the drawings.
 
 on:
   push:
     branches: [main]
     paths:
-      - 'iem-case/**'
-      - '.github/workflows/iem-case-publish.yml'
+      - 'iem-case/make_proposal_drawings.py'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +18,7 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 
 jobs:
-  build:
+  draw:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,40 +27,31 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install CAD and rendering dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgl1 libx11-6 libxext6 libxrender1 libxfixes3 libxi6
-          pip install --no-cache-dir "cadquery==2.8.0" numpy scipy pillow matplotlib trimesh
+      - name: Install drawing libraries
+        run: pip install --no-cache-dir numpy matplotlib pillow
 
-      - name: Build STLs, STEP files, drawings and renders
+      - name: Draw the proposal sheets (no STL)
         working-directory: iem-case
-        run: |
-          python iem_case.py
-          python tools/make_drawings.py
-          python tools/render.py --which both --ss 2
+        run: python make_proposal_drawings.py
 
-      - name: Commit the generated files
+      - name: Commit the proposal drawings
         run: |
-          rm -rf iem-case/__pycache__ iem-case/tools/__pycache__
+          rm -rf iem-case/__pycache__
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A iem-case
+          git add iem-case/drawing_proposal_top.png iem-case/drawing_proposal_section.png iem-case/drawing_proposal_case.png
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
           fi
-          git commit -m "iem-case: rebuild STL, STEP, drawings and renders from source [skip ci]"
-          # A page edit may have landed on main while this job was building.
-          # Rebase the generated files onto the latest main and retry the push.
+          git commit -m "iem-case: proposal drawings (top view, sections, case readings) [skip ci]"
           for attempt in 1 2 3; do
             if git pull --rebase origin main && git push origin HEAD:main; then
-              echo "Pushed generated files (attempt $attempt)."
+              echo "Pushed proposal drawings (attempt $attempt)."
               exit 0
             fi
-            echo "Push attempt $attempt failed; retrying..."
             git rebase --abort 2>/dev/null || true
             sleep 5
           done
-          echo "Could not push generated files after 3 attempts." >&2
+          echo "Could not push proposal drawings after 3 attempts." >&2
           exit 1
