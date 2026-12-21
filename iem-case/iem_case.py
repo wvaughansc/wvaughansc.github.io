@@ -15,9 +15,10 @@ How to change the model: edit the PARAMETERS block below, run
 and slice the new iem_insert.stl.
 
 PROPOSAL STAGE (Dec 21): Will's caliper photos give a case inside width of
-78-80 mm across the opening and about 24 mm deep (curved floor). The insert is
-now 77.0 x 36.5 x 22.0 mm with the pockets cut ALL THE WAY THROUGH (no floor)
-so the curved floor has room. Drawings come first: run
+78-80 mm across the opening and about 24 mm deep (curved floor). Will said a
+little play is OK, so the insert is 76.0 x 36.0 x 22.0 mm (1.5 mm play each
+side if the inside is 79 mm), with the pockets cut ALL THE WAY THROUGH (no
+floor) so the curved floor has room. Drawings come first: run
 
     python make_proposal_drawings.py
 
@@ -25,7 +26,7 @@ STL export in main() is paused until the drawings are approved.
 
 Coordinates (insert, local): x = along the case length (0 = edge with the
 cable channel, x = INSERT_WIDTH = edge at the case end wall), y = across the
-case width (hinge side to clasp side, INSERT_LENGTH = 77.0 mm), z = up from
+case width (hinge side to clasp side, INSERT_LENGTH = 76.0 mm), z = up from
 the print bed (z = 0 = flat bottom = recess floor).
 
 Placement in the case: the case opens flat like a book. The hinge is the spine
@@ -59,8 +60,8 @@ CASE_FLOOR_RISE = 6.0        # EXAMPLE only: how far the curved floor rises in t
 # The insert sits in ONE END of the recess and spans the recess WIDTH.
 # INSERT_LENGTH (derived below) runs across the case; INSERT_WIDTH runs along
 # the case length (from the end wall toward the open part of the case).
-CLEARANCE_PER_SIDE = 1.0     # gap to the rim on every side (about 1 mm)
-INSERT_WIDTH = 36.5          # along the case length; sits at ONE END of the recess
+CLEARANCE_PER_SIDE = 1.5     # play each side vs 79 inside (still fits 78 inside = 1.0)
+INSERT_WIDTH = 36.0          # along the case length; sits at ONE END of the recess
 INSERT_CORNER_R = 6.0        # outer corner radius of the insert
 INSERT_HEIGHT = 22.0         # top of the insert above the recess floor (under rim)
 LID_CLEARANCE = 2.0          # gap from the top of the insert to the lid (24 - 22)
@@ -79,7 +80,7 @@ POCKET_FLOOR_FILLET = 0.0    # no floor corner: the pocket is a through-hole
 
 # ---- Finger notch at the inner end of each pocket --------------------------
 NOTCH_WIDTH = 14.0           # cutout width (centred on the pocket)
-NOTCH_LAND_DEPTH = 1.0       # into the land (reduced from 3.5 for the 77 width)
+NOTCH_LAND_DEPTH = 0.5       # into the land (0.5 keeps a 2.0 mm web in the 3.0 land)
 NOTCH_OVERLAP = 6.0          # how far it reaches back into the pocket
 NOTCH_CORNER_R = 5.0         # rounded end of the cutout
 
@@ -95,7 +96,7 @@ CHANNEL_SLOPE_W = 0.75       # sloped channel side walls (print with no support)
 LIP_WIDTH = 1.5              # low wall on the left edge of the channel
 LIP_RETAIN = 3.5             # lip stands this far above the channel floor
 CHANNEL_RAMP_LEN = 10.0      # rounded ramps at both ends of the channel
-LAND_CHANNEL_POCKET = 2.0    # top land between the channel and the pockets
+LAND_CHANNEL_POCKET = 1.5    # top land between the channel and the pockets
 WALL_RIGHT = 2.0             # outer wall to the right of the pockets
 
 # ---- Mesh resolution (bigger = smoother and bigger STL file) ----------------
@@ -207,6 +208,8 @@ def _check_parameters():
         msg.append("LID_CLEARANCE below 2 mm is risky")
     if INSERT_LENGTH + 2.0 * CLEARANCE_PER_SIDE > CASE_RECESS_WIDTH + 1e-9:
         msg.append("insert length does not fit across the recess width")
+    if INSERT_LENGTH < 70.0 or INSERT_LENGTH > CASE_RECESS_WIDTH:
+        msg.append("INSERT_LENGTH out of range for the case width")
     if INSERT_WIDTH + 2.0 * CLEARANCE_PER_SIDE > CASE_RECESS_LENGTH + 1e-9:
         msg.append("insert width does not fit in the recess length")
     if INSERT_WIDTH > 0.5 * (CASE_RECESS_LENGTH - 2.0 * CLEARANCE_PER_SIDE) + 1e-9:
@@ -780,7 +783,7 @@ def insert_summary():
                    "floor_fillet": POCKET_FLOOR_FILLET, "through_hole": POCKET_THROUGH,
                    "placeholder": True},
         "placement": {"where": INSERT_END, "insert_at_end_y": CLEARANCE_PER_SIDE,
-                      "open_area_length": round(CASE_RECESS_LENGTH - INSERT_WIDTH - 2 * CLEARANCE_PER_SIDE, 2)},
+                      "open_area_length": round(CASE_RECESS_LENGTH - INSERT_WIDTH - CLEARANCE_PER_SIDE, 2)},
         "layout": {"end_wall": END_WALL, "mid_land": round(MID_LAND, 2),
                    "pocket_y0": [round(v, 2) for v in POCKET_Y0],
                    "pocket_y1": [round(v, 2) for v in POCKET_Y1],
