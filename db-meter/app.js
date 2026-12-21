@@ -1,11 +1,11 @@
-/* dB Meter — page logic: rendering, graph, session log, calibration and
-   microphone start-up. Loaded after meter.js; both share top-level names. */
+/* dB Meter — page logic: rendering, level bar, EQ graph, history graph,
+   session sections/markers, session log and calibration UI.
+   Loaded after meter.js; all scripts share top-level names. */
 "use strict";
 
-  /* ---------- meter segments ---------- */
+  /* ---------- level bar segments ---------- */
 
   const BAR_SEGS = 40;            // LED segments across the live level bar
-  const SPEC_SEGS = 16;           // LED segments in each octave band ladder
   const barSegEls = [];
   if (barSegs) {
     for (let i = 0; i < BAR_SEGS; i++) {
@@ -17,19 +17,50 @@
     }
   }
 
-  const specSegEls = specCols.map(function (col) {
-    const track = col.querySelector(".spec__track");
-    const arr = [];
-    for (let i = 0; i < SPEC_SEGS; i++) {
-      const seg = document.createElement("span");
-      seg.className = "spec__seg " + (i >= 14 ? "seg--hi" : (i >= 11 ? "seg--mid" : "seg--lo"));
-      track.appendChild(seg);
-      arr.push(seg);
+  /* ---------- section helpers ---------- */
+
+  function currentSection() {
+    return session.sections[session.sections.length - 1];
+  }
+
+  /* raw average of a section, without offset */
+  function secAvgRaw(sec) {
+    return sec.n > 0 && sec.sum > 0 ? 10 * Math.log10(sec.sum / sec.n) : null;
+  }
+
+  /* raw octave-band averages of a section, without offset */
+  function secBandsRaw(sec) {
+    const out = [];
+    for (let b = 0; b < BAND_COUNT; b++) {
+      out.push(sec.n > 0 && sec.bandSum[b] > 0 ? 10 * Math.log10(sec.bandSum[b] / sec.n) + FFT_TRIM_DB : null);
     }
-    return arr;
-  });
-  const specLit = [];
-  for (let b = 0; b < specCols.length; b++) specLit.push(-1);
+    return out;
+  }
+
+  /* whole-session totals: the sum of all sections */
+  function totalsRaw() {
+    const t = { sum: 0, n: 0, peak: -Infinity, low: Infinity };
+    for (let i = 0; i < session.sections.length; i++) {
+      const s = session.sections[i];
+      t.sum += s.sum;
+      t.n += s.n;
+      if (s.peak > t.peak) t.peak = s.peak;
+      if (s.low < t.low) t.low = s.low;
+    }
+    return t;
+  }
+
+  function downsampleSeries(arr, max) {
+    if (!arr.length) return [];
+    let src = arr;
+    if (arr.length > max) {
+      src = [];
+      const step = arr.length / max;
+      for (let i = 0; i < max; i++) src.push(arr[Math.floor(i * step)]);
+      src.push(arr[arr.length - 1]);
+    }
+    return src.map(function (p) { return [round1(p[0]), round1(p[1])]; });
+  }
 
   /* ---------- rendering ---------- */
 
@@ -59,11 +90,8 @@
       barFloor.hidden = true;
     }
 
-    // stats
-    statAvg.textContent = stats.n > 0 ? fmtDb(10 * Math.log10(stats.sum / stats.n) + off) : "—";
-    statPeak.textContent = isFinite(stats.peak) ? fmtDb(stats.peak + off) : "—";
-    statLow.textContent = isFinite(stats.low) ? fmtDb(stats.low + off) : "—";
-    statFloor.textContent = noiseFloor !== null ? fmtDb(noiseFloor + off) : "—";
+    // stats (current section when a session runs, live stats when not)
+    renderStats();
 
     // calibration readouts
     calRaw.textContent = raw === null ? "—" : fmtDb(raw);
@@ -80,39 +108,38 @@
     // session clock
     if (session.active) {
       sessionElapsed.textContent = fmtClock((Date.now() - session.startWall) / 1000);
+      paintSectionRows();
     }
 
     renderFeedback();
   }
 
-  function setSpecLit(b, n) {
-    if (specLit[b] === n) return;
-    specLit[b] = n;
-    const segs = specSegEls[b];
-    for (let i = 0; i < segs.length; i++) segs[i].classList.toggle("is-on", i < n);
-  }
+  function renderStats() {
+    const off = settings.offset;
 
-  function renderSpectrum() {
-    if (!bandsInit) {
-      specNote.textContent = "—";
-      for (let b = 0; b < BAND_COUNT; b++) {
-        setSpecLit(b, 0);
-        specCols[b].classList.remove("is-loudest");
-      }
-      return;
+    if (session.active) {
+      const sec = currentSection();
+      const avg = secAvgRaw(sec);
+      statScope.textContent = "Section · " + sec.label;
+      statAvg.textContent = avg === null ? "—" : fmtDb(avg + off);
+      statPeak.textContent = isFinite(sec.peak) ? fmtDb(sec.peak + off) : "—";
+      statLow.textContent = isFinite(sec.low) ? fmtDb(sec.low + off) : "—";
+
+      const tot = totalsRaw();
+      const tavg = tot.n > 0 && tot.sum > 0 ? 10 * Math.log10(tot.sum / tot.n) : null;
+      totalAvg.textContent = tavg === null ? "—" : fmtDb(tavg + off);
+      totalPeak.textContent = isFinite(tot.peak) ? fmtDb(tot.peak + off) : "—";
+      totalLow.textContent = isFinite(tot.low) ? fmtDb(tot.low + off) : "—";
+      statsTotal.hidden = false;
+    } else {
+      statScope.textContent = "Live stats";
+      statAvg.textContent = stats.n > 0 ? fmtDb(10 * Math.log10(stats.sum / stats.n) + off) : "—";
+      statPeak.textContent = isFinite(stats.peak) ? fmtDb(stats.peak + off) : "—";
+      statLow.textContent = isFinite(stats.low) ? fmtDb(stats.low + off) : "—";
+      statsTotal.hidden = true;
     }
 
-    const RANGE = 42; // dB shown from the bottom of the ladder to the loudest band
-    let loud = 0;
-    for (let b = 1; b < BAND_COUNT; b++) {
-      if (bandSmooth[b] > bandSmooth[loud]) loud = b;
-    }
-    for (let b = 0; b < BAND_COUNT; b++) {
-      const h = clamp((bandSmooth[b] - bandSmooth[loud] + RANGE) / RANGE, 0, 1);
-      setSpecLit(b, Math.floor(h * SPEC_SEGS + 0.0001));
-      specCols[b].classList.toggle("is-loudest", b === loud);
-    }
-    specNote.textContent = BANDS[loud].label + " Hz · " + fmtDb(bandSmooth[loud] + settings.offset) + " dB";
+    statFloor.textContent = noiseFloor !== null ? fmtDb(noiseFloor + off) : "—";
   }
 
   function renderCalibrationUi() {
@@ -125,15 +152,273 @@
     calHighVal.textContent = signedDb(settings.highTrim) + " dB";
   }
 
-  function renderSessionUi() {
-    sessionBox.classList.toggle("is-live", session.active);
-    sessionBtn.disabled = !running && !session.active;
-    if (session.active) {
-      sessionState.textContent = "Session recording";
-    } else {
-      sessionState.textContent = "No session";
-      sessionElapsed.textContent = "0:00:00";
+  /* ---------- octave bands: M32-style EQ graph ---------- */
+
+  const SPEC_F_MIN = 45;
+  const SPEC_F_MAX = 11200;
+  const SPEC_RANGE = 48;          // dB from the bottom grid line to the top grid line
+  const SPEC_RANGE_EMPTY = 108;   // top dB line before there is any signal
+
+  function specLayout(w, h) {
+    const padL = 38, padR = 12, padT = 16, padB = 36;
+    const W = Math.max(60, w - padL - padR);
+    const H = Math.max(50, h - padT - padB);
+    return {
+      padL: padL, padR: padR, padT: padT, padB: padB, W: W, H: H,
+      fx: function (hz) {
+        return padL + (Math.log(hz / SPEC_F_MIN) / Math.log(SPEC_F_MAX / SPEC_F_MIN)) * W;
+      }
+    };
+  }
+
+  /* trace a smooth curve through the points (midpoint quadratics) */
+  function traceCurve(ctx, pts) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2;
+      const my = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
     }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  }
+
+  function drawSpectrum() {
+    if (!specCanvas || !specWrap) return;
+    const ctx = specCanvas.getContext("2d");
+    if (!ctx) return;
+
+    const cssW = Math.max(260, specWrap.clientWidth);
+    const cssH = Math.max(170, specWrap.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.round(cssW * dpr);
+    const ph = Math.round(cssH * dpr);
+    if (specCanvas.width !== pw || specCanvas.height !== ph) {
+      specCanvas.width = pw;
+      specCanvas.height = ph;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const L = specLayout(cssW, cssH);
+    const padL = L.padL, padT = L.padT, W = L.W, H = L.H;
+    const off = settings.offset;
+    const baseY = padT + H;
+
+    const live = [];
+    let maxV = -Infinity;
+    if (bandsInit) {
+      for (let b = 0; b < BAND_COUNT; b++) {
+        const v = bandSmooth[b] + off;
+        live.push(v);
+        if (v > maxV) maxV = v;
+      }
+    }
+
+    // section average spectrum, when a session runs
+    let avgVals = null;
+    if (bandsInit && session.active) {
+      const sec = currentSection();
+      if (sec.n > 0) {
+        avgVals = secBandsRaw(sec);
+        for (let b = 0; b < BAND_COUNT; b++) {
+          if (avgVals[b] !== null && avgVals[b] + off > maxV) maxV = avgVals[b] + off;
+        }
+      }
+    }
+
+    let hi = SPEC_RANGE_EMPTY;
+    if (isFinite(maxV)) hi = Math.ceil((maxV + 5) / 12) * 12;
+    const lo = hi - SPEC_RANGE;
+    const yOf = function (v) {
+      return padT + H - ((clamp(v, lo, hi) - lo) / (hi - lo)) * H;
+    };
+
+    ctx.font = "700 11px 'DIN Alternate', 'Helvetica Neue', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
+    ctx.textBaseline = "middle";
+
+    // vertical grid at each band and horizontal dB grid
+    ctx.lineWidth = 1;
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const x = Math.round(L.fx(BANDS[b].hz)) + 0.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, baseY);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= 4; i++) {
+      const v = lo + (SPEC_RANGE / 4) * i;
+      const yy = Math.round(yOf(v)) + 0.5;
+      ctx.strokeStyle = i === 0 ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.075)";
+      ctx.beginPath();
+      ctx.moveTo(padL, yy);
+      ctx.lineTo(padL + W, yy);
+      ctx.stroke();
+      ctx.fillStyle = "#7a828a";
+      ctx.textAlign = "right";
+      ctx.fillText(String(Math.round(v)), padL - 7, yy);
+    }
+
+    // frequency labels and level text along the bottom
+    let loud = -1;
+    if (bandsInit) {
+      loud = 0;
+      for (let b = 1; b < BAND_COUNT; b++) if (live[b] > live[loud]) loud = b;
+    }
+    ctx.textAlign = "center";
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const x = L.fx(BANDS[b].hz);
+      ctx.font = "700 11.5px 'DIN Alternate', 'Helvetica Neue', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillStyle = b === loud ? "#ff9e1b" : "#8b939b";
+      ctx.fillText(BANDS[b].label, x, baseY + 13);
+      ctx.font = "700 11px 'DIN Alternate', 'Helvetica Neue', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillStyle = b === loud ? "#ff9e1b" : (bandsInit ? "#c7cdd3" : "#5e666e");
+      ctx.fillText(bandsInit ? fmtDb(live[b]) : "—", x, baseY + 28);
+    }
+
+    if (!bandsInit) {
+      ctx.fillStyle = "#5e666e";
+      ctx.font = "700 11px 'DIN Alternate', 'Helvetica Neue', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("No signal", padL + W / 2, padT + H / 2);
+      return;
+    }
+
+    // curve points, with flat ends so the line runs to the panel edges
+    const pts = [];
+    for (let b = 0; b < BAND_COUNT; b++) pts.push({ x: L.fx(BANDS[b].hz), y: yOf(live[b]) });
+    const nowPts = [{ x: padL, y: pts[0].y }].concat(pts, [{ x: padL + W, y: pts[pts.length - 1].y }]);
+
+    // faint section-average curve
+    if (avgVals && avgVals[0] !== null) {
+      const apts = [];
+      for (let b = 0; b < BAND_COUNT; b++) {
+        apts.push({ x: L.fx(BANDS[b].hz), y: yOf((avgVals[b] === null ? -200 : avgVals[b] + off)) });
+      }
+      const avgPts = [{ x: padL, y: apts[0].y }].concat(apts, [{ x: padL + W, y: apts[apts.length - 1].y }]);
+      ctx.beginPath();
+      traceCurve(ctx, avgPts);
+      ctx.strokeStyle = "rgba(255,158,27,0.42)";
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([4, 4]);
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // soft fill under the live curve
+    ctx.beginPath();
+    traceCurve(ctx, nowPts);
+    ctx.lineTo(padL + W, baseY);
+    ctx.lineTo(padL, baseY);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, padT, 0, baseY);
+    grad.addColorStop(0, "rgba(255,158,27,0.26)");
+    grad.addColorStop(1, "rgba(255,158,27,0.02)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // live curve
+    ctx.beginPath();
+    traceCurve(ctx, nowPts);
+    ctx.strokeStyle = "#ff9e1b";
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
+    ctx.stroke();
+
+    // dot on each band point
+    for (let b = 0; b < BAND_COUNT; b++) {
+      ctx.beginPath();
+      ctx.arc(pts[b].x, pts[b].y, b === loud ? 4 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff9e1b";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#0c0d0e";
+      ctx.stroke();
+    }
+
+    // ring on the loudest band, and its level above the point
+    if (loud >= 0) {
+      const p = pts[loud];
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,158,27,0.9)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.font = "700 12px 'DIN Alternate', 'Helvetica Neue', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#ff9e1b";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      const label = fmtDb(live[loud]) + " dB";
+      const half = ctx.measureText(label).width / 2 + 2;
+      ctx.fillText(label, clamp(p.x, padL + half, padL + W - half), Math.max(padT + 4, p.y - 15));
+
+      specNote.innerHTML = "<span class=\"spec-readout__hz\">" + BANDS[loud].label + " Hz</span><strong class=\"spec-readout__db\">" + fmtDb(live[loud]) + " dB</strong>";
+    }
+
+    // touch-drag inspection cursor
+    if (ui.specCursor >= 0 && ui.specCursor < BAND_COUNT) {
+      const b = ui.specCursor;
+      const x = Math.round(pts[b].x) + 0.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.3)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, baseY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const lines = [BANDS[b].label + " Hz · " + fmtDb(live[b]) + " dB"];
+      if (avgVals && avgVals[b] !== null) lines.push("Avg " + fmtDb(avgVals[b] + off) + " dB");
+      const tw = 122, th = lines.length === 2 ? 40 : 26;
+      const tx = clamp(pts[b].x - tw / 2, padL + 2, padL + W - tw - 2);
+      const ty = 4;
+      ctx.fillStyle = "rgba(12,13,14,0.94)";
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.strokeStyle = "#3a4046";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 11px 'DIN Alternate', 'Helvetica Neue', 'Arial Narrow', -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#e8ebee";
+      ctx.fillText(lines[0], tx + 8, ty + 13);
+      if (lines.length === 2) {
+        ctx.fillStyle = "#ff9e1b";
+        ctx.fillText(lines[1], tx + 8, ty + 28);
+      }
+    }
+  }
+
+  let specRedrawQueued = false;
+  function renderSpectrum() {
+    if (!bandsInit) {
+      specNote.textContent = "—";
+    }
+    if (specRedrawQueued) return;
+    specRedrawQueued = true;
+    requestAnimationFrame(function () {
+      specRedrawQueued = false;
+      drawSpectrum();
+    });
+  }
+
+  function specPickBand(clientX) {
+    if (!specCanvas || !bandsInit) return -1;
+    const rect = specCanvas.getBoundingClientRect();
+    const cssW = Math.max(260, specWrap.clientWidth);
+    const L = specLayout(cssW, Math.max(170, specWrap.clientHeight));
+    const x = clientX - rect.left;
+    let best = 0, bestD = Infinity;
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const d = Math.abs(L.fx(BANDS[b].hz) - x);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    return best;
   }
 
   /* ---------- history graph ---------- */
@@ -269,9 +554,9 @@
     const maxPts = Math.max(120, Math.floor(W / 2));
     let drawn = pts;
     if (pts.length > maxPts) {
-      const step = pts.length / maxPts;
+      const stepP = pts.length / maxPts;
       drawn = [];
-      for (let i = 0; i < maxPts; i++) drawn.push(pts[Math.min(pts.length - 1, Math.floor(i * step))]);
+      for (let i = 0; i < maxPts; i++) drawn.push(pts[Math.min(pts.length - 1, Math.floor(i * stepP))]);
       drawn.push(pts[pts.length - 1]);
     }
 
@@ -315,6 +600,172 @@
     ctx.fill();
   }
 
+  /* ---------- sections and markers ---------- */
+
+  let sectionRows = []; // { li, time, avg, peak, low } elements, one per live section
+
+  function clockTime(ms) {
+    return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+
+  function renderSections() {
+    if (!sectionsList) return;
+    sectionsList.textContent = "";
+    sectionRows = [];
+    if (!session.active) return;
+
+    const n = session.sections.length;
+    for (let i = 0; i < n; i++) {
+      (function (idx) {
+        const sec = session.sections[idx];
+        const li = document.createElement("li");
+        li.className = "sec" + (idx === n - 1 ? " is-current" : "");
+
+        const top = document.createElement("div");
+        top.className = "sec__top";
+
+        const input = document.createElement("input");
+        input.className = "sec__name";
+        input.type = "text";
+        input.value = sec.label;
+        input.maxLength = 40;
+        input.setAttribute("aria-label", "Section name " + (idx + 1));
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.addEventListener("change", function () {
+          const v = input.value.trim();
+          if (v) sec.label = v; else input.value = sec.label;
+          renderSections();
+          renderStats();
+          renderSessionUi();
+        });
+
+        const time = document.createElement("span");
+        time.className = "sec__time";
+
+        top.appendChild(input);
+        top.appendChild(time);
+        li.appendChild(top);
+
+        const stats = document.createElement("div");
+        stats.className = "sec__stats";
+        const cells = {};
+        [["avg", "Avg"], ["peak", "Peak"], ["low", "Low"]].forEach(function (pair) {
+          const cell = document.createElement("span");
+          cell.className = "sec__stat";
+          const lab = document.createElement("b");
+          lab.textContent = pair[1];
+          const val = document.createElement("span");
+          cell.appendChild(lab);
+          cell.appendChild(val);
+          stats.appendChild(cell);
+          cells[pair[0]] = val;
+        });
+        li.appendChild(stats);
+
+        sectionsList.appendChild(li);
+        sectionRows.push({ li: li, time: time, avg: cells.avg, peak: cells.peak, low: cells.low });
+      })(i);
+    }
+    paintSectionRows();
+  }
+
+  function paintSectionRows() {
+    if (!session.active) return;
+    const off = settings.offset;
+    const n = session.sections.length;
+    const now = Date.now();
+    for (let i = 0; i < n && i < sectionRows.length; i++) {
+      const sec = session.sections[i];
+      const row = sectionRows[i];
+      const isCur = i === n - 1;
+      const end = isCur ? now : (sec.endWall || now);
+      row.li.classList.toggle("is-current", isCur);
+      row.time.textContent = clockTime(sec.startWall) + " – " + (isCur ? "now" : clockTime(end)) +
+        " · " + fmtDuration((end - sec.startWall) / 1000);
+      const avg = secAvgRaw(sec);
+      row.avg.textContent = avg === null ? "—" : fmtDb(avg + off) + " dB";
+      row.peak.textContent = isFinite(sec.peak) ? fmtDb(sec.peak + off) + " dB" : "—";
+      row.low.textContent = isFinite(sec.low) ? fmtDb(sec.low + off) + " dB" : "—";
+    }
+  }
+
+  function addMarker(type) {
+    if (!session.active || !running) return;
+    const now = Date.now();
+    const cur = currentSection();
+    cur.endWall = now;
+    cur.t1 = round1((now - session.startWall) / 1000);
+
+    let label;
+    let typ = "section";
+    if (type === "worship") {
+      session.counters.worship += 1;
+      label = "Worship " + session.counters.worship;
+      typ = "worship";
+    } else if (type === "teaching") {
+      session.counters.teaching += 1;
+      label = "Teaching " + session.counters.teaching;
+      typ = "teaching";
+    } else {
+      session.counters.section += 1;
+      label = "Section " + session.counters.section;
+    }
+    session.sections.push(newSection(label, typ, now, round1((now - session.startWall) / 1000)));
+    renderSections();
+    renderSessionUi();
+    renderStats();
+    liveStatus.textContent = "Marker added: " + label + ".";
+  }
+
+  function undoMarker() {
+    if (!session.active || session.sections.length < 2) return;
+    const last = session.sections.pop();
+    const prev = currentSection();
+    prev.endWall = null;
+    prev.t1 = null;
+    prev.sum += last.sum;
+    prev.n += last.n;
+    if (last.peak > prev.peak) prev.peak = last.peak;
+    if (last.low < prev.low) prev.low = last.low;
+    if (prev.lowTrack === null) prev.lowTrack = last.lowTrack;
+    for (let b = 0; b < BAND_COUNT; b++) prev.bandSum[b] += last.bandSum[b];
+
+    if (last.type === "worship") session.counters.worship = Math.max(0, session.counters.worship - 1);
+    else if (last.type === "teaching") session.counters.teaching = Math.max(0, session.counters.teaching - 1);
+    else session.counters.section = Math.max(1, session.counters.section - 1);
+
+    renderSections();
+    renderSessionUi();
+    renderStats();
+    liveStatus.textContent = "Marker removed: " + last.label + ".";
+  }
+
+  function renderSessionUi() {
+    sessionBox.classList.toggle("is-live", session.active);
+    sessionBtn.disabled = !running && !session.active;
+    emailLastBtn.hidden = !(lastSaved && !session.active);
+    sectionsPanel.hidden = !session.active;
+
+    if (session.active) {
+      const n = session.sections.length;
+      sectionsMeta.textContent = n + (n === 1 ? " section" : " sections");
+      markerBtn.disabled = !running;
+      markerWorship.disabled = !running;
+      markerTeaching.disabled = !running;
+      markerUndo.disabled = !running || n < 2;
+      sessionState.textContent = "Session recording";
+    } else {
+      markerBtn.disabled = true;
+      markerWorship.disabled = true;
+      markerTeaching.disabled = true;
+      markerUndo.disabled = true;
+      sessionState.textContent = "No session";
+      sessionElapsed.textContent = "0:00:00";
+      sectionsMeta.textContent = "";
+    }
+  }
+
   /* ---------- stats and session controls ---------- */
 
   function resetStats() {
@@ -347,41 +798,79 @@
   function startSession() {
     if (!running || session.active) return;
     session = newSession(true);
+    lastSaved = null;
     sessionBtn.textContent = "Stop & save";
     sessionBtn.classList.add("btn--stop");
+    setEmailStatus("");
+    renderSections();
     renderSessionUi();
+    renderStats();
+    renderSpectrum();
+    liveStatus.textContent = "Session started.";
   }
 
   function stopSession() {
     if (!session.active) return;
-    const dur = (Date.now() - session.startWall) / 1000;
+    const now = Date.now();
+    const dur = (now - session.startWall) / 1000;
+    const tot = totalsRaw();
     session.active = false;
     sessionBtn.textContent = "Start session";
     sessionBtn.classList.remove("btn--stop");
-    sessionBox.classList.remove("is-live");
 
-    if (dur < 2 || session.n <= 0) {
+    if (dur < 2 || tot.n <= 0) {
       renderSessionUi();
+      renderSections();
+      renderStats();
+      renderSpectrum();
       sessionState.textContent = "Too short to save";
       return;
     }
 
+    // close the last section
+    const lastSec = session.sections[session.sections.length - 1];
+    lastSec.endWall = now;
+    lastSec.t1 = round1(dur);
 
     const off = settings.offset;
+    const recSections = session.sections.map(function (sec) {
+      const endSec = sec.endWall || now;
+      const t0 = Math.max(0, toNum(sec.t0, 0));
+      const t1 = Math.max(t0, round1((endSec - session.startWall) / 1000));
+      const avg = secAvgRaw(sec);
+      const bands = secBandsRaw(sec).map(function (v) { return v === null ? null : round1(v + off); });
+      return {
+        label: sec.label,
+        t0: t0,
+        t1: t1,
+        duration: Math.max(0, Math.round(t1 - t0)),
+        avg: avg === null ? null : round1(avg + off),
+        peak: isFinite(sec.peak) ? round1(sec.peak + off) : null,
+        low: isFinite(sec.low) ? round1(sec.low + off) : null,
+        bands: bands
+      };
+    });
+
     const rec = {
       date: new Date(session.startWall).toISOString(),
       duration: Math.round(dur),
-      avg: round1(10 * Math.log10(session.sum / session.n) + off),
-      peak: round1(session.peak + off),
-      low: isFinite(session.low) ? round1(session.low + off) : null,
+      avg: tot.n > 0 ? round1(10 * Math.log10(tot.sum / tot.n) + off) : null,
+      peak: isFinite(tot.peak) ? round1(tot.peak + off) : null,
+      low: isFinite(tot.low) ? round1(tot.low + off) : null,
       floor: noiseFloor !== null ? round1(noiseFloor + off) : null,
-      offset: round1(off)
+      offset: round1(off),
+      sections: recSections,
+      series: downsampleSeries(session.series, MAX_SAVED_SERIES)
     };
     sessions.unshift(rec);
     if (sessions.length > MAX_SESSIONS) sessions.length = MAX_SESSIONS;
+    lastSaved = rec;
     saveSessions();
     renderSessions();
     renderSessionUi();
+    renderSections();
+    renderStats();
+    renderSpectrum();
     sessionState.textContent = "Saved · " + fmtDuration(rec.duration);
     liveStatus.textContent = "Session saved.";
   }
@@ -408,6 +897,15 @@
     liveStatus.textContent = "Room tone saved: " + fmtDb(noiseFloor + settings.offset) + " dB.";
   }
 
+  /* ---------- session log ---------- */
+
+  function sessionDateText(s) {
+    const d = new Date(s.date);
+    if (isNaN(d.getTime())) return "Unknown date";
+    return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) +
+      " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+
   function renderSessions() {
     if (!sessionsList) return;
     sessionsList.textContent = "";
@@ -426,13 +924,7 @@
 
       const when = document.createElement("span");
       when.className = "log__when";
-      const d = new Date(s.date);
-      if (isNaN(d.getTime())) {
-        when.textContent = "Unknown date";
-      } else {
-        when.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) +
-          " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-      }
+      when.textContent = sessionDateText(s);
 
       const dur = document.createElement("span");
       dur.className = "log__dur";
@@ -466,6 +958,31 @@
         grid.appendChild(cell);
       });
       li.appendChild(grid);
+
+      if (Array.isArray(s.sections) && s.sections.length) {
+        const secLine = document.createElement("div");
+        secLine.className = "log__sections";
+        s.sections.forEach(function (sec) {
+          const chip = document.createElement("span");
+          chip.className = "log__sec";
+          chip.textContent = (sec.label || "Section") + " · " + fmtDuration(toNum(sec.duration, 0));
+          secLine.appendChild(chip);
+        });
+        li.appendChild(secLine);
+      }
+
+      const tools = document.createElement("div");
+      tools.className = "log__tools";
+      const mail = document.createElement("button");
+      mail.className = "btn btn--ghost btn--small";
+      mail.type = "button";
+      mail.textContent = "Email report";
+      mail.addEventListener("click", function () {
+        if (typeof emailSavedSession === "function") emailSavedSession(s, mail);
+      });
+      tools.appendChild(mail);
+      li.appendChild(tools);
+
       sessionsList.appendChild(li);
     });
   }
