@@ -54,8 +54,9 @@ function cloudLoadMeta() {
     const m = JSON.parse(localStorage.getItem(STORE_CLOUD) || "{}");
     if (!m || typeof m !== "object") return { sent: {} };
     if (!m.sent || typeof m.sent !== "object") m.sent = {};
+    if (!m.planSent || typeof m.planSent !== "object") m.planSent = {};
     return m;
-  } catch (e) { return { sent: {} }; }
+  } catch (e) { return { sent: {}, planSent: {} }; }
 }
 
 function cloudSaveMeta(m) {
@@ -75,6 +76,20 @@ function cloudMarkMonthSent(key) {
   cloudRenderMeta();
 }
 
+function cloudPlanSentAt(planId) {
+  if (!planId) return "";
+  return cloudLoadMeta().planSent[String(planId)] || "";
+}
+
+function cloudMarkPlanSent(planId) {
+  if (!planId) return;
+  const m = cloudLoadMeta();
+  if (!m.planSent) m.planSent = {};
+  m.planSent[String(planId)] = new Date().toISOString();
+  cloudSaveMeta(m);
+  cloudRenderPlanMeta();
+}
+
 /* ---------- record <-> row ---------- */
 
 function cloudRecToRow(rec) {
@@ -89,7 +104,8 @@ function cloudRecToRow(rec) {
   const numOrNull = function (v) {
     return (v === null || v === undefined || !isFinite(Number(v))) ? null : Number(v);
   };
-  return {
+  const planId = rec.plan_id ? String(rec.plan_id) : null;
+  const row = {
     id: rec.id,
     session_date: dd.getFullYear() + "-" + cloudPad(dd.getMonth() + 1) + "-" + cloudPad(dd.getDate()),
     started_at: new Date(startMs).toISOString(),
@@ -102,14 +118,24 @@ function cloudRecToRow(rec) {
     offset_db: off,
     calibrated: Math.abs(off - DEFAULT_OFFSET) >= 0.05,
     section_count: sections.length,
+    plan_id: planId,
+    plan_time: planId && rec.plan_time ? String(rec.plan_time) : null,
+    team: planId && Array.isArray(rec.team) ? rec.team : null,
     data: dataCopy
   };
+  // runner_name belongs to the Audio person on a plan. Leave it alone for manual sessions.
+  if (planId) row.runner_name = rec.runner_name ? String(rec.runner_name) : null;
+  return row;
 }
 
 function cloudRowToRec(row) {
   if (!row || !row.data || typeof row.data !== "object") return null;
   const rec = Object.assign({}, row.data);
   rec.id = row.id || rec.id || cloudLegacyId(rec);
+  if (row.plan_id) rec.plan_id = String(row.plan_id);
+  if (row.plan_time) rec.plan_time = String(row.plan_time);
+  if (Array.isArray(row.team) && row.team.length) rec.team = row.team;
+  if (row.runner_name) rec.runner_name = String(row.runner_name);
   rec.synced = true;
   return rec;
 }
@@ -117,7 +143,7 @@ function cloudRowToRec(row) {
 /* ---------- REST calls ---------- */
 
 async function cloudFetchAll() {
-  const res = await fetch(CLOUD_URL + "?select=id,data&order=started_at.desc", {
+  const res = await fetch(CLOUD_URL + "?select=id,data,plan_id,plan_time,team,runner_name&order=started_at.desc", {
     headers: cloudHeaders(false),
     cache: "no-store"
   });
@@ -199,6 +225,7 @@ function cloudUpdateUi() {
     el.hidden = false;
   }
   cloudRenderMeta();
+  if (typeof cloudRenderPlanMeta === "function") cloudRenderPlanMeta();
 }
 
 /* ---------- upload one saved session (after Stop & save) ---------- */
@@ -290,6 +317,21 @@ function cloudPrevMonthKey(now) {
   let m = d.getMonth(); // 0-based index of this month; previous month is m - 1
   if (m === 0) { y -= 1; m = 12; }
   return y + "-" + cloudPad(m);
+}
+
+function cloudRenderPlanMeta() {
+  const el = $("plan-email-state");
+  if (!el) return;
+  const meta = cloudLoadMeta();
+  const keys = Object.keys(meta.planSent || {});
+  let lastKey = "", lastIso = "";
+  keys.forEach(function (k) {
+    if (!lastIso || meta.planSent[k] > lastIso) { lastIso = meta.planSent[k]; lastKey = k; }
+  });
+  let text = lastKey
+    ? "Last plan email: sent " + cloudFormatWhen(lastIso) + "."
+    : "Last plan email: none yet.";
+  el.textContent = text;
 }
 
 async function cloudAutoMonthly() {
