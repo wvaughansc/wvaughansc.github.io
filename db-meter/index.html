@@ -41,6 +41,7 @@
   <h1 class="sr-only">dB Meter</h1>
   <p class="sr-only" id="live-status" role="status" aria-live="polite"></p>
 
+  <!-- live meter -->
   <section class="meter" id="meter-card" aria-label="Live level meter">
     <div class="meter__main">
       <div class="meter__readout">
@@ -124,6 +125,7 @@
     </div>
   </section>
 
+  <!-- session sections and markers -->
   <section class="panel sections" id="sections-panel" aria-labelledby="sections-heading" hidden>
     <div class="panel__head">
       <h2 class="panel__title" id="sections-heading">Sections</h2>
@@ -138,6 +140,7 @@
     <ol class="seclist" id="sections-list"></ol>
   </section>
 
+  <!-- feedback spotter -->
   <section class="feedback" id="feedback-card" aria-label="Feedback spotter">
     <span class="feedback__dot" aria-hidden="true"></span>
     <div class="feedback__body" aria-live="polite">
@@ -146,6 +149,7 @@
     </div>
   </section>
 
+  <!-- history -->
   <section class="panel" aria-labelledby="graph-heading">
     <div class="panel__head">
       <h2 class="panel__title" id="graph-heading">History</h2>
@@ -159,6 +163,7 @@
     </div>
   </section>
 
+  <!-- octave bands as an EQ graph -->
   <section class="panel" aria-labelledby="spec-heading">
     <div class="panel__head">
       <h2 class="panel__title" id="spec-heading">Octave bands (Hz)</h2>
@@ -173,6 +178,7 @@
     </p>
   </section>
 
+  <!-- calibration -->
   <section class="panel" aria-labelledby="cal-heading">
     <div class="panel__head">
       <h2 class="panel__title" id="cal-heading">Calibration</h2>
@@ -220,6 +226,7 @@
 
 </main>
 
+<!-- admin view (locked until the password is entered) -->
 <section class="settings" id="view-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
   <div class="adminbar">
     <span class="adminbar__label">Admin unlocked</span>
@@ -265,6 +272,7 @@
     </div>
   </section>
 
+  <!-- session log -->
   <section class="panel" aria-labelledby="log-heading">
     <div class="panel__head">
       <h2 class="panel__title" id="log-heading">Session log</h2>
@@ -278,6 +286,7 @@
     <p class="field__hint" id="cloud-state" role="status" aria-live="polite">Cloud: checking…</p>
   </section>
 
+  <!-- monthly report -->
   <section class="panel" aria-labelledby="month-heading">
     <div class="panel__head">
       <h2 class="panel__title" id="month-heading">Monthly report</h2>
@@ -296,6 +305,7 @@
   </section>
 </section>
 
+<!-- admin password prompt -->
 <div class="lock" id="admin-lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title" hidden>
   <div class="lock__panel">
     <h2 class="lock__title" id="lock-title">Admin locked</h2>
@@ -314,6 +324,7 @@
   <p>SPL-style estimate from the iPad microphone. Not a certified sound level meter.</p>
 </footer>
 
+<!-- tap to start -->
 <div class="start" id="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-title">
   <div class="start__panel">
     <span class="start__mark" aria-hidden="true">
@@ -332,8 +343,10 @@
 
 <script src="meter.js?v=9"></script>
 <script src="app.js?v=11"></script>
-<script src="cloud.js?v=1"></script>
-<script src="report.js?v=5"></script>
+<script src="cloud.js?v=2"></script>
+<script src="report.js?v=6"></script>
 <script src="boot.js?v=13"></script>
+<script src="pco.js?v=2"></script>
+<script src="plan-report.js?v=1"></script>
 </body>
 </html>
