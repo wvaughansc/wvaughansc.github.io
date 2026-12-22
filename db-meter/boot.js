@@ -378,27 +378,161 @@
     specCanvas.addEventListener("lostpointercapture", specRelease);
   }
 
-  /* tabs: Meter / Settings */
+  /* tabs: Meter / Admin (Admin stays locked until the password is entered) */
   const tabBtns = document.querySelectorAll("[data-tab]");
   const mainView = $("main");
-  const settingsView = $("view-settings");
+  const adminView = $("view-admin");
+  const adminLockScreen = $("admin-lock-screen");
+  const lockPassInput = $("lock-pass");
+  const lockError = $("lock-error");
+  const adminLockBtn = $("admin-lock");
+  const lockCancelBtn = $("lock-cancel");
+  const lockUnlockBtn = $("lock-unlock");
+  const monthPick = $("month-pick");
+  const monthEmailBtn = $("month-email");
+  const monthMeta = $("month-meta");
+
+  /* hash check only: the password is not stored in the page or in localStorage */
+  function adminHash(s) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return ("00000000" + (h1 >>> 0).toString(16)).slice(-8) + ("00000000" + (h2 >>> 0).toString(16)).slice(-8);
+  }
+  const ADMIN_HASH = "bfc9dfff198b6520";
+
   function showTab(name) {
-    const isSettings = name === "settings";
-    if (mainView) mainView.hidden = isSettings;
-    if (settingsView) settingsView.hidden = !isSettings;
+    const isAdmin = name === "admin" && adminUnlocked;
+    if (mainView) mainView.hidden = isAdmin;
+    if (adminView) adminView.hidden = !isAdmin;
     tabBtns.forEach(function (b) {
       const on = b.getAttribute("data-tab") === name;
-      b.classList.toggle("is-on", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.classList.toggle("is-on", on && (name !== "admin" || adminUnlocked));
+      b.setAttribute("aria-selected", on && (name !== "admin" || adminUnlocked) ? "true" : "false");
     });
-    if (!isSettings) {
+    if (!isAdmin) {
       drawGraph();
       drawSpectrum();
     }
   }
+
+  function openLockPrompt() {
+    if (!adminLockScreen) return;
+    lockError.textContent = "";
+    lockError.hidden = true;
+    lockPassInput.value = "";
+    adminLockScreen.hidden = false;
+    docEl.classList.add("overlay-open");
+    setTimeout(function () { try { lockPassInput.focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+
+  function closeLockPrompt() {
+    if (!adminLockScreen) return;
+    adminLockScreen.hidden = true;
+    if (lockPassInput) lockPassInput.value = "";
+    if (startScreen.hidden) docEl.classList.remove("overlay-open");
+  }
+
+  function tryUnlock() {
+    if (adminHash(lockPassInput.value) === ADMIN_HASH) {
+      adminUnlocked = true;
+      lockError.hidden = true;
+      closeLockPrompt();
+      renderSessions();
+      showTab("admin");
+      liveStatus.textContent = "Admin unlocked.";
+    } else {
+      lockError.textContent = "Wrong password. Admin stays locked.";
+      lockError.hidden = false;
+      lockPassInput.value = "";
+      try { lockPassInput.focus(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function lockAdmin() {
+    adminUnlocked = false;
+    closeLockPrompt();
+    renderSessions();
+    showTab("meter");
+    liveStatus.textContent = "Admin locked.";
+  }
+
   tabBtns.forEach(function (b) {
-    b.addEventListener("click", function () { showTab(b.getAttribute("data-tab")); });
+    b.addEventListener("click", function () {
+      const name = b.getAttribute("data-tab");
+      if (name === "admin" && !adminUnlocked) { openLockPrompt(); return; }
+      showTab(name);
+    });
   });
+  if (lockUnlockBtn) lockUnlockBtn.addEventListener("click", tryUnlock);
+  if (lockCancelBtn) lockCancelBtn.addEventListener("click", closeLockPrompt);
+  if (adminLockBtn) adminLockBtn.addEventListener("click", lockAdmin);
+  if (lockPassInput) {
+    lockPassInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); tryUnlock(); }
+      else if (e.key === "Escape") { e.preventDefault(); closeLockPrompt(); }
+    });
+  }
+
+  /* monthly report month picker: only months that have saved sessions */
+  function updateMonthMeta() {
+    if (!monthMeta) return;
+    const k = monthPick && monthPick.value;
+    if (!k) { monthMeta.textContent = ""; return; }
+    const n = sessions.filter(function (s) { return monthKeyOf(s) === k; }).length;
+    monthMeta.textContent = n ? n + (n === 1 ? " session" : " sessions") : "";
+  }
+
+  function renderMonthOptions() {
+    if (!monthPick) return;
+    const prev = monthPick.value;
+    const seen = {};
+    const keys = [];
+    sessions.forEach(function (s) {
+      const k = monthKeyOf(s);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      keys.push(k);
+    });
+    keys.sort(function (a, b) { return a < b ? 1 : (a > b ? -1 : 0); });
+    monthPick.textContent = "";
+    if (!keys.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "No saved sessions";
+      monthPick.appendChild(opt);
+      monthPick.disabled = true;
+      if (monthEmailBtn) monthEmailBtn.disabled = true;
+      if (monthMeta) monthMeta.textContent = "";
+      return;
+    }
+    monthPick.disabled = false;
+    if (monthEmailBtn) monthEmailBtn.disabled = false;
+    keys.forEach(function (k) {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = monthLabelOf(k);
+      monthPick.appendChild(opt);
+    });
+    monthPick.value = keys.indexOf(prev) >= 0 ? prev : keys[0];
+    updateMonthMeta();
+  }
+
+  if (monthPick) monthPick.addEventListener("change", updateMonthMeta);
+  if (monthEmailBtn) monthEmailBtn.addEventListener("click", function () { emailMonthReport(monthEmailBtn); });
+
+  function initAdminLock() {
+    adminUnlocked = false;
+    if (adminLockScreen) adminLockScreen.hidden = true;
+    if (adminView) adminView.hidden = true;
+    if (lockPassInput) lockPassInput.value = "";
+    if (mainView) mainView.hidden = false;
+  }
 
   /* report settings */
   const recipAddBtn = $("recip-add");
@@ -481,6 +615,7 @@
   /* ---------- first paint ---------- */
 
   function init() {
+    initAdminLock();
     calOffset.value = String(round1(settings.offset));
     calLow.value = String(settings.lowTrim);
     calHigh.value = String(settings.highTrim);
