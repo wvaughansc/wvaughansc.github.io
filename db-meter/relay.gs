@@ -15,9 +15,13 @@
  *    Name it "dB Meter", and give it the Services scope (read). Copy the
  *    Application ID and Secret.
  * 2. In the Apps Script editor: Project Settings (gear icon) > Script Properties.
- *    Add two properties:
+ *    Add three properties:
  *      PCO_APP_ID  = your Application ID
  *      PCO_SECRET  = your Secret
+ *      PCO_FOLDER  = folder name to sync, default "Greer". Spaces are ignored
+ *                    around the name. The match is not case-sensitive and can
+ *                    be part of the folder name. Only service types inside a
+ *                    folder that matches this text are synced.
  *    Do not put them in this file.
  * 3. Add the hourly trigger. In the editor pick the function
  *    installPcoTrigger and click Run once (approve access). This creates an
@@ -118,6 +122,72 @@ function pcoGetAll_(path) {
     url = next || '';
   }
   return out;
+}
+
+/* Read service types with their parent folder. Returns the type list and a
+   map of folder id to folder name. */
+function pcoListTypesWithFolders_() {
+  var types = [];
+  var folders = {};
+  var url = '/service_types?per_page=100&include=parent';
+  var guard = 0;
+  var page = null;
+  try {
+    page = pcoGet_(url);
+  } catch (e) {
+    console.log('PCO sync: include=parent failed, retrying without it: ' + (e && e.message ? e.message : e));
+    url = '/service_types?per_page=100';
+  }
+  while (url && guard < 20) {
+    guard += 1;
+    if (!page) page = pcoGet_(url);
+    var data = page && page.data ? page.data : [];
+    for (var i = 0; i < data.length; i++) types.push(data[i]);
+    var inc = page && page.included ? page.included : [];
+    for (var k = 0; k < inc.length; k++) {
+      var it = inc[k];
+      if (!it || it.type !== 'Folder') continue;
+      var fn = String((it.attributes && it.attributes.name) || '').trim();
+      if (fn) folders[String(it.id)] = fn;
+    }
+    var next = page && page.links && page.links.next ? page.links.next : '';
+    page = null;
+    url = next || '';
+  }
+  // Also read the folder list, to fill any folder name the type list did not include.
+  try {
+    var list = pcoGetAll_('/folders?per_page=100');
+    for (var f = 0; f < list.length; f++) {
+      var fa = list[f].attributes || {};
+      var name = String(fa.name || '').trim();
+      var id = String(list[f].id);
+      if (name && !folders[id]) folders[id] = name;
+    }
+  } catch (e) {
+    console.log('PCO sync: folder list could not be read: ' + (e && e.message ? e.message : e));
+  }
+  return { types: types, folders: folders };
+}
+
+/* Parent folder id of a service type, or '' when it has no folder. */
+function pcoTypeFolderId_(type) {
+  var rel = type && type.relationships ? type.relationships : {};
+  var parent = rel.parent && rel.parent.data ? rel.parent.data : null;
+  return parent && parent.id ? String(parent.id) : '';
+}
+
+/* Folder name for an id. Reads /folders/{id} once if the name is not known yet. */
+function pcoFolderName_(folders, id) {
+  if (!id) return '';
+  if (folders[id]) return folders[id];
+  try {
+    var res = pcoGet_('/folders/' + id);
+    var name = String((res && res.data && res.data.attributes && res.data.attributes.name) || '').trim();
+    if (name) folders[id] = name;
+    return name;
+  } catch (e) {
+    return '';
+  }
 }
 
 /* Planner Center plan date key (YYYY-MM-DD), or '' when the plan has no date. */
@@ -323,16 +393,53 @@ function buildPlanRow_(typeId, plan, nowMs, typeName) {
 }
 
 /* Pull plans from every service type (today - 7 days through about 6 weeks ahead)
-   into pco_plans. Each row keeps its service type name. Rows are saved after each
-   service type so the run keeps progress. Existing rows for other dates stay. */
+   in the folder that matches PCO_FOLDER (default Greer) into pco_plans. Each row
+   keeps its service type name. Rows are saved after each service type so the run
+   keeps progress. Existing rows for other dates stay. */
 function syncPcoPlans() {
   var now = new Date();
   var startKey = dateKey_(new Date(now.getTime() - 7 * 86400000));
   var endKey = dateKey_(new Date(now.getTime() + PCO_DAYS_AHEAD * 86400000));
 
-  var types = pcoGetAll_('/service_types?per_page=100');
-  if (!types.length) throw new Error('No service types found in Planning Center.');
-  console.log('PCO sync start: ' + types.length + ' service type(s) found');
+  var props = PropertiesService.getScriptProperties();
+  var folderFilter = String(props.getProperty('PCO_FOLDER') || '').trim() || 'Greer';
+  console.log('PCO sync folder filter: ' + folderFilter);
+
+  var listing = pcoListTypesWithFolders_();
+  var allTypes = listing.types;
+  var folders = listing.folders;
+  if (!allTypes.length) throw new Error('No service types found in Planning Center.');
+
+  // keep only service types whose parent folder name contains the filter text
+  var want = folderFilter.toLowerCase();
+  var types = [];
+  var matchedFolders = {};
+  for (var a = 0; a < allTypes.length; a++) {
+    var fid = pcoTypeFolderId_(allTypes[a]);
+    if (!fid) continue;
+    var fname = pcoFolderName_(folders, fid);
+    if (!fname) continue;
+    if (fname.toLowerCase().indexOf(want) === -1) continue;
+    types.push(allTypes[a]);
+    matchedFolders[fname] = true;
+  }
+  if (!types.length) {
+    var folderList = [];
+    var seenNames = {};
+    for (var folderId in folders) {
+      var nm = folders[folderId];
+      if (!nm || seenNames[nm]) continue;
+      seenNames[nm] = true;
+      folderList.push(nm);
+    }
+    folderList.sort();
+    var noFolderMsg = 'No Planning Center folder matches PCO_FOLDER = ' + folderFilter +
+      '. Folders found: ' + (folderList.length ? folderList.join(', ') : 'none');
+    console.log('PCO sync error: ' + noFolderMsg);
+    throw new Error(noFolderMsg);
+  }
+  console.log('PCO sync start: ' + types.length + ' service type(s) in folder(s): ' +
+    Object.keys(matchedFolders).sort().join(', '));
 
   var savedRows = [];
   var seen = {};
