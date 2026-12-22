@@ -22,6 +22,7 @@ function pcoAdjustService(rec, plan) {
   sd.dateLine = fmtDateLong(planDate) + " · " + serviceName;
   sd.dateShort = fmtDateShort(planDate) + " · " + serviceName;
 
+  const rawSecs = Array.isArray(rec.sections) ? rec.sections : [];
   let anySkip = false;
   sd.sections.forEach(function (s, i) {
     const sk = pcoIsSkippedSection(rec, i);
@@ -87,10 +88,14 @@ function pcoCalLine(list) {
 /* ---------- one plan report ---------- */
 
 function buildPlanReportData(plan, recs) {
-  const planDate = pcoDateFromKey(plan && plan.plan_date);
+  const times = typeof pcoServiceTimes === "function"
+    ? pcoServiceTimes(plan)
+    : (Array.isArray(plan && plan.times) ? plan.times.slice() : []);
+  const firstWin = times.length ? pcoServiceWindow(plan, times[0]) : null;
+  const planDate = firstWin && firstWin.startMs
+    ? new Date(firstWin.startMs)
+    : pcoDateFromKey(plan && plan.plan_date);
   const title = String((plan && plan.title) || "Plan");
-  const times = Array.isArray(plan && plan.times) ? plan.times.slice() : [];
-  times.sort(function (a, b) { return pcoServiceWindow(plan, a).startMs - pcoServiceWindow(plan, b).startMs; });
 
   const used = {};
   const list = [];
@@ -99,8 +104,9 @@ function buildPlanReportData(plan, recs) {
     const rec = (recs || []).find(function (r) { return String(r.plan_time || "") === name; });
     if (rec) { used[name] = true; list.push(pcoAdjustService(rec, plan)); }
   });
-  (recs || []).forEach(function (r) {
+  (recs || []).forEach(function (r, i) {
     if (!r) return;
+    const key = String(r.plan_time || "") + "#" + i;
     if (r.plan_time && used[String(r.plan_time)]) return;
     list.push(pcoAdjustService(r, plan));
   });
@@ -276,7 +282,9 @@ buildMonthlyReportData = function (monthKey, recs) {
     if (!g) {
       let gTitle = "", gDateLine = "", gDateShort = "", gRunner = "";
       if (isPlan) {
-        const pdate = plan ? pcoDateFromKey(plan.plan_date) : sd.date;
+        const pservices = plan && typeof pcoServiceTimes === "function" ? pcoServiceTimes(plan) : [];
+        const pwin = pservices.length ? pcoServiceWindow(plan, pservices[0]) : null;
+        const pdate = pwin && pwin.startMs ? new Date(pwin.startMs) : (sd.startMs ? new Date(sd.startMs) : sd.date);
         gTitle = plan ? String(plan.title || "Plan") : (rec.plan_title ? String(rec.plan_title) : "Plan");
         gDateLine = fmtDateLong(pdate);
         gDateShort = fmtDateShort(pdate);
@@ -553,9 +561,8 @@ async function pcoTryAutoPlanEmail(plan) {
   if (!plan || pco.autoPlanBusy) return;
   const pid = String(plan.id);
   if (cloudPlanSentAt(pid)) return;
-  const times = Array.isArray(plan.times) ? plan.times.slice() : [];
+  const times = typeof pcoServiceTimes === "function" ? pcoServiceTimes(plan) : (Array.isArray(plan.times) ? plan.times.slice() : []);
   if (!times.length) return;
-  times.sort(function (a, b) { return pcoServiceWindow(plan, a).startMs - pcoServiceWindow(plan, b).startMs; });
   const now = Date.now();
   const lastEnd = times.reduce(function (m, t) { return Math.max(m, pcoServiceWindow(plan, t).endMs); }, 0);
   if (now < lastEnd + PCO_GRACE_MS) return;
