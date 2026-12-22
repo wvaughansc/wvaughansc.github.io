@@ -67,6 +67,7 @@
       <div class="actions">
         <button class="btn btn--ghost" id="reset-stats" type="button">Reset</button>
         <button class="btn btn--ghost" id="tone-btn" type="button" disabled>Room tone 10 s</button>
+        <button class="btn btn--ghost" id="cal-open-btn" type="button">Calibrate</button>
         <button class="linkbtn" id="stop-mic" type="button" hidden>Stop mic</button>
       </div>
 
@@ -178,8 +179,8 @@
     </p>
   </section>
 
-  <!-- calibration -->
-  <section class="panel" aria-labelledby="cal-heading">
+  <!-- calibration (moved into the Calibrate popup) -->
+  <section class="panel" aria-labelledby="cal-heading" hidden>
     <div class="panel__head">
       <h2 class="panel__title" id="cal-heading">Calibration</h2>
       <button class="linkbtn" id="cal-reset" type="button">Reset</button>
@@ -305,6 +306,75 @@
   </section>
 </section>
 
+<!-- calibration dialog -->
+<div class="lock caldlg" id="cal-dialog" role="dialog" aria-modal="true" aria-labelledby="cal-title" hidden>
+  <div class="lock__panel caldlg__panel">
+    <h2 class="lock__title" id="cal-title">Calibrate</h2>
+    <p class="lock__text">Compare this page with your real dB meter, then apply a new offset.</p>
+
+    <div class="seg caldlg__modes" role="group" aria-label="Compare mode">
+      <button class="seg__btn" id="cal-mode-avg" type="button" data-cal-mode="avg" aria-pressed="true">Slow average</button>
+      <button class="seg__btn" id="cal-mode-peak" type="button" data-cal-mode="peak" aria-pressed="false">Peak</button>
+    </div>
+
+    <div class="caldlg__reading" aria-live="off">
+      <p class="stat__label" id="cal-app-label">App average · last 10 s</p>
+      <p class="caldlg__big"><span id="cal-app-value">—</span><small>dB</small></p>
+    </div>
+
+    <div class="actions caldlg__tools">
+      <button class="btn btn--ghost" id="cal-sample" type="button">Start 10 second sample</button>
+      <button class="btn btn--ghost" id="cal-peak-reset" type="button" hidden>Reset peak</button>
+    </div>
+    <p class="field__hint" id="cal-mode-hint"></p>
+
+    <div class="field">
+      <label class="field__label" for="cal-real">Real meter reading (dB)</label>
+      <input class="input" id="cal-real" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example, 85.0">
+      <p class="field__hint caldlg__note" id="cal-real-note" role="alert" hidden></p>
+    </div>
+
+    <div class="calread">
+      <div class="calread__cell">
+        <p class="stat__label">Current offset</p>
+        <p class="calread__val" id="cal-offset-cur">+120.0 dB</p>
+      </div>
+      <div class="calread__cell">
+        <p class="stat__label">New offset</p>
+        <p class="calread__val calread__val--accent" id="cal-offset-new">—</p>
+      </div>
+    </div>
+
+    <p class="field__hint" id="cal-tip">Use steady pink noise or a steady tone through the PA. Set both meters to the same weighting (A or C) and response (slow or fast), if your real meter has those settings.</p>
+
+    <details class="caldlg__trims">
+      <summary>Mic trims (optional)</summary>
+      <div class="form">
+        <div class="field">
+          <div class="slider-row">
+            <label class="field__label" for="cal-dlg-low">Low trim · 20–500 Hz</label>
+            <span class="slider-val" id="cal-dlg-low-val">0.0 dB</span>
+          </div>
+          <input class="slider" id="cal-dlg-low" type="range" min="-12" max="12" step="0.5" value="0">
+        </div>
+        <div class="field">
+          <div class="slider-row">
+            <label class="field__label" for="cal-dlg-high">High trim · 2k–8k Hz</label>
+            <span class="slider-val" id="cal-dlg-high-val">0.0 dB</span>
+          </div>
+          <input class="slider" id="cal-dlg-high" type="range" min="-12" max="12" step="0.5" value="0">
+        </div>
+      </div>
+    </details>
+
+    <div class="lock__actions">
+      <button class="btn btn--ghost" id="cal-cancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="cal-apply" type="button" disabled>Apply</button>
+    </div>
+    <div><button class="linkbtn" id="cal-dlg-reset" type="button">Reset offset and trims to default</button></div>
+  </div>
+</div>
+
 <!-- admin password prompt -->
 <div class="lock" id="admin-lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title" hidden>
   <div class="lock__panel">
@@ -349,5 +419,6 @@
 <script src="boot.js?v=13"></script>
 <script src="pco.js?v=5"></script>
 <script src="plan-report.js?v=2"></script>
+<script src="calibrate.js?v=1"></script>
 </body>
 </html>
