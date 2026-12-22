@@ -332,6 +332,7 @@ function syncPcoPlans() {
 
   var types = pcoGetAll_('/service_types?per_page=100');
   if (!types.length) throw new Error('No service types found in Planning Center.');
+  console.log('PCO sync start: ' + types.length + ' service type(s) found');
 
   var savedRows = [];
   var seen = {};
@@ -343,6 +344,7 @@ function syncPcoPlans() {
     if (ta.archived_at) continue;
     var typeId = String(type.id);
     var typeName = String(ta.name || '').trim();
+    console.log('PCO sync reading type: ' + typeName + ' (' + typeId + ')');
 
     var planList = [];
     var typeSeen = {};
@@ -354,7 +356,9 @@ function syncPcoPlans() {
       future = pcoFuturePlans_(typeId, startKey, endKey);
       gotAny = true;
     } catch (e) {
-      errors.push(typeName + ' future plans: ' + (e && e.message ? e.message : e));
+      var futureErr = typeName + ' future plans: ' + (e && e.message ? e.message : e);
+      errors.push(futureErr);
+      console.log('PCO sync error: ' + futureErr);
     }
     // past plans: first page only (latest 25), no pagination
     var past = [];
@@ -363,7 +367,9 @@ function syncPcoPlans() {
       past = pastPage && pastPage.data ? pastPage.data : [];
       gotAny = true;
     } catch (e) {
-      errors.push(typeName + ' past plans: ' + (e && e.message ? e.message : e));
+      var pastErr = typeName + ' past plans: ' + (e && e.message ? e.message : e);
+      errors.push(pastErr);
+      console.log('PCO sync error: ' + pastErr);
     }
     var lists = [future, past];
     for (var p = 0; p < lists.length; p++) {
@@ -375,7 +381,10 @@ function syncPcoPlans() {
         planList.push(list[i]);
       }
     }
-    if (!gotAny) continue;
+    if (!gotAny) {
+      console.log('PCO sync skip type: ' + typeName + ' (plans could not be read)');
+      continue;
+    }
 
     var typeRows = [];
     for (var j = 0; j < planList.length; j++) {
@@ -388,7 +397,9 @@ function syncPcoPlans() {
       try {
         typeRows.push(buildPlanRow_(typeId, plan, now.getTime(), typeName));
       } catch (e) {
-        errors.push(typeName + ' / ' + key + ': ' + (e && e.message ? e.message : e));
+        var planErr = typeName + ' / ' + key + ': ' + (e && e.message ? e.message : e);
+        errors.push(planErr);
+        console.log('PCO sync error: ' + planErr);
       }
     }
 
@@ -398,11 +409,19 @@ function syncPcoPlans() {
         supabaseUpsertPlans_(typeRows);
         for (var r = 0; r < typeRows.length; r++) savedRows.push(typeRows[r]);
         usedTypes.push(typeName);
+        console.log('PCO sync saved ' + typeRows.length + ' plan(s) for: ' + typeName);
       } catch (e) {
-        errors.push(typeName + ' save: ' + (e && e.message ? e.message : e));
+        var saveErr = typeName + ' save: ' + (e && e.message ? e.message : e);
+        errors.push(saveErr);
+        console.log('PCO sync error: ' + saveErr);
       }
+    } else {
+      console.log('PCO sync ' + typeName + ': no plans in the date window');
     }
   }
+
+  console.log('PCO sync done: ' + savedRows.length + ' plan(s) saved from [' + usedTypes.join(', ') +
+    ']; errors: ' + (errors.length ? errors.join(' | ') : 'none'));
 
   return {
     ok: true,
