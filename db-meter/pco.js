@@ -9,6 +9,8 @@ const PCO_GRACE_MS = 2500;  // small wait after the service end before saving
 const PCO_NON_SERVICE_RE = /(rehears|practice|run[\s-]*thr(?:u|ough)|sound[\s-]*check|tech[\s-]*(?:rehears|check)|walk[\s-]*thr)/i;
 const STORE_PCO_MAP = "dbmeter.v1.pcoMap";
 const STORE_PCO_PLANS = "dbmeter.v1.pcoPlans";
+const PCO_AUTO_SYNC_KEY = "dbmeter.v1.pcoAutoSyncAt";
+const PCO_AUTO_SYNC_MIN_MS = 5 * 60 * 1000;
 
 const PCO_DEFAULT_MAP = [
   { type: "song", label: "Worship", count: true },
@@ -472,17 +474,8 @@ async function pcoRefresh(manual) {
 
 /* ---------- relay sync ---------- */
 
-async function pcoRelaySync() {
-  const status = $("pco-sync-status");
-  const problem = !(settings.relayUrl || "").trim()
-    ? "No relay URL. Add it under Report relay."
-    : (!/^https:\/\//i.test(settings.relayUrl.trim())
-      ? "The relay URL must start with https://."
-      : (!(settings.relaySecret || "").trim() ? "No shared secret. Add it under Report relay." : ""));
-  if (problem) { if (status) status.textContent = problem; return false; }
-  if (pco.relayBusy) return false;
-  pco.relayBusy = true;
-  if (status) status.textContent = "Asking the relay to sync Planning Center plans…";
+/* One pcoSync relay call. Returns { ok, timedOut, json, error }. Same 90 s timeout for all callers. */
+async function pcoSyncCall() {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   let timedOut = false;
   const timer = controller ? setTimeout(function () {
@@ -502,19 +495,111 @@ async function pcoRelaySync() {
     try { json = JSON.parse(text); } catch (e) { json = null; }
     if (!json || typeof json !== "object") throw new Error("the relay did not answer with JSON (HTTP " + res.status + ")");
     if (json.ok !== true) throw new Error(json.error || "the relay reported a failure");
+    return { ok: true, timedOut: false, json: json };
+  } catch (e) {
+    return { ok: false, timedOut: timedOut, error: (e && e.message ? e.message : "network error") };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/* Reload pco_plans without changing the page note. Returns true on success. */
+async function pcoReloadPlansQuiet() {
+  try {
+    const res = await fetch(PCO_PLANS_URL + "?select=*&order=plan_date.asc", {
+      headers: cloudHeaders(false),
+      cache: "no-store"
+    });
+    if (!res.ok) throw new Error("pco_plans HTTP " + res.status);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error("bad pco_plans answer");
+    pco.plans = rows;
+    pco.loaded = true;
+    pco.source = "cloud";
+    pcoSaveCache(rows);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function pcoRelaySync() {
+  const status = $("pco-sync-status");
+  const problem = !(settings.relayUrl || "").trim()
+    ? "No relay URL. Add it under Report relay."
+    : (!/^https:\/\//i.test(settings.relayUrl.trim())
+      ? "The relay URL must start with https://."
+      : (!(settings.relaySecret || "").trim() ? "No shared secret. Add it under Report relay." : ""));
+  if (problem) { if (status) status.textContent = problem; return false; }
+  if (pco.relayBusy) return false;
+  pco.relayBusy = true;
+  if (status) status.textContent = "Asking the relay to sync Planning Center plans…";
+  try {
+    const r = await pcoSyncCall();
+    if (!r.ok) {
+      if (r.timedOut) {
+        if (status) status.textContent = "Plan sync is taking too long. Check Executions in Apps Script.";
+        return false;
+      }
+      if (status) status.textContent = "Plan sync failed: " + r.error + ".";
+      return false;
+    }
     pco.lastSync = new Date().toISOString();
-    if (status) status.textContent = "Plan sync done: " + (json.count === undefined ? "ok" : json.count + " plan rows") + ".";
+    if (status) status.textContent = "Plan sync done: " + (r.json.count === undefined ? "ok" : r.json.count + " plan rows") + ".";
     await pcoRefresh(true);
     return true;
   } catch (e) {
-    if (timedOut) {
-      if (status) status.textContent = "Plan sync is taking too long. Check Executions in Apps Script.";
-      return false;
-    }
     if (status) status.textContent = "Plan sync failed: " + (e && e.message ? e.message : "network error") + ".";
     return false;
   } finally {
-    if (timer) clearTimeout(timer);
+    pco.relayBusy = false;
+  }
+}
+
+/* Quiet sync when the page opens. Runs only with relay settings, no capture session,
+   and no auto sync in the last 5 minutes. */
+function pcoAutoSyncAllowed() {
+  const url = (settings.relayUrl || "").trim();
+  const secret = (settings.relaySecret || "").trim();
+  if (!url || !/^https:\/\//i.test(url) || !secret) return false;
+  if (typeof session !== "undefined" && session && session.active) return false;
+  if (pco.auto || pco.autoSaving) return false;
+  try {
+    const last = Number(localStorage.getItem(PCO_AUTO_SYNC_KEY) || "0");
+    if (isFinite(last) && last > 0 && Date.now() - last < PCO_AUTO_SYNC_MIN_MS) return false;
+  } catch (e) { /* storage may be off */ }
+  return true;
+}
+
+async function pcoAutoSyncOnOpen() {
+  if (pco.relayBusy) return false;
+  if (!pcoAutoSyncAllowed()) return false;
+  try { localStorage.setItem(PCO_AUTO_SYNC_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+  pco.relayBusy = true;
+  const status = $("pco-sync-status");
+  try {
+    const r = await pcoSyncCall();
+    if (!r.ok) {
+      if (status) status.textContent = r.timedOut
+        ? "Plan sync is taking too long. Check Executions in Apps Script."
+        : "Plan sync on open failed. Use Sync PCO plans.";
+      return false;
+    }
+    pco.lastSync = new Date().toISOString();
+    const loaded = await pcoReloadPlansQuiet();
+    if (loaded) {
+      pco.todayPlan = pcoPickTodayPlan();
+      pco.autoDone = {};
+      pcoRenderAdmin();
+    }
+    if (status) status.textContent = loaded
+      ? "Plan sync done: " + (r.json.count === undefined ? "ok" : r.json.count + " plan rows") + "."
+      : "Plan sync done, but the plan list could not be reloaded. Tap Refresh.";
+    return true;
+  } catch (e) {
+    if (status) status.textContent = "Plan sync on open failed. Use Sync PCO plans.";
+    return false;
+  } finally {
     pco.relayBusy = false;
   }
 }
@@ -778,4 +863,5 @@ function pcoInit() {
   window.addEventListener("online", function () { pcoRefresh(false); });
   pcoStartTicking();
   pcoRefresh(false);
+  pcoAutoSyncOnOpen();
 }
