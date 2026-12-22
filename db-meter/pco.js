@@ -483,12 +483,19 @@ async function pcoRelaySync() {
   if (pco.relayBusy) return false;
   pco.relayBusy = true;
   if (status) status.textContent = "Asking the relay to sync Planning Center plans…";
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let timedOut = false;
+  const timer = controller ? setTimeout(function () {
+    timedOut = true;
+    controller.abort();
+  }, 90000) : null;
   try {
     const res = await fetch(settings.relayUrl.trim(), {
       method: "POST",
       redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({ secret: (settings.relaySecret || "").trim(), action: "pcoSync" })
+      body: JSON.stringify({ secret: (settings.relaySecret || "").trim(), action: "pcoSync" }),
+      signal: controller ? controller.signal : undefined
     });
     const text = await res.text();
     let json = null;
@@ -500,9 +507,14 @@ async function pcoRelaySync() {
     await pcoRefresh(true);
     return true;
   } catch (e) {
+    if (timedOut) {
+      if (status) status.textContent = "Plan sync is taking too long. Check Executions in Apps Script.";
+      return false;
+    }
     if (status) status.textContent = "Plan sync failed: " + (e && e.message ? e.message : "network error") + ".";
     return false;
   } finally {
+    if (timer) clearTimeout(timer);
     pco.relayBusy = false;
   }
 }
