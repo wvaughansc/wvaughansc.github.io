@@ -852,6 +852,8 @@
     });
 
     const rec = {
+      id: cloudNewId(session.startWall),
+      synced: false,
       date: new Date(session.startWall).toISOString(),
       duration: Math.round(dur),
       avg: tot.n > 0 ? round1(10 * Math.log10(tot.sum / tot.n) + off) : null,
@@ -873,6 +875,7 @@
     renderSpectrum();
     sessionState.textContent = "Saved · " + fmtDuration(rec.duration);
     liveStatus.textContent = "Session saved.";
+    if (typeof cloudUploadSession === "function") cloudUploadSession(rec);
   }
 
   function startTone() {
@@ -944,6 +947,12 @@
 
       top.appendChild(when);
       top.appendChild(dur);
+      if (!s.synced) {
+        const badge = document.createElement("span");
+        badge.className = "tag tag--warn";
+        badge.textContent = "Not uploaded";
+        top.appendChild(badge);
+      }
       li.appendChild(top);
 
       const grid = document.createElement("div");
