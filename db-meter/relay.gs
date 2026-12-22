@@ -75,14 +75,18 @@ function supabaseHeaders_(extra) {
 
 /* ---------- Planning Center API (Basic auth with a Personal Access Token) ---------- */
 
+var PCO_TOKEN_CACHE_ = null;
+
 function pcoToken_() {
+  if (PCO_TOKEN_CACHE_) return PCO_TOKEN_CACHE_;
   var props = PropertiesService.getScriptProperties();
   var id = props.getProperty('PCO_APP_ID');
   var secret = props.getProperty('PCO_SECRET');
   if (!id || !secret) {
     throw new Error('Missing PCO_APP_ID or PCO_SECRET in Script Properties.');
   }
-  return Utilities.base64Encode(id + ':' + secret);
+  PCO_TOKEN_CACHE_ = Utilities.base64Encode(id + ':' + secret);
+  return PCO_TOKEN_CACHE_;
 }
 
 function pcoGet_(pathOrUrl) {
@@ -114,6 +118,67 @@ function pcoGetAll_(path) {
     url = next || '';
   }
   return out;
+}
+
+/* Planner Center plan date key (YYYY-MM-DD), or '' when the plan has no date. */
+function planDateKey_(plan) {
+  var pa = (plan && plan.attributes) || {};
+  var d = String(pa.dates || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  var ms = timeMs_(pa.starts_at || pa.sort_date);
+  return ms ? dateKey_(new Date(ms)) : '';
+}
+
+/* Read future plans for one service type. Follow pages, but stop early when the
+   list is ordered by date and the page has already passed the window. */
+function pcoFuturePlans_(typeId, startKey, endKey) {
+  var out = [];
+  var url = '/service_types/' + typeId + '/plans?filter=future&per_page=100';
+  var guard = 0;
+  var ascending = null;
+  while (url && guard < 20) {
+    guard += 1;
+    var page = pcoGet_(url);
+    var data = page && page.data ? page.data : [];
+    for (var i = 0; i < data.length; i++) out.push(data[i]);
+    if (!data.length) break;
+
+    var minD = '';
+    var maxD = '';
+    for (var j = 0; j < data.length; j++) {
+      var dk = planDateKey_(data[j]);
+      if (!dk) continue;
+      if (!minD || dk < minD) minD = dk;
+      if (!maxD || dk > maxD) maxD = dk;
+    }
+    if (ascending === null && data.length > 1) {
+      var firstD = planDateKey_(data[0]);
+      var lastD = planDateKey_(data[data.length - 1]);
+      if (firstD && lastD && firstD !== lastD) ascending = firstD < lastD;
+    }
+    var next = page && page.links && page.links.next ? page.links.next : '';
+    if (!next) break;
+    if (ascending === true && maxD && maxD > endKey) break;
+    if (ascending === false && minD && minD < startKey) break;
+    url = next;
+  }
+  return out;
+}
+
+/* Save plan rows to Supabase. Existing rows with the same id are updated. */
+function supabaseUpsertPlans_(rows) {
+  if (!rows.length) return;
+  var res = UrlFetchApp.fetch(SUPABASE_URL + '?on_conflict=id', {
+    method: 'post',
+    headers: supabaseHeaders_({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+    contentType: 'application/json',
+    payload: JSON.stringify(rows),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('Supabase pco_plans HTTP ' + code + ': ' + res.getContentText().slice(0, 200));
+  }
 }
 
 /* A service time is a real service. Rehearsal, practice and run-thru are not.
@@ -257,8 +322,9 @@ function buildPlanRow_(typeId, plan, nowMs, typeName) {
   };
 }
 
-/* Pull upcoming plans from every service type (today through about 6 weeks ahead)
-   into pco_plans. Each row keeps its service type name. Existing rows are not deleted. */
+/* Pull plans from every service type (today - 7 days through about 6 weeks ahead)
+   into pco_plans. Each row keeps its service type name. Rows are saved after each
+   service type so the run keeps progress. Existing rows for other dates stay. */
 function syncPcoPlans() {
   var now = new Date();
   var startKey = dateKey_(new Date(now.getTime() - 7 * 86400000));
@@ -267,7 +333,7 @@ function syncPcoPlans() {
   var types = pcoGetAll_('/service_types?per_page=100');
   if (!types.length) throw new Error('No service types found in Planning Center.');
 
-  var rows = [];
+  var savedRows = [];
   var seen = {};
   var usedTypes = [];
   var errors = [];
@@ -280,14 +346,28 @@ function syncPcoPlans() {
 
     var planList = [];
     var typeSeen = {};
-    var pages = [
-      '/service_types/' + typeId + '/plans?filter=future&per_page=100',
-      '/service_types/' + typeId + '/plans?filter=past&per_page=25'
-    ];
     var gotAny = false;
-    for (var p = 0; p < pages.length; p++) {
-      var list = [];
-      try { list = pcoGetAll_(pages[p]); gotAny = true; } catch (e) { list = []; }
+
+    // future plans: follow pages, stop early once past the end of the window
+    var future = [];
+    try {
+      future = pcoFuturePlans_(typeId, startKey, endKey);
+      gotAny = true;
+    } catch (e) {
+      errors.push(typeName + ' future plans: ' + (e && e.message ? e.message : e));
+    }
+    // past plans: first page only (latest 25), no pagination
+    var past = [];
+    try {
+      var pastPage = pcoGet_('/service_types/' + typeId + '/plans?filter=past&per_page=25');
+      past = pastPage && pastPage.data ? pastPage.data : [];
+      gotAny = true;
+    } catch (e) {
+      errors.push(typeName + ' past plans: ' + (e && e.message ? e.message : e));
+    }
+    var lists = [future, past];
+    for (var p = 0; p < lists.length; p++) {
+      var list = lists[p];
       for (var i = 0; i < list.length; i++) {
         var plid = String(list[i].id);
         if (typeSeen[plid]) continue;
@@ -295,55 +375,42 @@ function syncPcoPlans() {
         planList.push(list[i]);
       }
     }
-    if (!gotAny) {
-      errors.push(typeName + ': plans could not be read');
-      continue;
-    }
+    if (!gotAny) continue;
 
-    var typeUsed = false;
+    var typeRows = [];
     for (var j = 0; j < planList.length; j++) {
       var plan = planList[j];
-      var pa = plan.attributes || {};
       var key = String(plan.id);
       if (seen[key]) continue;
-      var d = String(pa.dates || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
-        var ms = timeMs_(pa.starts_at || pa.sort_date);
-        if (!ms) continue;
-        d = dateKey_(new Date(ms));
-      }
-      if (d < startKey || d > endKey) continue;
+      var d = planDateKey_(plan);
+      if (!d || d < startKey || d > endKey) continue;
       seen[key] = true;
       try {
-        rows.push(buildPlanRow_(typeId, plan, now.getTime(), typeName));
-        typeUsed = true;
+        typeRows.push(buildPlanRow_(typeId, plan, now.getTime(), typeName));
       } catch (e) {
         errors.push(typeName + ' / ' + key + ': ' + (e && e.message ? e.message : e));
       }
     }
-    if (typeUsed) usedTypes.push(typeName);
-  }
 
-  if (rows.length) {
-    var res = UrlFetchApp.fetch(SUPABASE_URL + '?on_conflict=id', {
-      method: 'post',
-      headers: supabaseHeaders_({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      contentType: 'application/json',
-      payload: JSON.stringify(rows),
-      muteHttpExceptions: true
-    });
-    var code = res.getResponseCode();
-    if (code < 200 || code >= 300) {
-      throw new Error('Supabase pco_plans HTTP ' + code + ': ' + res.getContentText().slice(0, 200));
+    // save this service type right away so later types cannot lose its rows
+    if (typeRows.length) {
+      try {
+        supabaseUpsertPlans_(typeRows);
+        for (var r = 0; r < typeRows.length; r++) savedRows.push(typeRows[r]);
+        usedTypes.push(typeName);
+      } catch (e) {
+        errors.push(typeName + ' save: ' + (e && e.message ? e.message : e));
+      }
     }
   }
+
   return {
     ok: true,
     serviceTypes: usedTypes,
     serviceType: usedTypes.join(', '),
-    count: rows.length,
+    count: savedRows.length,
     errors: errors,
-    plans: rows.map(function (r) {
+    plans: savedRows.map(function (r) {
       return { id: r.id, title: r.title, plan_date: r.plan_date, service_type: r.service_type };
     })
   };
