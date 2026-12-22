@@ -1010,7 +1010,6 @@ main {
 
 .slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  appearance: none;
   width: 26px;
   height: 26px;
   margin-top: -10px;
