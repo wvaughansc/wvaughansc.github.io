@@ -18,10 +18,15 @@
  *    Add three properties:
  *      PCO_APP_ID  = your Application ID
  *      PCO_SECRET  = your Secret
- *      PCO_FOLDER  = folder name to sync, default "Greer". Spaces are ignored
- *                    around the name. The match is not case-sensitive and can
- *                    be part of the folder name. Only service types inside a
- *                    folder that matches this text are synced.
+ *      PCO_FOLDER  = folder name or folder path to sync, default "Greer".
+ *                    Use / between folder names from the top folder down,
+ *                    for example Greer/Adult Worship. That syncs service
+ *                    types in the Adult Worship folder inside Greer, and in
+ *                    its child folders. Spaces around each part are ignored.
+ *                    The match is not case-sensitive. With no /, the text
+ *                    can be part of the folder name and matches only the
+ *                    direct folder. Only service types inside a matching
+ *                    folder are synced.
  *    Do not put them in this file.
  * 3. Add the hourly trigger. In the editor pick the function
  *    installPcoTrigger and click Run once (approve access). This creates an
@@ -124,11 +129,34 @@ function pcoGetAll_(path) {
   return out;
 }
 
-/* Read service types with their parent folder. Returns the type list and a
-   map of folder id to folder name. */
+/* Id inside a to-one relationship (parent, ancestors). Returns '' when empty. */
+function pcoRelId_(rels, name) {
+  if (!rels || !rels[name]) return '';
+  var d = rels[name].data;
+  if (Array.isArray(d)) d = d.length ? d[d.length - 1] : null;
+  return d && d.id ? String(d.id) : '';
+}
+
+/* Add one Folder object to the folder maps. folders: id -> name, parents: id -> parent id. */
+function pcoStoreFolder_(folders, parents, folder) {
+  if (!folder) return;
+  if (folder.type && folder.type !== 'Folder') return;
+  var id = folder.id ? String(folder.id) : '';
+  if (!id) return;
+  var name = String((folder.attributes && folder.attributes.name) || '').trim();
+  if (name) folders[id] = name;
+  var rel = folder.relationships || {};
+  var parentId = pcoRelId_(rel, 'parent');
+  if (!parentId) parentId = pcoRelId_(rel, 'ancestors');
+  if (parentId && parentId !== id) parents[id] = parentId;
+}
+
+/* Read service types with their parent folder. Returns the type list, the
+   folder names (id -> name) and the folder parents (id -> parent id). */
 function pcoListTypesWithFolders_() {
   var types = [];
   var folders = {};
+  var parents = {};
   var url = '/service_types?per_page=100&include=parent';
   var guard = 0;
   var page = null;
@@ -145,49 +173,57 @@ function pcoListTypesWithFolders_() {
     for (var i = 0; i < data.length; i++) types.push(data[i]);
     var inc = page && page.included ? page.included : [];
     for (var k = 0; k < inc.length; k++) {
-      var it = inc[k];
-      if (!it || it.type !== 'Folder') continue;
-      var fn = String((it.attributes && it.attributes.name) || '').trim();
-      if (fn) folders[String(it.id)] = fn;
+      pcoStoreFolder_(folders, parents, inc[k]);
     }
     var next = page && page.links && page.links.next ? page.links.next : '';
     page = null;
     url = next || '';
   }
-  // Also read the folder list, to fill any folder name the type list did not include.
+  // Also read the folder list, to get every folder name and its parent folder.
   try {
     var list = pcoGetAll_('/folders?per_page=100');
     for (var f = 0; f < list.length; f++) {
-      var fa = list[f].attributes || {};
-      var name = String(fa.name || '').trim();
-      var id = String(list[f].id);
-      if (name && !folders[id]) folders[id] = name;
+      pcoStoreFolder_(folders, parents, list[f]);
     }
   } catch (e) {
     console.log('PCO sync: folder list could not be read: ' + (e && e.message ? e.message : e));
   }
-  return { types: types, folders: folders };
+  return { types: types, folders: folders, parents: parents };
 }
 
 /* Parent folder id of a service type, or '' when it has no folder. */
 function pcoTypeFolderId_(type) {
   var rel = type && type.relationships ? type.relationships : {};
-  var parent = rel.parent && rel.parent.data ? rel.parent.data : null;
-  return parent && parent.id ? String(parent.id) : '';
+  return pcoRelId_(rel, 'parent');
 }
 
 /* Folder name for an id. Reads /folders/{id} once if the name is not known yet. */
-function pcoFolderName_(folders, id) {
+function pcoFolderName_(folders, parents, id) {
   if (!id) return '';
   if (folders[id]) return folders[id];
   try {
     var res = pcoGet_('/folders/' + id);
-    var name = String((res && res.data && res.data.attributes && res.data.attributes.name) || '').trim();
-    if (name) folders[id] = name;
-    return name;
+    if (res && res.data) pcoStoreFolder_(folders, parents, res.data);
+    return folders[id] || '';
   } catch (e) {
     return '';
   }
+}
+
+/* Folder names from the top folder down to this folder, for example
+   ['Greer', 'Adult Worship']. Stops if a parent folder name is not known. */
+function pcoFolderPath_(folders, parents, id) {
+  var parts = [];
+  var seen = {};
+  var cur = String(id || '');
+  while (cur && !seen[cur]) {
+    seen[cur] = true;
+    if (!folders[cur]) pcoFolderName_(folders, parents, cur);
+    if (!folders[cur]) break;
+    parts.unshift(folders[cur]);
+    cur = parents[cur] || '';
+  }
+  return parts;
 }
 
 /* Planner Center plan date key (YYYY-MM-DD), or '' when the plan has no date. */
@@ -393,9 +429,9 @@ function buildPlanRow_(typeId, plan, nowMs, typeName) {
 }
 
 /* Pull plans from every service type (today - 7 days through about 6 weeks ahead)
-   in the folder that matches PCO_FOLDER (default Greer) into pco_plans. Each row
-   keeps its service type name. Rows are saved after each service type so the run
-   keeps progress. Existing rows for other dates stay. */
+   in the folder path that matches PCO_FOLDER (default Greer) into pco_plans. Each
+   row keeps its service type name. Rows are saved after each service type so the
+   run keeps progress. Existing rows for other dates stay. */
 function syncPcoPlans() {
   var now = new Date();
   var startKey = dateKey_(new Date(now.getTime() - 7 * 86400000));
@@ -403,38 +439,66 @@ function syncPcoPlans() {
 
   var props = PropertiesService.getScriptProperties();
   var folderFilter = String(props.getProperty('PCO_FOLDER') || '').trim() || 'Greer';
+  var rawParts = folderFilter.split('/');
+  var wantParts = [];
+  for (var w = 0; w < rawParts.length; w++) {
+    var wp = String(rawParts[w] || '').trim().toLowerCase();
+    if (wp) wantParts.push(wp);
+  }
+  if (!wantParts.length) {
+    folderFilter = 'Greer';
+    wantParts = ['greer'];
+  }
+  var isPath = wantParts.length > 1;
   console.log('PCO sync folder filter: ' + folderFilter);
 
   var listing = pcoListTypesWithFolders_();
   var allTypes = listing.types;
   var folders = listing.folders;
+  var parents = listing.parents;
   if (!allTypes.length) throw new Error('No service types found in Planning Center.');
 
-  // keep only service types whose parent folder name contains the filter text
-  var want = folderFilter.toLowerCase();
+  // keep only service types whose folder path matches the filter
   var types = [];
   var matchedFolders = {};
   for (var a = 0; a < allTypes.length; a++) {
     var fid = pcoTypeFolderId_(allTypes[a]);
     if (!fid) continue;
-    var fname = pcoFolderName_(folders, fid);
-    if (!fname) continue;
-    if (fname.toLowerCase().indexOf(want) === -1) continue;
+    if (!folders[fid]) pcoFolderName_(folders, parents, fid);
+    var folderPath = pcoFolderPath_(folders, parents, fid);
+    if (!folderPath.length) continue;
+    var ok = false;
+    if (isPath) {
+      // path with /: each part must match the folder path from the top folder down
+      if (folderPath.length >= wantParts.length) {
+        ok = true;
+        for (var q = 0; q < wantParts.length; q++) {
+          if (String(folderPath[q] || '').trim().toLowerCase() !== wantParts[q]) { ok = false; break; }
+        }
+      }
+    } else {
+      // single name: match all or part of the direct folder name (as before)
+      var directName = String(folderPath[folderPath.length - 1] || '').trim().toLowerCase();
+      ok = directName.indexOf(wantParts[0]) !== -1;
+    }
+    if (!ok) continue;
     types.push(allTypes[a]);
-    matchedFolders[fname] = true;
+    matchedFolders[folderPath.join(' / ')] = true;
   }
   if (!types.length) {
-    var folderList = [];
-    var seenNames = {};
+    var pathList = [];
+    var seenPaths = {};
     for (var folderId in folders) {
-      var nm = folders[folderId];
-      if (!nm || seenNames[nm]) continue;
-      seenNames[nm] = true;
-      folderList.push(nm);
+      var fp = pcoFolderPath_(folders, parents, folderId);
+      if (!fp.length) continue;
+      var fpText = fp.join(' / ');
+      if (seenPaths[fpText]) continue;
+      seenPaths[fpText] = true;
+      pathList.push(fpText);
     }
-    folderList.sort();
+    pathList.sort();
     var noFolderMsg = 'No Planning Center folder matches PCO_FOLDER = ' + folderFilter +
-      '. Folders found: ' + (folderList.length ? folderList.join(', ') : 'none');
+      '. Folder paths found: ' + (pathList.length ? pathList.join('; ') : 'none');
     console.log('PCO sync error: ' + noFolderMsg);
     throw new Error(noFolderMsg);
   }
