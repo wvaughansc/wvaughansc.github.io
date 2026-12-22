@@ -287,6 +287,48 @@ function supabaseUpsertPlans_(rows) {
   }
 }
 
+/* Delete rows in the date window that are not in keepIds (this run's saved rows).
+   Only rows with plan_date from startKey to endKey are touched. Returns the count. */
+function supabaseDeleteStalePlans_(startKey, endKey, keepIds) {
+  var listUrl = SUPABASE_URL + '?select=id&plan_date=gte.' + startKey + '&plan_date=lte.' + endKey;
+  var res = UrlFetchApp.fetch(listUrl, {
+    method: 'get',
+    headers: supabaseHeaders_(),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('Supabase pco_plans list HTTP ' + code + ': ' + res.getContentText().slice(0, 200));
+  }
+  var rows = JSON.parse(res.getContentText());
+  if (!Array.isArray(rows)) throw new Error('Supabase pco_plans list answer was not an array');
+  var stale = [];
+  for (var i = 0; i < rows.length; i++) {
+    var rowId = rows[i] && rows[i].id !== undefined && rows[i].id !== null ? String(rows[i].id) : '';
+    if (!rowId || keepIds[rowId]) continue;
+    stale.push(rowId);
+  }
+  var removed = 0;
+  for (var b = 0; b < stale.length; b += 50) {
+    var chunk = stale.slice(b, b + 50);
+    var quoted = [];
+    for (var c = 0; c < chunk.length; c++) quoted.push('"' + String(chunk[c]).replace(/"/g, '') + '"');
+    var delUrl = SUPABASE_URL + '?id=in.(' + encodeURIComponent(quoted.join(',')) +
+      ')&plan_date=gte.' + startKey + '&plan_date=lte.' + endKey;
+    var delRes = UrlFetchApp.fetch(delUrl, {
+      method: 'delete',
+      headers: supabaseHeaders_({ Prefer: 'return=minimal' }),
+      muteHttpExceptions: true
+    });
+    var dcode = delRes.getResponseCode();
+    if (dcode < 200 || dcode >= 300) {
+      throw new Error('Supabase pco_plans delete HTTP ' + dcode + ': ' + delRes.getContentText().slice(0, 200));
+    }
+    removed += chunk.length;
+  }
+  return removed;
+}
+
 /* A service time is a real service. Rehearsal, practice and run-thru are not.
    An unnamed time is treated as a service. */
 function isServiceTimeName_(name) {
@@ -431,7 +473,8 @@ function buildPlanRow_(typeId, plan, nowMs, typeName) {
 /* Pull plans from every service type (today - 7 days through about 6 weeks ahead)
    in the folder path that matches PCO_FOLDER (default Greer) into pco_plans. Each
    row keeps its service type name. Rows are saved after each service type so the
-   run keeps progress. Existing rows for other dates stay. */
+   run keeps progress. After a clean run, stale rows in the window are removed.
+   Existing rows for other dates stay. */
 function syncPcoPlans() {
   var now = new Date();
   var startKey = dateKey_(new Date(now.getTime() - 7 * 86400000));
@@ -589,6 +632,22 @@ function syncPcoPlans() {
     } else {
       console.log('PCO sync ' + typeName + ': no plans in the date window');
     }
+  }
+
+  // remove stale rows in the window, but only when every matched type read and saved cleanly
+  if (errors.length === 0) {
+    try {
+      var keepIds = {};
+      for (var s = 0; s < savedRows.length; s++) keepIds[String(savedRows[s].id)] = true;
+      var removed = supabaseDeleteStalePlans_(startKey, endKey, keepIds);
+      console.log('PCO sync cleanup removed ' + removed + ' stale row(s) in the date window');
+    } catch (e) {
+      var cleanErr = 'cleanup: ' + (e && e.message ? e.message : e);
+      errors.push(cleanErr);
+      console.log('PCO sync error: ' + cleanErr);
+    }
+  } else {
+    console.log('PCO sync cleanup skipped: ' + errors.length + ' matched service type error(s)');
   }
 
   console.log('PCO sync done: ' + savedRows.length + ' plan(s) saved from [' + usedTypes.join(', ') +
