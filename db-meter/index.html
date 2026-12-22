@@ -58,71 +58,64 @@
         </div>
       </div>
 
-      <div class="bar" id="bar" role="img" aria-label="Live level bar with noise floor marker">
-        <div class="bar__segs" id="bar-segs"></div>
-        <div class="bar__floor" id="bar-floor" title="Noise floor" hidden></div>
-        <div class="bar__scale" aria-hidden="true"><span>40</span><span>60</span><span>80</span><span>100</span></div>
-      </div>
+      <div class="sidebar" id="meter-side">
+        <div class="stats-wrap" aria-label="Live statistics">
+          <p class="stats__scope" id="stats-scope">Live stats</p>
+          <div class="stats">
+            <div class="stat">
+              <p class="stat__label">Average (Leq)</p>
+              <p class="stat__value"><span id="stat-avg">—</span><small>dB</small></p>
+            </div>
+            <div class="stat">
+              <p class="stat__label">Peak</p>
+              <p class="stat__value"><span id="stat-peak">—</span><small>dB</small></p>
+            </div>
+            <div class="stat">
+              <p class="stat__label">Low</p>
+              <p class="stat__value"><span id="stat-low">—</span><small>dB</small></p>
+            </div>
+            <div class="stat">
+              <p class="stat__label">Noise floor</p>
+              <p class="stat__value"><span id="stat-floor">—</span><small>dB</small></p>
+            </div>
+          </div>
+          <div class="totals" id="stats-total" hidden>
+            <p class="stats__scope stats__scope--total">Whole session</p>
+            <div class="totals__row">
+              <div class="total">
+                <span class="total__label">Average</span>
+                <strong class="total__value"><span id="total-avg">—</span><small>dB</small></strong>
+              </div>
+              <div class="total">
+                <span class="total__label">Peak</span>
+                <strong class="total__value"><span id="total-peak">—</span><small>dB</small></strong>
+              </div>
+              <div class="total">
+                <span class="total__label">Low</span>
+                <strong class="total__value"><span id="total-low">—</span><small>dB</small></strong>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      <div class="actions">
-        <button class="btn btn--ghost" id="reset-stats" type="button">Reset</button>
-        <button class="btn btn--ghost" id="tone-btn" type="button" disabled>Room tone 10 s</button>
-        <button class="linkbtn" id="stop-mic" type="button" hidden>Stop mic</button>
+        <div class="session" id="session-box">
+          <div class="session__info">
+            <p class="session__state" id="session-state" aria-live="polite">No session</p>
+            <p class="session__elapsed" id="session-elapsed">0:00:00</p>
+          </div>
+          <button class="btn btn--primary" id="session-btn" type="button" disabled>Start session</button>
+          <button class="btn btn--ghost" id="email-last" type="button" hidden>Email report</button>
+        </div>
+        <p class="email-status" id="email-status" role="status" aria-live="polite" hidden></p>
       </div>
-
-      <p class="note" id="wake-note" hidden></p>
     </div>
 
-    <div class="meter__side">
-      <div class="stats-wrap" aria-label="Live statistics">
-        <p class="stats__scope" id="stats-scope">Live stats</p>
-        <div class="stats">
-          <div class="stat">
-            <p class="stat__label">Average (Leq)</p>
-            <p class="stat__value"><span id="stat-avg">—</span><small>dB</small></p>
-          </div>
-          <div class="stat">
-            <p class="stat__label">Peak</p>
-            <p class="stat__value"><span id="stat-peak">—</span><small>dB</small></p>
-          </div>
-          <div class="stat">
-            <p class="stat__label">Low</p>
-            <p class="stat__value"><span id="stat-low">—</span><small>dB</small></p>
-          </div>
-          <div class="stat">
-            <p class="stat__label">Noise floor</p>
-            <p class="stat__value"><span id="stat-floor">—</span><small>dB</small></p>
-          </div>
-        </div>
-        <div class="totals" id="stats-total" hidden>
-          <p class="stats__scope stats__scope--total">Whole session</p>
-          <div class="totals__row">
-            <div class="total">
-              <span class="total__label">Average</span>
-              <strong class="total__value"><span id="total-avg">—</span><small>dB</small></strong>
-            </div>
-            <div class="total">
-              <span class="total__label">Peak</span>
-              <strong class="total__value"><span id="total-peak">—</span><small>dB</small></strong>
-            </div>
-            <div class="total">
-              <span class="total__label">Low</span>
-              <strong class="total__value"><span id="total-low">—</span><small>dB</small></strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="session" id="session-box">
-        <div class="session__info">
-          <p class="session__state" id="session-state" aria-live="polite">No session</p>
-          <p class="session__elapsed" id="session-elapsed">0:00:00</p>
-        </div>
-        <button class="btn btn--primary" id="session-btn" type="button" disabled>Start session</button>
-        <button class="btn btn--ghost" id="email-last" type="button" hidden>Email report</button>
-      </div>
-      <p class="email-status" id="email-status" role="status" aria-live="polite" hidden></p>
+    <div class="actions">
+      <button class="btn btn--ghost" id="reset-stats" type="button">Reset</button>
+      <button class="btn btn--ghost" id="tone-btn" type="button" disabled>Room tone 10 s</button>
+      <button class="linkbtn" id="stop-mic" type="button" hidden>Stop mic</button>
     </div>
+    <p class="note" id="wake-note" hidden></p>
   </section>
 
   <!-- session sections and markers -->
@@ -178,7 +171,7 @@
     </p>
   </section>
 
-  <!-- calibration -->
+  <!-- feedback spotter -->
   <section class="panel" aria-labelledby="cal-heading">
     <div class="panel__head">
       <h2 class="panel__title" id="cal-heading">Calibration</h2>
