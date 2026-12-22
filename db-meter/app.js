@@ -906,8 +906,20 @@
       " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   }
 
+  /* the Admin session log stays empty in the page until the password is entered */
+  let adminUnlocked = false;
+
   function renderSessions() {
+    if (typeof renderMonthOptions === "function") renderMonthOptions();
     if (!sessionsList) return;
+    if (!adminUnlocked) {
+      sessionsList.textContent = "";
+      sessionsList.hidden = true;
+      sessionsEmpty.hidden = true;
+      sessionsCount.textContent = "";
+      sessionsClear.disabled = true;
+      return;
+    }
     sessionsList.textContent = "";
     const n = sessions.length;
     sessionsCount.textContent = n ? n + (n === 1 ? " session" : " sessions") : "";
