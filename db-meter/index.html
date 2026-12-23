@@ -337,7 +337,11 @@
     <div class="calread">
       <div class="calread__cell">
         <p class="stat__label">Current offset</p>
-        <p class="calread__val" id="cal-offset-cur">+120.0 dB</p>
+        <div class="caldlg__steprow" role="group" aria-label="Offset controls">
+          <button class="btn btn--ghost caldlg__stepbtn" id="cal-dlg-minus" type="button" aria-label="Decrease offset by 0.5 dB">−</button>
+          <p class="calread__val" id="cal-offset-cur">+120.0 dB</p>
+          <button class="btn btn--ghost caldlg__stepbtn" id="cal-dlg-plus" type="button" aria-label="Increase offset by 0.5 dB">+</button>
+        </div>
       </div>
       <div class="calread__cell">
         <p class="stat__label">New offset</p>
@@ -414,11 +418,11 @@
 <script src="meter.js?v=9"></script>
 <script src="app.js?v=11"></script>
 <script src="cloud.js?v=2"></script>
-<script src="report.js?v=6"></script>
+<script src="report.js?v=5"></script>
 <script src="plan-pdf.js?v=1"></script>
 <script src="boot.js?v=13"></script>
 <script src="pco.js?v=5"></script>
 <script src="plan-report.js?v=2"></script>
-<script src="calibrate.js?v=1"></script>
+<script src="calibrate.js?v=2"></script>
 </body>
 </html>

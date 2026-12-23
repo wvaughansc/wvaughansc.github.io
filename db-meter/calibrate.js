@@ -3,6 +3,7 @@
 "use strict";
 
 const CALG_SECONDS = 10;
+const CALG_STEP = 0.5;        // dB per tap of the minus / plus buttons
 
 const calgDialog = document.getElementById("cal-dialog");
 const calgOpenBtn = document.getElementById("cal-open-btn");
@@ -23,6 +24,8 @@ const calgLow = document.getElementById("cal-dlg-low");
 const calgHigh = document.getElementById("cal-dlg-high");
 const calgLowVal = document.getElementById("cal-dlg-low-val");
 const calgHighVal = document.getElementById("cal-dlg-high-val");
+const calgStepMinus = document.getElementById("cal-dlg-minus");
+const calgStepPlus = document.getElementById("cal-dlg-plus");
 
 let calgMode = "avg";          // "avg" (slow average) or "peak"
 let calgPeak = -Infinity;      // raw held peak since the last reset
@@ -49,6 +52,10 @@ let calgByte = null;
     ".caldlg__tools { min-height: 44px; }",
     ".caldlg__note { color: var(--accent); }",
     ".caldlg__note.is-error { color: #ff8f8f; }",
+    ".caldlg__steprow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }",
+    ".caldlg__steprow .calread__val { min-width: 7.5em; }",
+    ".caldlg__stepbtn { flex: none; width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; border-color: var(--line); background: var(--surface-2); color: var(--accent); font-size: 1.8rem; font-weight: 700; line-height: 1; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }",
+    ".caldlg__stepbtn:active, .caldlg__stepbtn.is-held { background: rgba(255, 158, 27, 0.18); border-color: rgba(255, 158, 27, 0.7); opacity: 1; }",
     ".caldlg__trims { border-top: 1px solid var(--line-soft); padding-top: 10px; }",
     ".caldlg__trims summary { min-height: 36px; padding: 8px 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); cursor: pointer; }",
     ".caldlg__trims .form { padding-top: 6px; }"
@@ -253,6 +260,58 @@ function calgRender() {
   calgApplyBtn.disabled = next === null;
 }
 
+/* ---------- offset step buttons ---------- */
+
+/* Nudge the saved offset by one 0.5 dB step and update the meter at once. */
+function calgStepOffset(dir) {
+  const next = clamp(round1(settings.offset + dir * CALG_STEP), -60, 220);
+  if (next === settings.offset) { calgRender(); return; }
+  settings.offset = next;
+  saveSettings();
+  if (typeof calOffset !== "undefined" && calOffset) calOffset.value = String(round1(settings.offset));
+  renderCalibrationUi();
+  renderUi();
+  drawGraph();
+  calgRender();
+}
+
+/* Pointer events give press-and-hold repeat. A plain click still works
+   on older browsers that do not send pointer events. */
+function calgBindStepButton(btn, dir) {
+  if (!btn) return;
+  let delay = 0;
+  let repeat = 0;
+  let fromPointer = false;
+  function stop() {
+    if (delay) { clearTimeout(delay); delay = 0; }
+    if (repeat) { clearInterval(repeat); repeat = 0; }
+    btn.classList.remove("is-held");
+    if (fromPointer) {
+      setTimeout(function () { fromPointer = false; }, 60);
+    }
+  }
+  btn.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    fromPointer = true;
+    if (btn.setPointerCapture) {
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+    calgStepOffset(dir);
+    delay = setTimeout(function () {
+      delay = 0;
+      btn.classList.add("is-held");
+      repeat = setInterval(function () { calgStepOffset(dir); }, 110);
+    }, 420);
+  });
+  btn.addEventListener("pointerup", stop);
+  btn.addEventListener("pointercancel", stop);
+  btn.addEventListener("lostpointercapture", stop);
+  btn.addEventListener("click", function () {
+    if (fromPointer) { fromPointer = false; return; }
+    calgStepOffset(dir);
+  });
+}
+
 /* ---------- open / close / apply ---------- */
 
 function calgOpen() {
@@ -321,6 +380,8 @@ if (calgPeakResetBtn) calgPeakResetBtn.addEventListener("click", function () {
   calgPeak = -Infinity;
   calgRender();
 });
+calgBindStepButton(calgStepMinus, -1);
+calgBindStepButton(calgStepPlus, 1);
 if (calgLow) calgLow.addEventListener("input", calgRenderTrims);
 if (calgHigh) calgHigh.addEventListener("input", calgRenderTrims);
 if (calgRealInput) calgRealInput.addEventListener("input", calgRender);
