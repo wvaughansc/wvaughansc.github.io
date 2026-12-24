@@ -28,6 +28,11 @@
     return sec.n > 0 && sec.sum > 0 ? 10 * Math.log10(sec.sum / sec.n) : null;
   }
 
+  /* raw C-weighted average of a section, without offset */
+  function secAvgRawC(sec) {
+    return sec.n > 0 && sec.csum > 0 ? 10 * Math.log10(sec.csum / sec.n) : null;
+  }
+
   /* raw octave-band averages of a section, without offset */
   function secBandsRaw(sec) {
     const out = [];
@@ -39,13 +44,16 @@
 
   /* whole-session totals: the sum of all sections */
   function totalsRaw() {
-    const t = { sum: 0, n: 0, peak: -Infinity, low: Infinity };
+    const t = { sum: 0, n: 0, peak: -Infinity, low: Infinity, csum: 0, cpeak: -Infinity, clow: Infinity };
     for (let i = 0; i < session.sections.length; i++) {
       const s = session.sections[i];
       t.sum += s.sum;
       t.n += s.n;
       if (s.peak > t.peak) t.peak = s.peak;
       if (s.low < t.low) t.low = s.low;
+      t.csum += s.csum;
+      if (s.cpeak > t.cpeak) t.cpeak = s.cpeak;
+      if (s.clow < t.clow) t.clow = s.clow;
     }
     return t;
   }
@@ -71,6 +79,7 @@
 
     // big number
     levelNum.textContent = shown === null ? "—" : fmtDb(shown);
+    if (levelC) levelC.textContent = (raw === null || !smoothCInit) ? "—" : fmtDb(smoothC + off);
 
     // bar
     const pct = shown === null ? 0 : clamp((shown - BAR_MIN) / (BAR_MAX - BAR_MIN) * 100, 0, 100);
@@ -127,9 +136,13 @@
 
       const tot = totalsRaw();
       const tavg = tot.n > 0 && tot.sum > 0 ? 10 * Math.log10(tot.sum / tot.n) : null;
+      const tavgC = tot.n > 0 && tot.csum > 0 ? 10 * Math.log10(tot.csum / tot.n) : null;
       totalAvg.textContent = tavg === null ? "—" : fmtDb(tavg + off);
       totalPeak.textContent = isFinite(tot.peak) ? fmtDb(tot.peak + off) : "—";
       totalLow.textContent = isFinite(tot.low) ? fmtDb(tot.low + off) : "—";
+      if (totalAvgC) totalAvgC.textContent = tavgC === null ? "—" : fmtDb(tavgC + off);
+      if (totalPeakC) totalPeakC.textContent = isFinite(tot.cpeak) ? fmtDb(tot.cpeak + off) : "—";
+      if (totalLowC) totalLowC.textContent = isFinite(tot.clow) ? fmtDb(tot.clow + off) : "—";
       statsTotal.hidden = false;
     } else {
       statScope.textContent = "Live stats";
@@ -137,6 +150,17 @@
       statPeak.textContent = isFinite(stats.peak) ? fmtDb(stats.peak + off) : "—";
       statLow.textContent = isFinite(stats.low) ? fmtDb(stats.low + off) : "—";
       statsTotal.hidden = true;
+    }
+
+    const cavg = session.active ? secAvgRawC(currentSection()) : (stats.n > 0 && stats.csum > 0 ? 10 * Math.log10(stats.csum / stats.n) : null);
+    if (statAvgC) statAvgC.textContent = cavg === null ? "—" : fmtDb(cavg + off);
+    if (statPeakC) {
+      const cp = session.active ? currentSection().cpeak : stats.cpeak;
+      statPeakC.textContent = isFinite(cp) ? fmtDb(cp + off) : "—";
+    }
+    if (statLowC) {
+      const cl = session.active ? currentSection().clow : stats.clow;
+      statLowC.textContent = isFinite(cl) ? fmtDb(cl + off) : "—";
     }
 
     statFloor.textContent = noiseFloor !== null ? fmtDb(noiseFloor + off) : "—";
@@ -785,8 +809,10 @@
 
   function resetEngine() {
     smoothInit = false;
+    smoothCInit = false;
     bandsInit = false;
     smooth = -140;
+    smoothC = -140;
     lastTick = 0;
     lastUi = 0;
     tone = null;
@@ -838,6 +864,7 @@
       const t0 = Math.max(0, toNum(sec.t0, 0));
       const t1 = Math.max(t0, round1((endSec - session.startWall) / 1000));
       const avg = secAvgRaw(sec);
+      const cavg = secAvgRawC(sec);
       const bands = secBandsRaw(sec).map(function (v) { return v === null ? null : round1(v + off); });
       return {
         label: sec.label,
@@ -847,10 +874,14 @@
         avg: avg === null ? null : round1(avg + off),
         peak: isFinite(sec.peak) ? round1(sec.peak + off) : null,
         low: isFinite(sec.low) ? round1(sec.low + off) : null,
+        avgC: cavg === null ? null : round1(cavg + off),
+        peakC: isFinite(sec.cpeak) ? round1(sec.cpeak + off) : null,
+        lowC: isFinite(sec.clow) ? round1(sec.clow + off) : null,
         bands: bands
       };
     });
 
+    const cavgTot = tot.n > 0 && tot.csum > 0 ? 10 * Math.log10(tot.csum / tot.n) : null;
     const rec = {
       id: cloudNewId(session.startWall),
       synced: false,
@@ -859,6 +890,9 @@
       avg: tot.n > 0 ? round1(10 * Math.log10(tot.sum / tot.n) + off) : null,
       peak: isFinite(tot.peak) ? round1(tot.peak + off) : null,
       low: isFinite(tot.low) ? round1(tot.low + off) : null,
+      avgC: cavgTot === null ? null : round1(cavgTot + off),
+      peakC: isFinite(tot.cpeak) ? round1(tot.cpeak + off) : null,
+      lowC: isFinite(tot.clow) ? round1(tot.clow + off) : null,
       floor: noiseFloor !== null ? round1(noiseFloor + off) : null,
       offset: round1(off),
       sections: recSections,
