@@ -35,18 +35,25 @@ function pcoAdjustService(rec, plan) {
   if (anySkip) {
     const counted = sd.sections.filter(function (s) { return !s.skip; });
     let sumE = 0, w = 0, peak = null, low = null;
+    let sumEC = 0, peakC = null, lowC = null;
     counted.forEach(function (s) {
       const dur = Math.max(0, s.duration);
       if (s.avg !== null && isFinite(s.avg) && dur > 0) {
         sumE += Math.pow(10, s.avg / 10) * dur;
         w += dur;
       }
+      if (s.avgC !== null && s.avgC !== undefined && isFinite(s.avgC) && dur > 0) sumEC += Math.pow(10, s.avgC / 10) * dur;
       if (s.peak !== null && isFinite(s.peak) && (peak === null || s.peak > peak)) peak = s.peak;
       if (s.low !== null && isFinite(s.low) && (low === null || s.low < low)) low = s.low;
+      if (s.peakC !== null && s.peakC !== undefined && isFinite(s.peakC) && (peakC === null || s.peakC > peakC)) peakC = s.peakC;
+      if (s.lowC !== null && s.lowC !== undefined && isFinite(s.lowC) && (lowC === null || s.lowC < lowC)) lowC = s.lowC;
     });
     sd.avg = w > 0 ? round1(10 * Math.log10(sumE / w)) : null;
     sd.peak = peak;
     sd.low = low;
+    sd.avgC = w > 0 && sumEC > 0 ? round1(10 * Math.log10(sumEC / w)) : null;
+    sd.peakC = peakC;
+    sd.lowC = lowC;
     sd.countedDuration = Math.round(w);
   } else {
     sd.countedDuration = sd.duration;
@@ -56,19 +63,29 @@ function pcoAdjustService(rec, plan) {
 
 function pcoCombineTotals(list) {
   let sum = 0, w = 0, plainSum = 0, plainN = 0, peak = null, low = null;
+  let sumC = 0, wC = 0, plainSumC = 0, plainNC = 0, peakC = null, lowC = null;
   list.forEach(function (sd) {
     const dur = Math.max(0, toNum(sd.countedDuration !== undefined ? sd.countedDuration : sd.duration, 0));
     if (sd.avg !== null && isFinite(sd.avg)) {
       plainSum += sd.avg; plainN += 1;
       if (dur > 0) { sum += sd.avg * dur; w += dur; }
     }
+    if (sd.avgC !== null && sd.avgC !== undefined && isFinite(sd.avgC)) {
+      plainSumC += sd.avgC; plainNC += 1;
+      if (dur > 0) { sumC += sd.avgC * dur; wC += dur; }
+    }
     if (sd.peak !== null && isFinite(sd.peak) && (peak === null || sd.peak > peak)) peak = sd.peak;
     if (sd.low !== null && isFinite(sd.low) && (low === null || sd.low < low)) low = sd.low;
+    if (sd.peakC !== null && sd.peakC !== undefined && isFinite(sd.peakC) && (peakC === null || sd.peakC > peakC)) peakC = sd.peakC;
+    if (sd.lowC !== null && sd.lowC !== undefined && isFinite(sd.lowC) && (lowC === null || sd.lowC < lowC)) lowC = sd.lowC;
   });
   let avg = null;
   if (w > 0) avg = round1(sum / w);
   else if (plainN > 0) avg = round1(plainSum / plainN);
-  return { avg: avg, peak: peak, low: low };
+  let avgC = null;
+  if (wC > 0) avgC = round1(sumC / wC);
+  else if (plainNC > 0) avgC = round1(plainSumC / plainNC);
+  return { avg: avg, peak: peak, low: low, avgC: avgC, peakC: peakC, lowC: lowC };
 }
 
 function pcoCalLine(list) {
@@ -126,6 +143,9 @@ function buildPlanReportData(plan, recs) {
       avg: sd.avg,
       peak: sd.peak,
       low: sd.low,
+      avgC: sd.avgC,
+      peakC: sd.peakC,
+      lowC: sd.lowC,
       duration: sd.duration,
       data: sd
     };
@@ -147,7 +167,7 @@ function buildPlanReportData(plan, recs) {
     pdfName: "db-meter-plan-" + (plan ? plan.id : "plan") + ".pdf",
     rows: rows,
     sessions: list,
-    totals: { avg: tot.avg, peak: tot.peak, low: tot.low, count: n, weightedByDuration: true }
+    totals: { avg: tot.avg, peak: tot.peak, low: tot.low, avgC: tot.avgC, peakC: tot.peakC, lowC: tot.lowC, count: n, weightedByDuration: true }
   };
 }
 
@@ -163,20 +183,24 @@ function buildTextEmailPlan(data) {
   L.push("Average (Leq, weighted by service duration): " + dbText(data.totals.avg));
   L.push("Peak: " + dbText(data.totals.peak));
   L.push("Low: " + dbText(data.totals.low));
+  if (hasC(data.totals)) L.push(cLineText(data.totals));
   L.push("");
   L.push("SERVICES");
   data.rows.forEach(function (r) {
     L.push("   " + r.label + " · Average " + dbText(r.avg) + " · Peak " + dbText(r.peak) + " · Low " + dbText(r.low));
+    if (hasC(r)) L.push("      " + cLineText(r));
   });
   L.push("");
   data.rows.forEach(function (r) {
     const sd = r.data;
     L.push(sd.serviceName + " · " + sd.rangeLine + " · " + fmtDuration(sd.duration));
     L.push("SERVICE TOTALS (skipped items not counted): Average " + dbText(sd.avg) + " · Peak " + dbText(sd.peak) + " · Low " + dbText(sd.low) + " · Noise floor " + dbText(sd.floor));
+    if (hasC(sd)) L.push("   " + cLineText(sd));
     L.push("SECTIONS (" + sd.sections.length + ")");
     sd.sections.forEach(function (s, i) {
       L.push("   " + (i + 1) + ". " + s.label + " · " + fmtTime(s.startMs) + " – " + fmtTime(s.endMs) + " · " + fmtDuration(s.duration));
       L.push("      Average " + dbText(s.avg) + " · Peak " + dbText(s.peak) + " · Low " + dbText(s.low));
+      if (hasC(s)) L.push("      " + cLineText(s));
       if (s.bands) {
         L.push("      Octave bands: " + BANDS.map(function (b, k) {
           return b.label + " Hz " + (s.bands[k] === null ? "-" : fmtDb(s.bands[k]) + " dB");
@@ -218,6 +242,7 @@ function buildHtmlEmailPlan(data) {
     h.push("</div></td>");
   });
   h.push("</tr></table>");
+  if (hasC(data.totals)) h.push("<div style=\"" + F + "font-size:11px;color:#4a5158;padding-top:8px;\">" + htmlEsc(ascii(cLineText(data.totals))) + "</div>");
   h.push("<div style=\"" + F + "font-size:11px;font-weight:bold;letter-spacing:1.4px;color:#4a5158;padding:18px 0 8px 0;border-bottom:1px solid #e2e5e8;\">SERVICES (" + data.totals.count + ")</div>");
   h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;border:1px solid #d5d8db;border-collapse:collapse;\">");
   h.push("<tr style=\"background:#eef0f2;\">");
@@ -228,9 +253,9 @@ function buildHtmlEmailPlan(data) {
   data.rows.forEach(function (r) {
     h.push("<tr style=\"background:#ffffff;\">");
     h.push("<td style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;\">" + htmlEsc(ascii(r.label)) + "</td>");
-    h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:" + zoneHex(r.avg) + ";padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.avg))) + "</td>");
-    h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.peak))) + "</td>");
-    h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.low))) + "</td>");
+    h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:" + zoneHex(r.avg) + ";padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.avg))) + cSubHtml(r.avgC) + "</td>");
+    h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.peak))) + cSubHtml(r.peakC) + "</td>");
+    h.push("<td align=\"right\" style=\"" + F + "font-size:13px;font-weight:bold;color:#14171a;padding:8px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.low))) + cSubHtml(r.lowC) + "</td>");
     h.push("</tr>");
   });
   h.push("</table>");
@@ -301,6 +326,9 @@ buildMonthlyReportData = function (monthKey, recs) {
       avg: sd.avg,
       peak: sd.peak,
       low: sd.low,
+      avgC: sd.avgC,
+      peakC: sd.peakC,
+      lowC: sd.lowC,
       duration: sd.duration,
       data: sd,
       groupKey: gkey,
@@ -318,7 +346,7 @@ buildMonthlyReportData = function (monthKey, recs) {
     g.rows[0].isFirstInGroup = true;
     g.rows.forEach(function (r) { r.isFirstInGroup = (r === g.rows[0]); });
     const t = pcoCombineTotals(g.sessions);
-    g.totals = { avg: t.avg, peak: t.peak, low: t.low, count: g.rows.length };
+    g.totals = { avg: t.avg, peak: t.peak, low: t.low, avgC: t.avgC, peakC: t.peakC, lowC: t.lowC, count: g.rows.length };
     g.label = g.isPlan
       ? (g.title + " · " + g.dateLine + (g.runnerLine ? " · " + g.runnerLine : ""))
       : g.rows[0].dateLine;
@@ -340,7 +368,7 @@ buildMonthlyReportData = function (monthKey, recs) {
     rows: all,
     groups: groups,
     sessions: allSd,
-    totals: { avg: tot.avg, peak: tot.peak, low: tot.low, count: n, weightedByDuration: true }
+    totals: { avg: tot.avg, peak: tot.peak, low: tot.low, avgC: tot.avgC, peakC: tot.peakC, lowC: tot.lowC, count: n, weightedByDuration: true }
   };
 };
 
@@ -354,16 +382,19 @@ function buildTextEmailMonthGrouped(data) {
   L.push("Average (Leq, weighted by session duration): " + dbText(data.totals.avg));
   L.push("Peak: " + dbText(data.totals.peak));
   L.push("Low: " + dbText(data.totals.low));
+  if (hasC(data.totals)) L.push(cLineText(data.totals));
   L.push("");
   L.push("BY PLAN");
   data.groups.forEach(function (g) {
     if (g.isPlan) {
       L.push("PLAN: " + g.title + " · " + g.dateLine + (g.runnerLine ? " · " + g.runnerLine : ""));
       L.push("   Plan total: Average " + dbText(g.totals.avg) + " · Peak " + dbText(g.totals.peak) + " · Low " + dbText(g.totals.low));
+      if (hasC(g.totals)) L.push("   " + cLineText(g.totals));
     }
     g.rows.forEach(function (r) {
       const lab = r.isPlan ? (r.data.serviceName + " · " + r.data.rangeLine) : r.dateShort;
       L.push("   " + lab + " · " + fmtDuration(r.duration) + " · Average " + dbText(r.avg) + " · Peak " + dbText(r.peak) + " · Low " + dbText(r.low));
+      if (hasC(r)) L.push("      " + cLineText(r));
     });
   });
   L.push("");
@@ -375,10 +406,12 @@ function buildTextEmailMonthGrouped(data) {
       const sd = r.data;
       L.push(sd.dateLine + " · " + sd.rangeLine + " · " + fmtDuration(sd.duration));
       L.push("WHOLE SESSION: Average " + dbText(sd.avg) + " · Peak " + dbText(sd.peak) + " · Low " + dbText(sd.low) + " · Noise floor " + dbText(sd.floor));
+      if (hasC(sd)) L.push("   " + cLineText(sd));
       L.push("SECTIONS (" + sd.sections.length + ")");
       sd.sections.forEach(function (s, i) {
         L.push("   " + (i + 1) + ". " + s.label + " · " + fmtTime(s.startMs) + " – " + fmtTime(s.endMs) + " · " + fmtDuration(s.duration));
         L.push("      Average " + dbText(s.avg) + " · Peak " + dbText(s.peak) + " · Low " + dbText(s.low));
+        if (hasC(s)) L.push("      " + cLineText(s));
         if (s.bands) {
           L.push("      Octave bands: " + BANDS.map(function (b, k) {
             return b.label + " Hz " + (s.bands[k] === null ? "-" : fmtDb(s.bands[k]) + " dB");
@@ -419,6 +452,7 @@ function buildHtmlEmailMonthGrouped(data) {
     h.push("</div></td>");
   });
   h.push("</tr></table>");
+  if (hasC(data.totals)) h.push("<div style=\"" + F + "font-size:11px;color:#4a5158;padding-top:8px;\">" + htmlEsc(ascii(cLineText(data.totals))) + "</div>");
   h.push("<div style=\"" + F + "font-size:11px;font-weight:bold;letter-spacing:1.4px;color:#4a5158;padding:18px 0 8px 0;border-bottom:1px solid #e2e5e8;\">BY PLAN</div>");
   h.push("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;border:1px solid #d5d8db;border-collapse:collapse;\">");
   h.push("<tr style=\"background:#eef0f2;\">");
@@ -434,9 +468,9 @@ function buildHtmlEmailMonthGrouped(data) {
       const nm = r.isPlan ? r.data.serviceName + " · " + r.data.rangeLine : r.dateShort;
       h.push("<tr style=\"background:#ffffff;\">");
       h.push("<td style=\"" + F + "font-size:12px;font-weight:bold;color:#14171a;padding:7px 10px;border-bottom:1px solid #e2e5e8;\">" + htmlEsc(ascii(nm)) + "</td>");
-      h.push("<td align=\"right\" style=\"" + F + "font-size:12px;font-weight:bold;color:" + zoneHex(r.avg) + ";padding:7px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.avg))) + "</td>");
-      h.push("<td align=\"right\" style=\"" + F + "font-size:12px;font-weight:bold;color:#14171a;padding:7px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.peak))) + "</td>");
-      h.push("<td align=\"right\" style=\"" + F + "font-size:12px;font-weight:bold;color:#14171a;padding:7px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.low))) + "</td>");
+      h.push("<td align=\"right\" style=\"" + F + "font-size:12px;font-weight:bold;color:" + zoneHex(r.avg) + ";padding:7px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.avg))) + cSubHtml(r.avgC) + "</td>");
+      h.push("<td align=\"right\" style=\"" + F + "font-size:12px;font-weight:bold;color:#14171a;padding:7px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.peak))) + cSubHtml(r.peakC) + "</td>");
+      h.push("<td align=\"right\" style=\"" + F + "font-size:12px;font-weight:bold;color:#14171a;padding:7px 10px;border-bottom:1px solid #e2e5e8;white-space:nowrap;\">" + htmlEsc(ascii(dbText(r.low))) + cSubHtml(r.lowC) + "</td>");
       h.push("</tr>");
     });
   });
@@ -448,6 +482,7 @@ function buildHtmlEmailMonthGrouped(data) {
         "<div style=\"" + F + "font-size:17px;font-weight:bold;color:#ffffff;\">" + htmlEsc(ascii(g.title)) + "</div>" +
         "<div style=\"" + F + "font-size:12px;color:#b9c0c6;padding-top:4px;\">" + htmlEsc(ascii(g.dateLine)) + (g.runnerLine ? " · " + htmlEsc(ascii(g.runnerLine)) : "") + "</div>" +
         "<div style=\"" + F + "font-size:11px;color:#ff9e1b;padding-top:4px;\">Plan totals: Average " + htmlEsc(ascii(dbText(g.totals.avg))) + " · Peak " + htmlEsc(ascii(dbText(g.totals.peak))) + " · Low " + htmlEsc(ascii(dbText(g.totals.low))) + "</div>" +
+        (hasC(g.totals) ? "<div style=\"" + F + "font-size:11px;color:#b9c0c6;padding-top:2px;\">" + htmlEsc(ascii(cLineText(g.totals))) + "</div>" : "") +
         "</div></div>");
     }
     g.rows.forEach(function (r) {
