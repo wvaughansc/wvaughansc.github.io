@@ -6,6 +6,8 @@
 
   const STORE_SETTINGS = "dbmeter.v1.settings";
   const STORE_SESSIONS = "dbmeter.v1.sessions";
+  const STORE_RELAY_BACKUP = "dbmeter.v1.relay"; // extra copy of the relay URL and secret
+  const RELAY_COOKIE = "dbm_relay";
 
   const BAR_MIN = 30;            // bottom of the level bar, in shown dB
   const BAR_MAX = 110;           // top of the level bar, in shown dB
@@ -67,6 +69,7 @@
 
   const meterCard = $("meter-card");
   const levelNum = $("level-num");
+  const levelC = $("level-c");
   const calTag = $("cal-tag");
   const barSegs = $("bar-segs");
   const barFloor = $("bar-floor");
@@ -80,9 +83,15 @@
   const statPeak = $("stat-peak");
   const statLow = $("stat-low");
   const statFloor = $("stat-floor");
+  const statAvgC = $("stat-avg-c");
+  const statPeakC = $("stat-peak-c");
+  const statLowC = $("stat-low-c");
   const totalAvg = $("total-avg");
   const totalPeak = $("total-peak");
   const totalLow = $("total-low");
+  const totalAvgC = $("total-avg-c");
+  const totalPeakC = $("total-peak-c");
+  const totalLowC = $("total-low-c");
 
   const sessionBox = $("session-box");
   const sessionState = $("session-state");
@@ -187,11 +196,51 @@
         out.relaySecret = typeof saved.relaySecret === "string" ? saved.relaySecret : "";
       }
     } catch (e) { /* storage can be off or full */ }
+    if (!out.relayUrl && !out.relaySecret) {
+      const backup = readRelayBackup();
+      if (backup) {
+        if (typeof backup.relayUrl === "string") out.relayUrl = backup.relayUrl;
+        if (typeof backup.relaySecret === "string") out.relaySecret = backup.relaySecret;
+      }
+    }
     return out;
   }
 
   function saveSettings() {
     try { localStorage.setItem(STORE_SETTINGS, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+    saveRelayBackup();
+  }
+
+  /* Keep a second copy of the relay URL and secret. iPad Safari can clear page
+     storage after a week without a visit; the backup restores them on open. */
+  function saveRelayBackup() {
+    const data = { relayUrl: settings.relayUrl || "", relaySecret: settings.relaySecret || "" };
+    try { localStorage.setItem(STORE_RELAY_BACKUP, JSON.stringify(data)); } catch (e) { /* ignore */ }
+    try {
+      const value = encodeURIComponent(JSON.stringify(data));
+      document.cookie = RELAY_COOKIE + "=" + value + "; max-age=315360000; path=/; SameSite=Lax";
+    } catch (e) { /* ignore */ }
+  }
+
+  function readRelayBackup() {
+    let out = null;
+    try {
+      const raw = localStorage.getItem(STORE_RELAY_BACKUP);
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && typeof saved === "object") out = saved;
+    } catch (e) { /* ignore */ }
+    if (out && (out.relayUrl || out.relaySecret)) return out;
+    try {
+      const parts = String(document.cookie || "").split(";");
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i].trim();
+        if (p.indexOf(RELAY_COOKIE + "=") === 0) {
+          const saved = JSON.parse(decodeURIComponent(p.slice(RELAY_COOKIE.length + 1)));
+          if (saved && typeof saved === "object") return saved;
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return null;
   }
 
   function loadSessions() {
@@ -237,9 +286,11 @@
   let byteData = null;
   let useFloat = true;
   let aWeightDb = null;      // per-bin A-weighting, dB
+  let cWeightDb = null;      // per-bin C-weighting, dB
   let lowWeightArr = null;   // per-bin low trim weight, 0..1
   let highWeightArr = null;  // per-bin high trim weight, 0..1
   let binGain = null;        // 10^((A-weight + trims) / 10) per bin
+  let binGainC = null;       // 10^((C-weight + trims) / 10) per bin
   let bandStart = null;      // first FFT bin of each octave band
   let bandEnd = null;        // last FFT bin of each octave band
 
@@ -249,7 +300,9 @@
   let lastSample = 0;
 
   let smoothInit = false;
-  let smooth = -140;         // fast smoothed raw level (the number on screen, minus offset)
+  let smooth = -140;         // fast smoothed raw A-weighted level (the big number, minus offset)
+  let smoothCInit = false;
+  let smoothC = -140;        // fast smoothed raw C-weighted level (the small number, minus offset)
 
   const bandInstant = new Float32Array(BAND_COUNT);
   const bandSmooth = new Float32Array(BAND_COUNT);
@@ -278,7 +331,8 @@
   const fb = { cand: -1, since: 0, lastCand: 0, alert: false, alertBand: -1, freq: 0 };
 
   function newStats() {
-    return { wallStart: Date.now(), sum: 0, n: 0, peak: -Infinity, low: Infinity, lowTrack: null };
+    return { wallStart: Date.now(), sum: 0, n: 0, peak: -Infinity, low: Infinity, lowTrack: null,
+      csum: 0, cpeak: -Infinity, clow: Infinity, clowTrack: null };
   }
 
   /* A section is one part of a session: it starts at a marker and keeps its own stats. */
@@ -295,6 +349,10 @@
       peak: -Infinity,
       low: Infinity,
       lowTrack: null,
+      csum: 0,          // C-weighted energy sum for the average
+      cpeak: -Infinity,
+      clow: Infinity,
+      clowTrack: null,
       bandSum: new Float64Array(BAND_COUNT) // energy sum per octave band
     };
   }
@@ -321,6 +379,15 @@
       Math.sqrt((f2 + 107.7 * 107.7) * (f2 + 737.9 * 737.9)) *
       (f2 + 12194 * 12194);
     return Math.max(-120, 20 * Math.log10(num / den) + 2.0);
+  }
+
+  /* C-weighting curve in dB, from the IEC 61672 formula. */
+  function cWeight(f) {
+    if (f <= 0) return -120;
+    const f2 = f * f;
+    const num = 12194 * 12194 * f2;
+    const den = (f2 + 20.6 * 20.6) * (f2 + 12194 * 12194);
+    return Math.max(-120, 20 * Math.log10(num / den) + 0.06);
   }
 
   /* Low trim: full below 250 Hz, fading to zero at 1 kHz. */
@@ -350,13 +417,16 @@
     useFloat = typeof analyser.getFloatFrequencyData === "function";
 
     aWeightDb = new Float32Array(binCount);
+    cWeightDb = new Float32Array(binCount);
     lowWeightArr = new Float32Array(binCount);
     highWeightArr = new Float32Array(binCount);
     binGain = new Float32Array(binCount);
+    binGainC = new Float32Array(binCount);
 
     for (let k = 0; k < binCount; k++) {
       const f = k * binHz;
       aWeightDb[k] = aWeight(f);
+      cWeightDb[k] = cWeight(f);
       lowWeightArr[k] = lowWeight(f);
       highWeightArr[k] = highWeight(f);
     }
@@ -379,8 +449,9 @@
   function buildGains() {
     if (!binGain) return;
     for (let k = 0; k < binCount; k++) {
-      const db = aWeightDb[k] + settings.lowTrim * lowWeightArr[k] + settings.highTrim * highWeightArr[k];
-      binGain[k] = Math.pow(10, db * 0.1);
+      const trim = settings.lowTrim * lowWeightArr[k] + settings.highTrim * highWeightArr[k];
+      binGain[k] = Math.pow(10, (aWeightDb[k] + trim) * 0.1);
+      if (binGainC) binGainC[k] = Math.pow(10, (cWeightDb[k] + trim) * 0.1);
     }
   }
 
@@ -412,10 +483,16 @@
   function tick(ts, dt) {
     readFreq();
 
-    // loudest overall reading, A-weighted with trims, without offset
+    // loudest overall reading, A- and C-weighted with trims, without offset
     let total = 0;
-    for (let k = 1; k < binCount; k++) total += Math.pow(10, freqData[k] * 0.1) * binGain[k];
+    let totalC = 0;
+    for (let k = 1; k < binCount; k++) {
+      const p = Math.pow(10, freqData[k] * 0.1);
+      total += p * binGain[k];
+      if (binGainC) totalC += p * binGainC[k];
+    }
     const inst = total > 1e-14 ? 10 * Math.log10(total) + FFT_TRIM_DB : -140;
+    const instC = totalC > 1e-14 ? 10 * Math.log10(totalC) + FFT_TRIM_DB : -140;
 
     // the analyser can return an empty buffer for the first moment after start; wait for real data
     if (inst <= -139 && !smoothInit) return;
@@ -438,38 +515,53 @@
 
     if (dt <= 0) return;
 
-    // smooth the number: quick to rise, slow to fall, so it stays readable
+    // smooth the numbers: quick to rise, slow to fall, so they stay readable
     if (!smoothInit) {
       smooth = inst;
+      smoothC = instC;
       smoothInit = true;
+      smoothCInit = true;
     } else {
       const tau = inst > smooth ? 0.12 : 0.7;
       smooth += (inst - smooth) * (1 - Math.exp(-dt / tau));
+      const tauC = instC > smoothC ? 0.12 : 0.7;
+      smoothC += (instC - smoothC) * (1 - Math.exp(-dt / tauC));
     }
 
     // live stats: energy average (Leq-style), peak, quietest sustained level
     const energy = Math.pow(10, smooth * 0.1);
+    const energyC = Math.pow(10, smoothC * 0.1);
     const lowAlpha = 1 - Math.exp(-dt / 1.5);
     stats.sum += energy * dt;
+    stats.csum += energyC * dt;
     stats.n += dt;
     if (inst > stats.peak) stats.peak = inst;
+    if (instC > stats.cpeak) stats.cpeak = instC;
     if (stats.n >= LOW_WARMUP) {
       // Low starts tracking after the warm-up, so mic start-up silence is ignored
       if (stats.lowTrack === null) stats.lowTrack = smooth;
       stats.lowTrack += (smooth - stats.lowTrack) * lowAlpha;
       if (stats.lowTrack < stats.low) stats.low = stats.lowTrack;
+      if (stats.clowTrack === null) stats.clowTrack = smoothC;
+      stats.clowTrack += (smoothC - stats.clowTrack) * lowAlpha;
+      if (stats.clowTrack < stats.clow) stats.clow = stats.clowTrack;
     }
 
     // session stats go to the current section only; totals are the sum of all sections
     if (session.active) {
       const sec = session.sections[session.sections.length - 1];
       sec.sum += energy * dt;
+      sec.csum += energyC * dt;
       sec.n += dt;
       if (inst > sec.peak) sec.peak = inst;
+      if (instC > sec.cpeak) sec.cpeak = instC;
       if (sec.n >= LOW_WARMUP) {
         if (sec.lowTrack === null) sec.lowTrack = smooth;
         sec.lowTrack += (smooth - sec.lowTrack) * lowAlpha;
         if (sec.lowTrack < sec.low) sec.low = sec.lowTrack;
+        if (sec.clowTrack === null) sec.clowTrack = smoothC;
+        sec.clowTrack += (smoothC - sec.clowTrack) * lowAlpha;
+        if (sec.clowTrack < sec.clow) sec.clow = sec.clowTrack;
       }
       for (let b = 0; b < BAND_COUNT; b++) sec.bandSum[b] += bandEnergy[b] * dt;
     }
