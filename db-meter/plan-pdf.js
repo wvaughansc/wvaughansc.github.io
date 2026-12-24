@@ -222,7 +222,12 @@ rect(cx, y, cw, 2.5, [1, 0.62, 0.106], null, 0);
 text(cards[i][0].toUpperCase(), cx + 9, y + 16, 6.8, true, MUTED);
 text(cards[i][1], cx + 9, y + 38, 15, true, cards[i][2] || INK);
 }
-y += 50 + 16;
+y += 50 + 14;
+if (hasC(sd)) {
+text(cLineText(sd), M, y + 2, 8.5, false, SOFT);
+y += 14;
+}
+y += 2;
 y = ensure(y, 16 + 150 + 12);
 y = heading(y, "Timeline");
 drawTimelinePdf(M, y, CW, 150, sd);
@@ -231,13 +236,20 @@ y = ensure(y, 16 + 16 + 20 + 12);
 y = heading(y, "Sections (" + sd.sections.length + ")");
 let ty = summaryHead(y, "SECTION");
 sd.sections.forEach(function (s) {
-if (ty + 18 > H - 56) ty = summaryHead(newPage(true), "SECTION");
+const rowHasC = hasC(s);
+const rowH = rowHasC ? 26 : 18;
+if (ty + rowH > H - 56) ty = summaryHead(newPage(true), "SECTION");
 text(fitText(s.label, 9.5, true, labelMax), M + 10, ty + 12.5, 9.5, true, INK);
 text(dbText(s.avg), colAvg, ty + 12.5, 9.5, true, zoneColor(s.avg), "right");
 text(dbText(s.peak), colPeak, ty + 12.5, 9.5, true, INK, "right");
 text(dbText(s.low), colLow, ty + 12.5, 9.5, true, INK, "right");
-line(M, ty + 18, M + CW, ty + 18, RULE, 0.6);
-ty += 18;
+if (rowHasC) {
+text(dbText(s.avgC), colAvg, ty + 22, 7.5, false, MUTED, "right");
+text(dbText(s.peakC), colPeak, ty + 22, 7.5, false, MUTED, "right");
+text(dbText(s.lowC), colLow, ty + 22, 7.5, false, MUTED, "right");
+}
+line(M, ty + rowH, M + CW, ty + rowH, RULE, 0.6);
+ty += rowH;
 });
 y = ty + 14;
 sd.sections.forEach(function (s) {
@@ -246,7 +258,9 @@ if (s.bands) {
 for (let k = 0; k < BAND_COUNT; k++) if (s.bands[k] !== null) { bands = s.bands; break; }
 }
 const graphH = 122;
-const cardH = bands ? 48 + graphH + 10 : 62;
+const hasCs = hasC(s);
+const headH = hasCs ? 60 : 48;
+const cardH = bands ? headH + graphH + 10 : headH + 14;
 y = ensure(y, cardH + 8);
 rect(M, y, CW, cardH, PAPER, LINE, 0.7);
 rect(M, y, 3, cardH, [1, 0.62, 0.106], null, 0);
@@ -262,7 +276,8 @@ const val = dbText(pair[1]);
 sx += text(pair[0] + " ", sx, sy, 8.5, false, MUTED) + 2;
 sx += text(val, sx, sy, 10.5, true, pair[0] === "Average" ? zoneColor(pair[1]) : INK) + 16;
 });
-if (bands) drawOctavePdf(M + 10, y + 46, CW - 20, graphH, bands);
+if (hasCs) text(cLineText(s), M + 13, y + 50, 8, false, SOFT);
+if (bands) drawOctavePdf(M + 10, y + headH - 2, CW - 20, graphH, bands);
 y += cardH + 8;
 });
 return y;
@@ -295,18 +310,30 @@ rect(cx, y, pcw, 2.5, [1, 0.62, 0.106], null, 0);
 text(pcards[i][0].toUpperCase(), cx + 9, y + 16, 6.8, true, MUTED);
 text(pcards[i][1], cx + 9, y + 38, 15, true, pcards[i][2] || INK);
 }
-y += 50 + 16;
+y += 50 + 14;
+if (hasC(data.totals)) {
+text(cLineText(data.totals), M, y + 2, 8.5, false, SOFT);
+y += 14;
+}
+y += 2;
 y = ensure(y, 16 + 16 + 20 + 12);
 y = heading(y, "Services (" + data.totals.count + ")");
 let py = summaryHead(y, "SERVICE");
 data.rows.forEach(function (r) {
-if (py + 18 > H - 56) py = summaryHead(newPage(true), "SERVICE");
+const rowHasC = hasC(r);
+const rowH = rowHasC ? 26 : 18;
+if (py + rowH > H - 56) py = summaryHead(newPage(true), "SERVICE");
 text(fitText(r.label, 9.5, true, labelMax), M + 10, py + 12.5, 9.5, true, INK);
 text(dbText(r.avg), colAvg, py + 12.5, 9.5, true, zoneColor(r.avg), "right");
 text(dbText(r.peak), colPeak, py + 12.5, 9.5, true, INK, "right");
 text(dbText(r.low), colLow, py + 12.5, 9.5, true, INK, "right");
-line(M, py + 18, M + CW, py + 18, RULE, 0.6);
-py += 18;
+if (rowHasC) {
+text(dbText(r.avgC), colAvg, py + 22, 7.5, false, MUTED, "right");
+text(dbText(r.peakC), colPeak, py + 22, 7.5, false, MUTED, "right");
+text(dbText(r.lowC), colLow, py + 22, 7.5, false, MUTED, "right");
+}
+line(M, py + rowH, M + CW, py + rowH, RULE, 0.6);
+py += rowH;
 });
 y = py + 16;
 data.rows.forEach(function (r) {
@@ -328,7 +355,12 @@ rect(cx, y, mcw, 2.5, [1, 0.62, 0.106], null, 0);
 text(mcards[i][0].toUpperCase(), cx + 9, y + 16, 6.8, true, MUTED);
 text(mcards[i][1], cx + 9, y + 38, 15, true, mcards[i][2] || INK);
 }
-y += 50 + 16;
+y += 50 + 14;
+if (hasC(data.totals)) {
+text(cLineText(data.totals), M, y + 2, 8.5, false, SOFT);
+y += 14;
+}
+y += 2;
 y = ensure(y, 16 + 16 + 20 + 12);
 y = heading(y, "By plan");
 const mgroups = data.groups || [{ isPlan: false, rows: data.rows }];
@@ -341,15 +373,22 @@ text(fitText(g.title + " · " + g.dateLine + (g.runnerLine ? " · " + g.runnerLi
 my += 18;
 }
 g.rows.forEach(function (r) {
-if (my + 18 > H - 56) my = summaryHead(newPage(true), "PLAN / SERVICE");
+const rowHasC = hasC(r);
+const rowH = rowHasC ? 26 : 18;
+if (my + rowH > H - 56) my = summaryHead(newPage(true), "PLAN / SERVICE");
 const nm = r.isPlan ? (r.data.serviceName + " · " + r.data.rangeLine) : r.dateShort;
 const ind = r.isPlan ? 8 : 0;
 text(fitText(nm, 9.5, true, labelMax - ind), M + 10 + ind, my + 12.5, 9.5, true, INK);
 text(dbText(r.avg), colAvg, my + 12.5, 9.5, true, zoneColor(r.avg), "right");
 text(dbText(r.peak), colPeak, my + 12.5, 9.5, true, INK, "right");
 text(dbText(r.low), colLow, my + 12.5, 9.5, true, INK, "right");
-line(M, my + 18, M + CW, my + 18, RULE, 0.6);
-my += 18;
+if (rowHasC) {
+text(dbText(r.avgC), colAvg, my + 22, 7.5, false, MUTED, "right");
+text(dbText(r.peakC), colPeak, my + 22, 7.5, false, MUTED, "right");
+text(dbText(r.lowC), colLow, my + 22, 7.5, false, MUTED, "right");
+}
+line(M, my + rowH, M + CW, my + rowH, RULE, 0.6);
+my += rowH;
 });
 });
 y = my + 16;
