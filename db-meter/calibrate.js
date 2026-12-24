@@ -177,11 +177,14 @@ function calgParsedReal() {
   return { empty: false, valid: isFinite(n), value: isFinite(n) ? n : null };
 }
 
-function calgNewOffset() {
+/* Offset that Apply will save. An empty real reading keeps the current
+   (typed or nudged) offset. A real reading calculates a new offset. */
+function calgApplyOffset() {
+  const real = calgParsedReal();
+  if (real.empty) return settings.offset;
+  if (!real.valid) return null;
   const raw = calgAppRaw();
   if (raw === null || !isFinite(raw)) return null;
-  const real = calgParsedReal();
-  if (!real.valid) return null;
   return calOffsetFor(settings.offset, real.value, raw + settings.offset);
 }
 
@@ -242,7 +245,7 @@ function calgRender() {
   calgOffsetCur.textContent = signedDb(settings.offset) + " dB";
 
   const real = calgParsedReal();
-  const next = calgNewOffset();
+  const next = calgApplyOffset();
   calgOffsetNew.textContent = next === null ? "—" : signedDb(next) + " dB";
 
   let note = "";
@@ -250,10 +253,8 @@ function calgRender() {
   if (!real.empty && !real.valid) {
     note = "Enter the real meter reading as a number.";
     isError = true;
-  } else if (!running) {
-    note = "Start the meter to get an app reading.";
-  } else if (raw === null) {
-    note = "Waiting for the app reading.";
+  } else if (real.valid && raw === null) {
+    note = running ? "Waiting for the app reading." : "Start the meter to get an app reading.";
   }
   calgRealNote.textContent = note;
   calgRealNote.hidden = !note;
@@ -339,7 +340,7 @@ function calgClose() {
 }
 
 function calgApply() {
-  const next = calgNewOffset();
+  const next = calgApplyOffset();
   if (next === null) { calgRender(); return; }
   const lowTrim = clamp(toNum(calgLow ? calgLow.value : settings.lowTrim, 0), -12, 12);
   const highTrim = clamp(toNum(calgHigh ? calgHigh.value : settings.highTrim, 0), -12, 12);
