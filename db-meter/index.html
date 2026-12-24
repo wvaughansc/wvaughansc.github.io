@@ -48,6 +48,7 @@
         <div class="meter__value">
           <span class="meter__num" id="level-num" aria-hidden="true">—</span>
           <span class="meter__unit">dB</span>
+          <span class="meter__c" aria-hidden="true">C <span id="level-c">—</span></span>
         </div>
         <div class="meter__meta">
           <span class="meter__mode">A-weighted</span>
@@ -81,14 +82,17 @@
           <div class="stat">
             <p class="stat__label">Average (Leq)</p>
             <p class="stat__value"><span id="stat-avg">—</span><small>dB</small></p>
+            <p class="stat__c">C <span id="stat-avg-c">—</span><small>dB</small></p>
           </div>
           <div class="stat">
             <p class="stat__label">Peak</p>
             <p class="stat__value"><span id="stat-peak">—</span><small>dB</small></p>
+            <p class="stat__c">C <span id="stat-peak-c">—</span><small>dB</small></p>
           </div>
           <div class="stat">
             <p class="stat__label">Low</p>
             <p class="stat__value"><span id="stat-low">—</span><small>dB</small></p>
+            <p class="stat__c">C <span id="stat-low-c">—</span><small>dB</small></p>
           </div>
           <div class="stat">
             <p class="stat__label">Noise floor</p>
@@ -101,14 +105,17 @@
             <div class="total">
               <span class="total__label">Average</span>
               <strong class="total__value"><span id="total-avg">—</span><small>dB</small></strong>
+              <span class="total__c">C <span id="total-avg-c">—</span></span>
             </div>
             <div class="total">
               <span class="total__label">Peak</span>
               <strong class="total__value"><span id="total-peak">—</span><small>dB</small></strong>
+              <span class="total__c">C <span id="total-peak-c">—</span></span>
             </div>
             <div class="total">
               <span class="total__label">Low</span>
               <strong class="total__value"><span id="total-low">—</span><small>dB</small></strong>
+              <span class="total__c">C <span id="total-low-c">—</span></span>
             </div>
           </div>
         </div>
@@ -379,6 +386,36 @@
   </div>
 </div>
 
+<!-- email report dialog -->
+<div class="lock caldlg" id="email-dialog" role="dialog" aria-modal="true" aria-labelledby="email-dlg-title" hidden>
+  <div class="lock__panel caldlg__panel emaildlg__panel">
+    <h2 class="lock__title" id="email-dlg-title">Email report</h2>
+    <p class="lock__text">Pick how full the room was. Add a note if you want. Both go into the report and the email.</p>
+
+    <div class="field">
+      <p class="field__label" id="email-room-label">Room filled</p>
+      <div class="emaildlg__rooms" role="group" aria-labelledby="email-room-label">
+        <button class="emaildlg__room" type="button" data-room="¼" aria-pressed="false">¼</button>
+        <button class="emaildlg__room" type="button" data-room="½" aria-pressed="false">½</button>
+        <button class="emaildlg__room" type="button" data-room="¾" aria-pressed="false">¾</button>
+        <button class="emaildlg__room" type="button" data-room="Full" aria-pressed="false">Full</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="email-comments">Comments / notes (optional)</label>
+      <textarea class="input emaildlg__notes" id="email-comments" rows="3" maxlength="500" autocapitalize="sentences" spellcheck="true" placeholder="For example, feedback in the second service"></textarea>
+      <p class="field__hint"><span id="email-comments-count">0</span> / 500</p>
+    </div>
+
+    <p class="field__hint caldlg__note" id="email-dlg-note" role="alert" hidden></p>
+    <div class="lock__actions">
+      <button class="btn btn--ghost" id="email-dlg-cancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="email-dlg-send" type="button" disabled>Continue</button>
+    </div>
+  </div>
+</div>
+
 <!-- admin password prompt -->
 <div class="lock" id="admin-lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title" hidden>
   <div class="lock__panel">
@@ -415,14 +452,15 @@
   <p style="max-width:760px;margin:24px auto;padding:0 16px;color:#8b939b;">This page needs JavaScript to read the microphone and show the meter.</p>
 </noscript>
 
-<script src="meter.js?v=9"></script>
-<script src="app.js?v=11"></script>
+<script src="meter.js?v=10"></script>
+<script src="app.js?v=12"></script>
 <script src="cloud.js?v=2"></script>
-<script src="report.js?v=6"></script>
-<script src="plan-pdf.js?v=1"></script>
+<script src="report.js?v=8"></script>
+<script src="report-pdf.js?v=1"></script>
+<script src="plan-pdf.js?v=2"></script>
 <script src="boot.js?v=13"></script>
 <script src="pco.js?v=5"></script>
-<script src="plan-report.js?v=2"></script>
+<script src="plan-report.js?v=3"></script>
 <script src="calibrate.js?v=4"></script>
 </body>
 </html>
