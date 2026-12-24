@@ -246,3 +246,15 @@ pcoReloadPlansQuiet = async function () {
   }
   return r;
 };
+
+/* Remove false auto sessions right after a cloud sync merges sessions too
+   (the first sync can finish after the plans load). */
+if (typeof cloudUpdateUi === "function") {
+  const _pcoOrigCloudUpdateUi = cloudUpdateUi;
+  cloudUpdateUi = function () {
+    _pcoOrigCloudUpdateUi();
+    if (pco.plans.length) {
+      try { pcoPruneFalseSessions(); } catch (e) { /* ignore */ }
+    }
+  };
+}
