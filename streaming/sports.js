@@ -8,7 +8,7 @@
   const CFG = window.TMDB_CONFIG || {};
   const TTL = Math.max(1, Number(CFG.sportsCacheMinutes) || 5) * 60 * 1000;
   const WINDOW_DAYS = Math.max(1, Math.min(14, Number(CFG.sportsDays) || 7));
-  const NEXT_TEAM_DAYS = 280;
+  const NEXT_TEAM_DAYS = 322;
   const PAGE_SIZE = 30;
   const PARALLEL = 8;
   const REQUEST_TIMEOUT = 15000;
@@ -361,7 +361,9 @@
     return out;
   }
 
-  /* Next game for a local team whose next game is past the visible window. */
+  /* Next game for a local team whose next game is past the visible window.
+     The team events list is read in short date windows and the earliest game
+     is picked, because ESPN does not sort wide date ranges reliably. */
   async function fetchNextGame(team, force) {
     const key = "next:" + team.key;
     if (!force) {
@@ -371,18 +373,39 @@
     const lg = LEAGUE_BY_ID[team.league];
     if (!lg) return null;
     const parts = lg.path.split("/");
-    const start = ymdCompact(new Date());
-    const end = ymdCompact(new Date(Date.now() + NEXT_TEAM_DAYS * 86400000));
-    const listUrl = CORE + parts[0] + "/leagues/" + parts[1] + "/teams/" + team.teamId + "/events?dates=" + start + "-" + end + "&limit=1";
-    const list = await fetchJson(listUrl);
-    const items = list.items || [];
-    if (!items.length) { cacheWrite(key, null); return null; }
-    const ref = String(items[0].$ref || "").replace(/^http:/, "https:");
-    if (!ref) return null;
-    const ev = await fetchJson(ref);
+    const base = anchorFor(etYmd(new Date())).getTime();
+    const STEP = 14;
+    const now = Date.now();
+    let found = null;
+    for (let offset = 0; offset < NEXT_TEAM_DAYS && !found; offset += STEP) {
+      const s = ymdCompact(new Date(base + offset * 86400000));
+      const e = ymdCompact(new Date(base + (offset + STEP - 1) * 86400000));
+      const listUrl = CORE + parts[0] + "/leagues/" + parts[1] + "/teams/" + team.teamId + "/events?dates=" + s + "-" + e + "&limit=40";
+      let list;
+      try { list = await fetchJson(listUrl); } catch (err) { break; }
+      const items = (list && list.items) || [];
+      if (!items.length) continue;
+      const refs = items.map(function (it) {
+        return String(it.$ref || "").replace(/^http:/, "https:");
+      }).filter(Boolean).slice(0, 16);
+      const evs = [];
+      await Promise.all(refs.map(async function (ref) {
+        try {
+          const item = await fetchJson(ref);
+          const itemTs = Date.parse(item.date || "");
+          if (!isFinite(itemTs) || itemTs < now - 6 * 3600000) return;
+          evs.push({ ev: item, ts: itemTs });
+        } catch (err) { /* skip this game */ }
+      }));
+      if (evs.length) {
+        evs.sort(function (a, b) { return a.ts - b.ts; });
+        found = evs[0];
+      }
+    }
+    if (!found) { cacheWrite(key, null); return null; }
+    const ev = found.ev;
     const iso = ev.date || "";
-    const ts = Date.parse(iso);
-    if (!isFinite(ts)) return null;
+    const ts = found.ts;
 
     let game = null;
     try {
