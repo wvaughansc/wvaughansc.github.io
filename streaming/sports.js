@@ -42,15 +42,10 @@
     { id: "soccer", label: "Soccer" }
   ];
 
-  /* Local teams pinned first. Matched by ESPN team ID and by exact name. */
+  /* Pinned teams. Matched by ESPN team ID and by exact name. */
   const TEAMS = [
-    { key: "panthers", name: "Carolina Panthers", league: "nfl", teamId: "29", match: ["Carolina Panthers"] },
     { key: "clemson", name: "Clemson Tigers", league: "cfb", teamId: "228", match: ["Clemson Tigers"] },
-    { key: "gamecocks", name: "South Carolina Gamecocks", league: "cfb", teamId: "2579", match: ["South Carolina Gamecocks"] },
-    { key: "hornets", name: "Charlotte Hornets", league: "nba", teamId: "30", match: ["Charlotte Hornets"] },
-    { key: "braves", name: "Atlanta Braves", league: "mlb", teamId: "15", match: ["Atlanta Braves"] },
-    { key: "hurricanes", name: "Carolina Hurricanes", league: "nhl", teamId: "7", match: ["Carolina Hurricanes"] },
-    { key: "atlutd", name: "Atlanta United", league: "mls", teamId: "18418", match: ["Atlanta United FC", "Atlanta United"] }
+    { key: "jaguars", name: "Jacksonville Jaguars", league: "nfl", teamId: "30", match: ["Jacksonville Jaguars"] }
   ];
   const TEAM_BY_KEY = {};
   TEAMS.forEach(function (t) { TEAM_BY_KEY[t.key] = t; });
@@ -343,7 +338,7 @@
     return list;
   }
 
-  /* ---------- local teams ---------- */
+  /* ---------- pinned teams ---------- */
 
   function sideMatchesTeam(side, team) {
     if (!side) return false;
@@ -361,7 +356,7 @@
     return out;
   }
 
-  /* Next game for a local team whose next game is past the visible window.
+  /* Next game for a pinned team whose next game is past the visible window.
      The team events list is read in short date windows and the earliest game
      is picked, because ESPN does not sort wide date ranges reliably. */
   async function fetchNextGame(team, force) {
@@ -546,7 +541,7 @@
     });
     games.sort(byTime);
 
-    // Local teams with no game in the window: show their next listed game.
+    // Pinned teams with no game in the window: show their next listed game.
     const covered = new Set();
     games.forEach(function (g) {
       g.local.forEach(function (k) { covered.add(k); });
@@ -772,7 +767,7 @@
     const yourSec = h("section", { class: "sports-sec", "aria-labelledby": "sports-your-heading" });
     yourSec.append(h("div", { class: "sectionhead sports-sec__head" },
       h("h3", { class: "sports-sec__title", id: "sports-your-heading", text: "Your teams" }),
-      h("span", { class: "sectionhead__note", text: "Pinned local teams" })
+      h("span", { class: "sectionhead__note", text: "Pinned teams" })
     ));
     if (localGames.length) {
       const list = h("div", { class: "sports-list" });
