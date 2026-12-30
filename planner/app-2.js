@@ -32,6 +32,10 @@
 
   /* ---------- date text helpers ---------- */
   function diffDays(iso) { return Math.round((U.parseISO(iso) - U.parseISO(today2)) / DAY); }
+  function longDate(iso) {
+    var d = U.parseISO(iso);
+    return WEEKDAYS[d.getDay()] + ', ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
+  }
   function shortDate(iso) {
     var d = U.parseISO(iso);
     return MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
@@ -162,16 +166,47 @@
     '</li>';
   }
 
+  /* Open tasks from Notion (read-only). Tap the Notion tag to open the task there. */
+  function notionRow(t) {
+    var due = U.isDate(t.due) ? t.due : '';
+    var pill = due ? '<span class="pill ' + pillClass(due) + '">' + esc(dueText(due)) + '</span>' : '';
+    return '<li class="task task--ext">' +
+      '<span class="extmark" aria-hidden="true">' + icon('note') + '</span>' +
+      '<div class="task__grow">' +
+        '<p class="exttext">' + esc(t.text || 'Untitled task') + '</p>' +
+        '<div class="task__meta">' + pill +
+          (due ? '<span class="rel">' + shortDate(due) + '</span>' : '') +
+          (t.area ? '<span class="rel">' + esc(t.area) + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      (t.url ? '<a class="srctag srctag--link" href="' + esc(t.url) + '" target="_blank" rel="noopener" aria-label="Open this task in Notion">Notion</a>' : '<span class="srctag">Notion</span>') +
+    '</li>';
+  }
+
   function renderTasks() {
-    var items = S.getState().tasks.slice();
+    var liveNotion = S.feed.hasLive('notion_tasks');
+    var nt = liveNotion ? S.feed.notionTasks().filter(function (t) { return t && t.text; }).slice().sort(function (a, b) {
+      var ad = U.isDate(a.due) ? a.due : '9999-12-31', bd = U.isDate(b.due) ? b.due : '9999-12-31';
+      return ad < bd ? -1 : ad > bd ? 1 : 0;
+    }) : [];
+    /* Demo tasks step aside when Notion is live; local tasks Will typed stay. */
+    var items = S.getState().tasks.filter(function (x) { return !(liveNotion && x.demo); });
     var open = items.filter(function (x) { return !x.done; }).sort(function (a, b) {
       var ad = a.due || '9999-12-31', bd = b.due || '9999-12-31';
       return ad < bd ? -1 : ad > bd ? 1 : 0;
     });
     var done = items.filter(function (x) { return x.done; });
-    var html = open.length
-      ? '<ul class="tasklist">' + open.map(taskRow).join('') + '</ul>'
-      : '<div class="alldone">' + icon('check') + '<p>All clear. Nothing open right now.</p></div>';
+    var html = '';
+    if (nt.length) {
+      html += '<p class="sublabel">From Notion <span>' + nt.length + '</span></p><ul class="tasklist">' + nt.map(notionRow).join('') + '</ul>';
+    }
+    if (open.length) {
+      if (nt.length) html += '<p class="sublabel">Your tasks</p>';
+      html += '<ul class="tasklist">' + open.map(taskRow).join('') + '</ul>';
+    }
+    if (!open.length && !nt.length) {
+      html += '<div class="alldone">' + icon('check') + '<p>All clear. Nothing open right now.</p></div>';
+    }
     if (done.length) {
       html += '<p class="sublabel">Done <span>' + done.length + '</span></p><ul class="tasklist tasklist--done">' + done.map(taskRow).join('') + '</ul>';
     }
@@ -237,7 +272,7 @@
         var future = ds > today2;
         return '<button type="button" class="habcell' + (on ? ' is-on' : '') + (ds === today2 ? ' is-today' : '') + '"' +
           ' data-action="habit-toggle" data-habit="' + h.id + '" data-date="' + ds + '" aria-pressed="' + on + '"' +
-          ' aria-label="' + esc(h.label + ' on ' + relDay(ds)) + '"' + (future ? ' disabled' : '') + ' style="--c:' + h.color + '">' +
+          ' aria-label="' + esc(h.label + ' on ' + longDate(ds)) + '"' + (future ? ' disabled' : '') + ' style="--c:' + h.color + '">' +
           icon('check') + '</button>';
       }).join('');
       return '<div class="habitrow">' +
@@ -252,8 +287,8 @@
     var entryToday = log[today2] || {};
     var side = '<aside class="habitside">' +
       '<label class="winfield">' +
-        '<span class="winfield__label">Today\u2019s small win</span>' +
-        '<textarea class="winfield__input" data-habit-win rows="2" maxlength="140" placeholder="One good thing from today\u2026" aria-label="Today\u2019s small win">' + esc(entryToday.winText || '') + '</textarea>' +
+        '<span class="winfield__label">Today&rsquo;s small win</span>' +
+        '<textarea class="winfield__input" data-habit-win rows="2" maxlength="140" placeholder="One good thing from today&hellip;" aria-label="Today\'s small win">' + esc(entryToday.winText || '') + '</textarea>' +
       '</label>' +
       '<p class="habhint">Tap a circle to tick a habit for that day. A streak counts back from today, or from yesterday while today is still open.</p>' +
     '</aside>';
@@ -301,6 +336,7 @@
       entry.winText = t.value.slice(0, 140);
       if (entry.winText.trim() !== '') entry.win = true;
       S.save();
+      /* Keep focus in the text area: update today's tick directly. */
       var cell = $sel('.habcell[data-habit="win"][data-date="' + today2 + '"]');
       if (cell) {
         cell.classList.toggle('is-on', !!entry.win);
@@ -374,7 +410,7 @@
   function addWorship() {
     var list = S.getState().worship;
     var last = list.reduce(function (m, w) { return w.date > m ? w.date : m; }, today2);
-    var w = { id: U.uid('sun'), date: U.nextSunday(last, false), title: '', songs: [], prep: [] };
+    var w = { id: U.uid('sun'), date: U.nextSunday(last, false), title: '', songs: [], prep: [], demo: false };
     list.push(w);
     S.save();
     UI.renderWorship();
@@ -393,7 +429,7 @@
 
   function addHome(group) {
     var valid = S.HOME_GROUPS.some(function (g) { return g.id === group; });
-    var it = { id: U.uid('hm'), group: valid ? group : 'house', title: '', meta: '', due: U.addDaysISO(today2, 14) };
+    var it = { id: U.uid('hm'), group: valid ? group : 'house', title: '', meta: '', due: U.addDaysISO(today2, 14), demo: false };
     S.getState().home.push(it);
     S.save();
     renderHome();
@@ -402,7 +438,7 @@
   }
 
   function addFamily() {
-    var it = { id: U.uid('fm'), title: '', type: 'family', date: U.addDaysISO(today2, 7) };
+    var it = { id: U.uid('fm'), title: '', type: 'family', date: U.addDaysISO(today2, 7), demo: false };
     S.getState().family.push(it);
     S.save();
     renderFamily();
@@ -411,7 +447,7 @@
   }
 
   function addTask() {
-    var it = { id: U.uid('tk'), text: '', due: today2, done: false };
+    var it = { id: U.uid('tk'), text: '', due: today2, done: false, demo: false };
     S.getState().tasks.push(it);
     S.save();
     renderTasks();
@@ -469,7 +505,7 @@
     if (a === 'add-worship') addWorship();
     else if (a === 'add-song') addCheck('song', t.dataset.id);
     else if (a === 'add-prep') addCheck('prep', t.dataset.id);
-    else if (a === 'add-home') addHome(t.dataset.group);
+    else if (a === 'add-home') addHome(t.dataset.home || t.dataset.group);
     else if (a === 'add-family') addFamily();
     else if (a === 'add-task') addTask();
     else if (a === 'del-item') delItem(t.dataset.kind, t.dataset.parent || '', t.dataset.id);
@@ -515,6 +551,16 @@
     renderTasks();
     renderHabits();
     setupSpy();
+
+    /* The live feed (Google Calendar, Notion, Planning Center) redraws these lists. */
+    if (window.PlannerUI && window.PlannerUI.registerRerender) {
+      window.PlannerUI.registerRerender(function () {
+        renderHome();
+        renderFamily();
+        renderTasks();
+        renderHabits();
+      });
+    }
 
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
