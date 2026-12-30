@@ -220,6 +220,42 @@
     grid.innerHTML = wd + cells;
     cal.anim = '';
     renderAgenda();
+    renderDateNight();
+  }
+
+  /* ---------- date night card ---------- */
+  function nextDateNight() {
+    var hm = nowHM();
+    return S.events.list().filter(function (e) {
+      return /date\s*night/i.test(e.title) && (e.date > today2 || (e.date === today2 && (!e.time || e.time >= hm)));
+    })[0] || null;
+  }
+
+  function renderDateNight() {
+    var el = $id('dateNightCard');
+    if (!el) return;
+    var dn = nextDateNight();
+    if (dn) {
+      el.innerHTML = '<div class="dn__top"><p class="dn__kicker">' + icon('heart') + ' Date night</p>' +
+          '<span class="pill ' + pillClass(dn.date) + '">' + esc(relDay(dn.date)) + '</span></div>' +
+        '<p class="dn__when">' + esc(longDate(dn.date)) + (dn.time ? ' \u00b7 ' + esc(fmtTime(dn.time)) : '') + '</p>' +
+        '<p class="dn__title">' + esc(dn.title) + '</p>' +
+        (dn.note ? '<p class="dn__note">' + esc(dn.note) + '</p>' : '') +
+        '<div class="dn__actions">' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-action="ev-open" data-id="' + esc(dn.id) + '">' + (dn.source === 'local' ? 'Edit details' : 'See details') + '</button>' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-action="date-night-plan">Plan another</button>' +
+        '</div>';
+    } else {
+      el.innerHTML = '<p class="dn__kicker">' + icon('heart') + ' Date night</p>' +
+        '<p class="dn__empty">No date night on the calendar yet.</p>' +
+        '<button type="button" class="btn btn--primary dn__plan" data-action="date-night-plan">' + icon('cal') + ' Plan a date</button>';
+    }
+  }
+
+  function planDateNight() {
+    var t = U.parseISO(today2);
+    var add = (6 - t.getDay() + 7) % 7; /* next Saturday, or today if it is Saturday */
+    openEvent(null, { title: 'Date Night', date: U.addDaysISO(today2, add), time: '18:30', note: '', area: 'family' });
   }
 
   function renderAgenda() {
@@ -278,19 +314,20 @@
     $id('evSave').hidden = ro;
   }
 
-  function openEvent(id) {
+  function openEvent(id, prefill) {
     var ev = id ? S.events.byId(id) : null;
     if (id && !ev) return;
     /* Events from Google Calendar are read-only here. Tap one to see its details. */
     var readonly = !!(ev && ev.source !== 'local');
+    var pre = !ev && prefill ? prefill : null;
     eventEditingId = ev && !readonly ? ev.id : null;
-    $id('evDlgTitle').textContent = readonly ? 'Google Calendar event' : ev ? 'Edit event' : 'New event';
-    $id('evSave').textContent = ev ? 'Save changes' : 'Add event';
-    $id('evTitle').value = ev ? ev.title : '';
-    $id('evDate').value = ev ? ev.date : cal.sel;
-    $id('evTime').value = ev ? ev.time : '';
-    $id('evNote').value = ev ? ev.note : '';
-    setArea(ev ? ev.area : 'personal');
+    $id('evDlgTitle').textContent = readonly ? 'Google Calendar event' : ev ? 'Edit event' : pre ? 'New date night' : 'New event';
+    $id('evSave').textContent = ev ? 'Save changes' : pre ? 'Add date night' : 'Add event';
+    $id('evTitle').value = ev ? ev.title : pre ? (pre.title || '') : '';
+    $id('evDate').value = ev ? ev.date : pre ? (pre.date || cal.sel) : cal.sel;
+    $id('evTime').value = ev ? ev.time : pre ? (pre.time || '') : '';
+    $id('evNote').value = ev ? ev.note : pre ? (pre.note || '') : '';
+    setArea(ev ? ev.area : pre ? (pre.area || 'personal') : 'personal');
     $id('evDelete').hidden = !ev || readonly;
     setDialogReadonly(readonly);
     showEvError('');
@@ -493,6 +530,56 @@
       '<ul class="feedlist">' + row('Google Calendar', 'gcal') + row('Notion tasks', 'notion_tasks') + row('Planning Center', 'pco') + '</ul>' + note;
   }
 
+  /* ---------- sync between devices ---------- */
+  function fmtAgoMs(ms) {
+    var mins = Math.round((Date.now() - ms) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + ' min ago';
+    var hrs = Math.round(mins / 60);
+    if (hrs < 24) return hrs + (hrs === 1 ? ' hr ago' : ' hrs ago');
+    return MONTHS_SHORT[new Date(ms).getMonth()] + ' ' + new Date(ms).getDate();
+  }
+
+  function renderSync() {
+    var el = $id('syncCard');
+    if (!el) return;
+    var m = S.sync.status();
+    var html;
+    if (!m.code) {
+      html = '<div class="feedbar__head"><p class="feedbar__title">Sync between devices</p></div>' +
+        '<p class="syncnote">Your own items are saved on this device only. Turn on sync to keep them the same on your phone and computer.</p>' +
+        '<div class="syncrow"><button type="button" class="btn btn--primary btn--sm" data-action="sync-create">Turn on sync</button></div>' +
+        '<div class="syncjoin"><input id="syncCodeInput" class="field__input syncinput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Or paste the sync code from your other device" aria-label="Sync code from your other device">' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="sync-connect">Connect</button></div>';
+    } else {
+      var note, warn = '';
+      if (m.state === 'saving') note = 'Saving\u2026';
+      else if (m.state === 'ok') note = 'Synced' + (m.at ? ' \u00b7 ' + fmtAgoMs(m.at) : '');
+      else if (m.state === 'offline') { note = 'Sync is not reachable. Your changes stay on this device and will sync later.'; warn = ' is-warn'; }
+      else { note = 'Sync had a problem. Your changes stay on this device.'; warn = ' is-warn'; }
+      html = '<div class="feedbar__head"><p class="feedbar__title">Sync between devices</p>' +
+          '<button type="button" class="iconbtn iconbtn--sm" data-action="sync-now" aria-label="Sync now" title="Sync now">' + icon('refresh') + '</button></div>' +
+        '<p class="syncnote">On. Enter this code on your other devices. Keep it private.</p>' +
+        '<div class="synccode"><input id="syncCodeValue" class="field__input syncinput syncinput--code" type="text" readonly value="' + esc(m.code) + '" aria-label="Sync code" onfocus="this.select()">' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="sync-copy">Copy</button></div>' +
+        '<p class="syncstate' + (warn || (m.state === 'ok' ? ' is-on' : '')) + '" role="status">' + esc(note) + '</p>' +
+        '<div class="syncrow"><button type="button" class="btn btn--ghost btn--sm" data-action="sync-off">Turn off sync</button></div>';
+    }
+    el.innerHTML = html;
+  }
+
+  function fallbackCopy(text) {
+    var el = $id('syncCodeValue');
+    if (!el) return false;
+    try { el.focus(); el.select(); el.setSelectionRange(0, text.length); return document.execCommand('copy'); } catch (e) { return false; }
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
   /* Re-render everything after the feed arrives, unless Will is typing. */
   var rerenders = [];
   function isEditing() {
@@ -507,6 +594,7 @@
     renderCalendar();
     renderWorship();
     renderFeedBar();
+    renderSync();
     rerenders.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
   }
   var feedPending = false;
@@ -530,9 +618,38 @@
     else if (a === 'feed-refresh') {
       S.feed.refresh().then(function (ok) { toast(ok ? 'Live data updated' : 'Could not reach the feed. Showing saved data.'); });
     }
+    else if (a === 'date-night-plan') planDateNight();
+    else if (a === 'sync-create') {
+      S.sync.create().then(function (ok) {
+        renderSync();
+        toast(ok ? 'Sync is on' : 'Could not reach sync. Check your connection and try again.');
+      });
+    }
+    else if (a === 'sync-connect') {
+      var inp = $id('syncCodeInput');
+      var code = S.sync.normalizeCode(inp ? inp.value : '');
+      if (code.length < 16) { toast('Enter the full sync code'); return; }
+      S.sync.connect(code).then(function (ok) {
+        renderSync();
+        toast(ok ? 'Connected. Your items are now shared.' : 'Could not connect. Check the code and try again.');
+      });
+    }
+    else if (a === 'sync-copy') {
+      copyText(S.sync.status().code).then(function (done) { toast(done ? 'Sync code copied' : 'Select the code and copy it'); });
+    }
+    else if (a === 'sync-off') {
+      if (window.confirm('Turn off sync on this device? Your items stay on this device, but they stop sharing with your other devices.')) {
+        S.sync.disconnect();
+        renderSync();
+        toast('Sync is off on this device');
+      }
+    }
+    else if (a === 'sync-now') {
+      S.sync.now().then(function (ok) { renderSync(); toast(ok ? 'Synced' : 'Sync is not reachable right now.'); });
+    }
   }
 
-  /* Shared with app-2.js (worship, home, family, tasks, habits). */
+  /* Shared with app-2.js (worship, home, family, tasks, goals, habits). */
   window.PlannerUI = {
     renderHero: renderHero, renderWorship: renderWorship, toast: toast, onFeed: onFeedUpdate,
     registerRerender: function (fn) { if (typeof fn === 'function') rerenders.push(fn); },
@@ -552,11 +669,16 @@
     renderCalendar();
     renderWorship();
     renderFeedBar();
+    renderSync();
     document.addEventListener('click', onClick);
     document.addEventListener('focusout', onFocusOut);
     S.feed.onUpdate(onFeedUpdate);
+    /* When sync changes anything (a pull, or a save state), redraw. */
+    S.sync.onUpdate(onFeedUpdate);
     /* Cached feed data is already applied. Ask for fresh data now. */
     S.feed.refresh();
+    /* If this device already has a sync code, pull the shared copy. */
+    S.sync.start();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
