@@ -451,3 +451,9 @@ body::before {
 @supports (scrollbar-width: thin) {
   html { scrollbar-width: thin; scrollbar-color: rgba(122, 214, 166, 0.28) #0b1612; }
 }
+
+/* Reduced motion: show everything at once, with no delay. */
+@media (prefers-reduced-motion: reduce) {
+  .hero__top, .hero__greet, .hero__sub, .hero__chips,
+  .feedbar, .wrap > .section, .synccard, .footer { animation: none !important; }
+}
