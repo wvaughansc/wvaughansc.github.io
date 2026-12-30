@@ -168,7 +168,7 @@
         return '<i style="--c:' + S.areaDef(e.area).color + '"></i>';
       }).join('') + (evs.length > 3 ? '<i class="more"></i>' : '');
       var pills = evs.slice(0, 2).map(function (e) {
-        return '<span class="calpill" style="--c:' + S.areaDef(e.area).color + '">' + (e.time ? fmtTimeShort(e.time) + ' ' : '') + esc(e.title) + '</span>';
+        return '<span class="calpill" style="--c:' + S.areaDef(e.area).color + '">' + esc(e.title) + '</span>';
       }).join('') + (evs.length > 2 ? '<span class="calmore">+' + (evs.length - 2) + ' more</span>' : '');
       cells += '<button type="button" class="' + cls + '" data-action="cal-day" data-date="' + ds + '" aria-pressed="' + (ds === cal.sel) + '"' +
         ' aria-label="' + esc(longDateYear(ds) + ', ' + evs.length + ' event' + (evs.length === 1 ? '' : 's')) + '">' +
