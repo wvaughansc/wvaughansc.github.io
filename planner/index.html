@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Will&rsquo;s Planner</title>
-<meta name="description" content="A personal planner for Will Vaughan: calendar, worship sets, house and car upkeep, family, tasks and daily habits. Live data from Google Calendar, Notion and Planning Center.">
+<meta name="description" content="A personal planner for Will Vaughan: calendar, worship sets, house and car upkeep, family, goals, tasks and daily habits. Live data from Google Calendar, Notion and Planning Center. Sync between devices.">
 <meta name="theme-color" content="#0a1a14">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=3">
 <link rel="stylesheet" href="styles-2.css?v=3">
-<link rel="stylesheet" href="dark.css?v=1">
+<link rel="stylesheet" href="dark.css?v=2">
 </head>
 <body id="top">
 
@@ -81,6 +81,17 @@
 
   <div class="feedbar" id="feedBar" aria-live="polite"></div>
 
+  <!-- Goals -->
+  <section class="section section--goals" id="goals" aria-labelledby="h-goals">
+    <header class="sechead">
+      <div>
+        <p class="kicker">Long-term goals</p>
+        <h2 class="sectitle" id="h-goals">Goals</h2>
+      </div>
+    </header>
+    <div class="card listcard goalscard" id="goalsBody"></div>
+  </section>
+
   <!-- 1. Calendar -->
   <section class="section section--cal" id="calendar" aria-labelledby="h-cal">
     <header class="sechead">
@@ -138,6 +149,7 @@
         <h2 class="sectitle" id="h-family">Family</h2>
       </div>
     </header>
+    <div class="card datenight" id="dateNightCard"></div>
     <div class="card listcard" id="familyBody"></div>
   </section>
 
@@ -163,12 +175,14 @@
     <div id="habitsBody"></div>
   </section>
 
+  <div class="synccard" id="syncCard" aria-live="polite"></div>
+
   <footer class="footer">
     <p class="footer__mark" aria-hidden="true">
       <svg viewBox="0 0 32 32" fill="none"><path d="M6 18a10 10 0 0 1 20 0" stroke="#7ad6a6" stroke-width="2" stroke-linecap="round"/><path d="M3 23c3-2 5.5-2 8 0s5 2 8 0 5-2 8 0" stroke="#3f9e72" stroke-width="2" stroke-linecap="round"/></svg>
     </p>
     <p>Made for Will Vaughan &middot; Grace Church, Greer</p>
-    <p class="footer__fine">Your own items are saved on this device only. Live data comes from Google Calendar, Notion and Planning Center.</p>
+    <p class="footer__fine">Live data comes from Google Calendar, Notion and Planning Center. With sync on, your items are saved to your private planner sync space and shared with the devices that use your sync code.</p>
   </footer>
 </main>
 
@@ -230,8 +244,8 @@
 
 <noscript><p class="noscript">This planner needs JavaScript to show and save your plans.</p></noscript>
 
-<script src="store.js?v=3"></script>
-<script src="app.js?v=3"></script>
-<script src="app-2.js?v=3"></script>
+<script src="store.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script src="app-2.js?v=4"></script>
 </body>
 </html>
