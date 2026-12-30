@@ -1,4 +1,4 @@
-/* Will's Planner — page logic: hero, calendar, event editor, worship render. Needs store.js first. */
+/* Will's Planner — page logic and rendering. Data lives in store.js. */
 (function () {
   'use strict';
 
@@ -23,13 +23,18 @@
   function icon(name, cls) {
     return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   }
+  function reduceMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
 
-  var today2 = U.todayISO();
+  var today = U.todayISO();
   var cal = (function () {
-    var d = U.parseISO(today2);
-    return { y: d.getFullYear(), m: d.getMonth(), sel: today2, anim: '' };
+    var d = U.parseISO(today);
+    return { y: d.getFullYear(), m: d.getMonth(), sel: today, anim: '' };
   })();
+  var habitWeek = 0;
   var eventEditingId = null;
+  var today2 = today; /* stays fixed for this visit */
 
   /* ---------- date text helpers ---------- */
   function diffDays(iso) { return Math.round((U.parseISO(iso) - U.parseISO(today2)) / DAY); }
@@ -52,6 +57,15 @@
     if (n === -1) return 'Yesterday';
     if (n > 1) return 'In ' + n + ' days';
     return Math.abs(n) + ' days ago';
+  }
+  function dueText(iso) {
+    var n = diffDays(iso);
+    if (n === 0) return 'Due today';
+    if (n === 1) return 'Due tomorrow';
+    if (n === -1) return '1 day overdue';
+    if (n < 0) return Math.abs(n) + ' days overdue';
+    if (n <= 45) return 'In ' + n + ' days';
+    return shortDate(iso);
   }
   function pillClass(iso) {
     var n = diffDays(iso);
@@ -89,6 +103,22 @@
     toastTimer = setTimeout(function () { el.classList.remove('is-on'); }, 2300);
   }
 
+  function refocus(selector) {
+    requestAnimationFrame(function () {
+      var el = $sel(selector);
+      if (!el) return;
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    });
+  }
+  function focusNew(selector) {
+    requestAnimationFrame(function () {
+      var el = $sel(selector);
+      if (!el) return;
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+      if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    });
+  }
+
   /* =========================================================
      HERO
      ========================================================= */
@@ -108,16 +138,18 @@
 
     var evsToday = S.events.list(today2);
     var next = nextEvent();
-    var open = S.getState().tasks.filter(function (t) { return !t.done; });
+    var liveNotion = S.feed.hasLive('notion_tasks');
+    var open = liveNotion ? S.feed.notionTasks() : S.getState().tasks.filter(function (t) { return !t.done; });
     var dueSoon = open.filter(function (t) { return t.due && diffDays(t.due) <= 3; }).length;
 
     var chips = [];
     chips.push('<span class="chip"><i class="chip__dot" aria-hidden="true"></i>' +
       (evsToday.length ? evsToday.length + (evsToday.length === 1 ? ' event' : ' events') + ' today' : 'Open day today') + '</span>');
     if (next) {
-      var label = next.date === today2
+      var when = next.date === today2
         ? (next.time ? fmtTime(next.time) : 'today')
-        : shortDate(next.date) + (next.time ? ' ' + fmtTimeShort(next.time) : '');
+        : shortDate(next.date) + (next.time ? ' · ' + fmtTime(next.time) : '');
+      var label = next.date === today2 ? when : shortDate(next.date) + (next.time ? ' ' + fmtTimeShort(next.time) : '');
       chips.push('<span class="chip chip--next">Next: ' + esc(next.title) + ' · ' + label + '</span>');
     }
     if (dueSoon) chips.push('<span class="chip">' + dueSoon + (dueSoon === 1 ? ' task' : ' tasks') + ' due soon</span>');
@@ -153,7 +185,11 @@
     var first = new Date(cal.y, cal.m, 1);
     var start = U.addDays(first, -first.getDay());
 
-    var wd = WEEKDAYS_SHORT.map(function (w, i) {
+    var wd = WEEK_INITIAL.map(function (x, i) {
+      return '<span class="calwd" aria-hidden="true">' + WEEKDAYS_SHORT[i].slice(0, 1) + '<span class="calwd__full">' + WEEKDAYS_SHORT[i].slice(1) + '</span></span>';
+    }).join('');
+    /* Simpler weekday row: Sun Mon ... */
+    wd = WEEKDAYS_SHORT.map(function (w, i) {
       return '<span class="calwd" aria-hidden="true"><span class="calwd__long">' + w + '</span><span class="calwd__short">' + WEEK_INITIAL[i] + '</span></span>';
     }).join('');
 
@@ -236,23 +272,34 @@
     el.hidden = !msg;
   }
 
+  function setDialogReadonly(ro) {
+    ['evTitle', 'evDate', 'evTime', 'evNote'].forEach(function (id) { $id(id).disabled = ro; });
+    $all('input[name="evArea"]', $id('evAreas')).forEach(function (r) { r.disabled = ro; });
+    $id('evSave').hidden = ro;
+  }
+
   function openEvent(id) {
     var ev = id ? S.events.byId(id) : null;
-    if (id && (!ev || ev.source !== 'local')) return;
-    eventEditingId = ev ? ev.id : null;
-    $id('evDlgTitle').textContent = ev ? 'Edit event' : 'New event';
+    if (id && !ev) return;
+    /* Events from Google Calendar are read-only here. Tap one to see its details. */
+    var readonly = !!(ev && ev.source !== 'local');
+    eventEditingId = ev && !readonly ? ev.id : null;
+    $id('evDlgTitle').textContent = readonly ? 'Google Calendar event' : ev ? 'Edit event' : 'New event';
     $id('evSave').textContent = ev ? 'Save changes' : 'Add event';
     $id('evTitle').value = ev ? ev.title : '';
     $id('evDate').value = ev ? ev.date : cal.sel;
     $id('evTime').value = ev ? ev.time : '';
     $id('evNote').value = ev ? ev.note : '';
     setArea(ev ? ev.area : 'personal');
-    $id('evDelete').hidden = !ev;
+    $id('evDelete').hidden = !ev || readonly;
+    setDialogReadonly(readonly);
     showEvError('');
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-    setTimeout(function () {
-      try { $id('evTitle').focus({ preventScroll: true }); } catch (e) { $id('evTitle').focus(); }
-    }, 80);
+    if (!readonly) {
+      setTimeout(function () {
+        try { $id('evTitle').focus({ preventScroll: true }); } catch (e) { $id('evTitle').focus(); }
+      }, 80);
+    }
   }
 
   function closeEvent() {
@@ -306,13 +353,14 @@
     });
     dlg.addEventListener('close', function () {
       eventEditingId = null;
+      setDialogReadonly(false);
       showEvError('');
     });
     $id('evTitle').addEventListener('input', function () { showEvError(''); });
   }
 
   /* =========================================================
-     WORSHIP (render; editing lives in app-2.js)
+     WORSHIP
      ========================================================= */
   function worshipCard(w) {
     var doneSongs = w.songs.filter(function (x) { return x.done; }).length;
@@ -356,13 +404,116 @@
     '</article>';
   }
 
+  /* ---------- Planning Center plans (read-only, live) ---------- */
+  function pcoTime(t) {
+    var d = new Date(t.startsAt);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return h + (m ? ':' + U.pad(m) : '') + ' ' + ap;
+  }
+  function pcoCard(p) {
+    var svc = (Array.isArray(p.times) ? p.times : []).filter(function (t) { return t && t.startsAt && t.timeType === 'service'; });
+    var times = svc.map(function (t) { return '<span class="pco__time">' + esc(pcoTime(t)) + '</span>'; }).join('');
+    var title = p.title || 'Theme to come';
+    var songs = Array.isArray(p.songs) ? p.songs : [];
+    var songsHtml = songs.length ? '<p class="pco__label pco__label--songs">Set list</p><ul class="pco__songs">' +
+      songs.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '';
+    return '<article class="su su--pco">' +
+      '<div class="su__top">' +
+        '<span class="dchip dchip--static">' + icon('cal') + '<span class="dchip__date">' + esc(longDate(p.date)) + '</span></span>' +
+        '<span class="pill ' + pillClass(p.date) + '">' + esc(relDay(p.date)) + '</span>' +
+        '<span class="grow"></span>' +
+        '<span class="srctag">Planning Center</span>' +
+      '</div>' +
+      '<h3 class="su__title' + (p.title ? '' : ' is-quiet') + '">' + esc(title) + '</h3>' +
+      (times ? '<div class="pco__times"><span class="pco__label">Greer services</span>' + times + '</div>' : '') +
+      songsHtml +
+    '</article>';
+  }
+
   function renderWorship() {
-    var list = S.getState().worship.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    var html = list.length
-      ? list.map(worshipCard).join('')
-      : '<div class="card"><p class="empty">No Sundays planned yet. Add one to start the set list and prep steps.</p></div>';
+    var livePco = S.feed.hasLive('pco');
+    var plans = livePco ? S.feed.pcoPlans().filter(function (p) { return p && U.isDate(p.date) && p.date >= today2.slice(0, 8) + '01'; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 10) : [];
+    var local = S.getState().worship.slice()
+      .filter(function (w) { return !(livePco && w.demo); })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+
+    var html = '';
+    if (livePco && plans.length) {
+      html += '<p class="sublabel">Upcoming plans <span>' + plans.length + '</span></p>' + plans.map(pcoCard).join('');
+    }
+    if (local.length) {
+      if (livePco && plans.length) html += '<p class="sublabel">Your Sundays</p>';
+      html += local.map(worshipCard).join('');
+    }
+    if (!html) html = '<div class="card"><p class="empty">No Sundays planned yet. Add one to start the set list and prep steps.</p></div>';
     html += '<button type="button" class="addbtn addbtn--wide" data-action="add-worship">' + icon('plus') + ' Add a Sunday</button>';
     $id('worshipBody').innerHTML = html;
+  }
+
+  /* =========================================================
+     LIVE FEED STATUS BAR
+     ========================================================= */
+  function agoText(isoStr) {
+    var t = Date.parse(isoStr);
+    if (isNaN(t)) return '';
+    var mins = Math.round((Date.now() - t) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + ' min ago';
+    var hrs = Math.round(mins / 60);
+    if (hrs < 24) return hrs + (hrs === 1 ? ' hr ago' : ' hrs ago');
+    var d = new Date(t);
+    return MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
+  }
+  function renderFeedBar() {
+    var el = $id('feedBar');
+    if (!el) return;
+    var meta = S.feed.meta();
+    var g = S.feed.info('gcal'), n = S.feed.info('notion_tasks'), p = S.feed.info('pco');
+    var titles = {
+      gcal: g.live ? g.count + (g.count === 1 ? ' event' : ' events') + ' \u00b7 ' : '',
+      notion_tasks: n.live ? n.count + (n.count === 1 ? ' task' : ' tasks') + ' \u00b7 ' : '',
+      pco: p.live ? p.count + (p.count === 1 ? ' plan' : ' plans') + ' \u00b7 ' : ''
+    };
+    function row(name, kind) {
+      var f = S.feed.info(kind);
+      var when = f.at ? agoText(f.at) : '';
+      var state = f.live ? (f.stale ? 'showing saved copy' : 'live') + (when ? ' \u00b7 ' + when : '') : 'not connected yet';
+      var cls = f.live && !f.stale ? 'is-live' : (f.found ? 'is-stale' : 'is-off');
+      return '<li class="feedrow ' + cls + '"><i class="feeddot" aria-hidden="true"></i><span class="feedname">' + esc(name) + '</span>' +
+        '<span class="feedstate">' + esc((f.live ? titles[kind] : '') + state) + '</span></li>';
+    }
+    var note = '';
+    if (meta.loaded && !meta.online) note = '<p class="feednote">The feed did not answer just now. Showing saved data.</p>';
+    el.innerHTML = '<div class="feedbar__head"><p class="feedbar__title">Live data</p>' +
+      '<button type="button" class="iconbtn iconbtn--sm" data-action="feed-refresh" aria-label="Refresh live data" title="Refresh live data">' + icon('refresh') + '</button></div>' +
+      '<ul class="feedlist">' + row('Google Calendar', 'gcal') + row('Notion tasks', 'notion_tasks') + row('Planning Center', 'pco') + '</ul>' + note;
+  }
+
+  /* Re-render everything after the feed arrives, unless Will is typing. */
+  var rerenders = [];
+  function isEditing() {
+    var a = document.activeElement;
+    if (!a) return false;
+    var tag = (a.tagName || '').toLowerCase();
+    if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') return false;
+    return !a.closest('.calbar') && !a.closest('.habnav') && !a.closest('.feedbar');
+  }
+  function rerenderAll() {
+    renderHero();
+    renderCalendar();
+    renderWorship();
+    renderFeedBar();
+    rerenders.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+  }
+  var feedPending = false;
+  function onFeedUpdate() {
+    if (isEditing() || (dlg && dlg.open)) { feedPending = true; return; }
+    feedPending = false;
+    rerenderAll();
   }
 
   /* ---------- click delegation (calendar) ---------- */
@@ -376,10 +527,23 @@
     else if (a === 'cal-day') { cal.sel = t.dataset.date; cal.anim = ''; renderCalendar(); }
     else if (a === 'ev-new') { if (!cal.sel) cal.sel = today2; openEvent(null); }
     else if (a === 'ev-open') openEvent(t.dataset.id);
+    else if (a === 'feed-refresh') {
+      S.feed.refresh().then(function (ok) { toast(ok ? 'Live data updated' : 'Could not reach the feed. Showing saved data.'); });
+    }
   }
 
   /* Shared with app-2.js (worship, home, family, tasks, habits). */
-  window.PlannerUI = { renderHero: renderHero, renderWorship: renderWorship, toast: toast };
+  window.PlannerUI = {
+    renderHero: renderHero, renderWorship: renderWorship, toast: toast, onFeed: onFeedUpdate,
+    registerRerender: function (fn) { if (typeof fn === 'function') rerenders.push(fn); },
+    rerenderAll: rerenderAll
+  };
+
+  function onFocusOut(e) {
+    if (!feedPending) return;
+    if (e.target && e.target.closest && e.target.closest('#eventDialog')) return;
+    setTimeout(function () { if (feedPending && !isEditing() && !(dlg && dlg.open)) { feedPending = false; rerenderAll(); } }, 0);
+  }
 
   function init() {
     buildAreas();
@@ -387,7 +551,12 @@
     renderHero();
     renderCalendar();
     renderWorship();
+    renderFeedBar();
     document.addEventListener('click', onClick);
+    document.addEventListener('focusout', onFocusOut);
+    S.feed.onUpdate(onFeedUpdate);
+    /* Cached feed data is already applied. Ask for fresh data now. */
+    S.feed.refresh();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
