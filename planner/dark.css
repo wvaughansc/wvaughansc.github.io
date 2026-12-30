@@ -353,20 +353,21 @@ body::before {
 .dn__plan { width: 100%; justify-content: center; min-height: 48px; font-size: 15px; }
 
 /* =========================================================
-   DESKTOP GRID (page order: live data, calendar, goals, worship + tasks,
-   home + family, habits, sync, footer)
+   DESKTOP GRID (page order: live data, calendar, goals, budget,
+   worship + tasks, home + family, habits, sync, footer)
    ========================================================= */
 @media (min-width: 1000px) {
   .feedbar { grid-column: 1 / -1; grid-row: 1; margin-bottom: 2px; }
   .section--cal { grid-row: 2; }
   .section--goals { grid-column: 1 / -1; grid-row: 3; }
-  .section--worship { grid-row: 4; }
-  .section--tasks { grid-row: 4; }
-  .section--home { grid-row: 5; }
-  .section--family { grid-row: 5; }
-  .section--habits { grid-row: 6; }
-  .synccard { grid-column: 1 / -1; grid-row: 7; margin-bottom: 2px; }
-  .footer { grid-row: 8; }
+  .section--budget { grid-column: 1 / -1; grid-row: 4; }
+  .section--worship { grid-row: 5; }
+  .section--tasks { grid-row: 5; }
+  .section--home { grid-row: 6; }
+  .section--family { grid-row: 6; }
+  .section--habits { grid-row: 7; }
+  .synccard { grid-column: 1 / -1; grid-row: 8; margin-bottom: 2px; }
+  .footer { grid-row: 9; }
 }
 
 /* =========================================================
@@ -414,7 +415,8 @@ body::before {
 .wrap > .section:nth-of-type(5) { animation-delay: 0.23s; }
 .wrap > .section:nth-of-type(6) { animation-delay: 0.25s; }
 .wrap > .section:nth-of-type(7) { animation-delay: 0.27s; }
-.synccard { animation-delay: 0.29s; }
+.wrap > .section:nth-of-type(8) { animation-delay: 0.29s; }
+.synccard { animation-delay: 0.31s; }
 .footer { animation-delay: 0.32s; }
 
 /* ---------- small living details ---------- */
