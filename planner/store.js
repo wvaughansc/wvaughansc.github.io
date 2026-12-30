@@ -14,8 +14,10 @@
      family:  [{ id, title, type, date, demo, at }],
      tasks:   [{ id, text, due, done, demo, at }],
      goals:   [{ id, text, done, at }],
+     budget:  [{ id: 'b-<cat>', cat, limit, at }],   // monthly limits per budget category
+     txcat:   [{ id: <transaction_id>, cat, at }],    // bank transaction category overrides
      habits:  { log: { 'YYYY-MM-DD': { water, sleep, workout, win, winText, demo, at } } },
-     del:     { events|worship|home|family|tasks|goals: { [id]: deletedAtMs } }
+     del:     { events|worship|home|family|tasks|goals|budget|txcat: { [id]: deletedAtMs } }
    }
    "at" is the time the item last changed. Deletions are kept for a few weeks so a deleted
    item does not come back from another device. */
@@ -27,7 +29,7 @@ window.PlannerStore = (function (global) {
   var SYNC_KEY = 'wvPlanner.sync.v1';
   var DAY = 86400000;
   var TOMB_KEEP = 21 * DAY;
-  var COLLS = ['events', 'worship', 'home', 'family', 'tasks', 'goals'];
+  var COLLS = ['events', 'worship', 'home', 'family', 'tasks', 'goals', 'budget', 'txcat'];
 
   /* ---------- live feed + sync endpoint (public read-only function, not a secret) ---------- */
   var RPC_BASE = 'https://kbxpguoqmksmeegyazzy.supabase.co/rest/v1/rpc/';
@@ -82,6 +84,24 @@ window.PlannerStore = (function (global) {
     { id: 'workout', label: 'Workout', meta: 'Move 30 min', color: '#e69a63' },
     { id: 'win', label: 'Daily win', meta: 'One good thing', color: '#e58a7a' }
   ];
+  /* Budget categories. Bank transactions are sorted into these by Plaid's category,
+     and Will can change any transaction by hand. */
+  var BUDGET_CATS = [
+    { id: 'groceries', label: 'Groceries' },
+    { id: 'dining', label: 'Dining out' },
+    { id: 'transport', label: 'Car & transport' },
+    { id: 'bills', label: 'Housing & bills' },
+    { id: 'shopping', label: 'Shopping' },
+    { id: 'fun', label: 'Fun & travel' },
+    { id: 'home', label: 'Home & yard' },
+    { id: 'family', label: 'Kids & family' },
+    { id: 'health', label: 'Health' },
+    { id: 'giving', label: 'Giving & taxes' },
+    { id: 'other', label: 'Everything else' }
+  ];
+  function budgetRows() {
+    return BUDGET_CATS.map(function (c) { return { id: 'b-' + c.id, cat: c.id, limit: 0, demo: false, at: 0 }; });
+  }
 
   function areaDef(id) { return AREAS.filter(function (a) { return a.id === id; })[0] || AREAS[3]; }
   function familyType(id) { return FAMILY_TYPES.filter(function (t) { return t.id === id; })[0] || FAMILY_TYPES[4]; }
@@ -175,7 +195,7 @@ window.PlannerStore = (function (global) {
     setDay(-2, { water: true, sleep: true, workout: true, win: true, winText: 'Took the kids for a walk after dinner.' });
     setDay(-1, { water: true, sleep: true, workout: true, win: true, winText: 'Fixed the squeaky back door before anyone asked.' });
 
-    return { version: 2, events: events, worship: worship, home: home, family: family, tasks: tasks, goals: [], habits: { log: log }, del: emptyDel() };
+    return { version: 2, events: events, worship: worship, home: home, family: family, tasks: tasks, goals: [], budget: budgetRows(), txcat: [], habits: { log: log }, del: emptyDel() };
   }
 
   function emptyDel() {
@@ -235,6 +255,20 @@ window.PlannerStore = (function (global) {
     out.goals = Array.isArray(raw.goals) ? raw.goals.filter(function (g) { return g && typeof g === 'object' && str(g.text, 200); }).map(function (g) {
       return { id: str(g.id, 60) || uid('goal'), text: str(g.text, 200), done: !!g.done, at: num(g.at) };
     }) : [];
+    var srcBudget = Array.isArray(raw.budget) ? raw.budget : [];
+    out.budget = budgetRows();
+    out.budget.forEach(function (row) {
+      var hit = srcBudget.filter(function (b) { return b && b.cat === row.cat; })[0];
+      if (!hit) return;
+      var lim = typeof hit.limit === 'number' ? hit.limit : Number(hit.limit);
+      row.limit = isFinite(lim) && lim > 0 ? Math.min(Math.round(lim * 100) / 100, 1000000) : 0;
+      row.at = num(hit.at);
+    });
+    out.txcat = Array.isArray(raw.txcat) ? raw.txcat.filter(function (x) { return x && typeof x === 'object' && str(x.id, 120); }).map(function (x) {
+      var cat = str(x.cat, 20);
+      if (cat !== 'ignore' && !BUDGET_CATS.some(function (c) { return c.id === cat; })) return null;
+      return { id: str(x.id, 120), cat: cat, demo: false, at: num(x.at) };
+    }).filter(Boolean) : [];
     out.habits = { log: {} };
     var srcLog = raw.habits && typeof raw.habits === 'object' && raw.habits.log && typeof raw.habits.log === 'object' ? raw.habits.log : {};
     Object.keys(srcLog).forEach(function (d) {
@@ -722,10 +756,79 @@ window.PlannerStore = (function (global) {
     start: function () { if (syncMeta.code) { setTimeout(function () { runSync(); }, 400); } }
   };
 
+  /* ---------- budget: limits, transaction category overrides, Plaid server call ----------
+     Bank data comes from the budget-api Supabase function. The page sends the private
+     budget key in the x-budget-key header. The key stays on this device (localStorage);
+     it is never in the repo and never synced. Bank access tokens never come to the browser. */
+  var BUDGET_API_URL = 'https://kbxpguoqmksmeegyazzy.supabase.co/functions/v1/budget-api';
+  var BUDGET_KEY_STORE = 'wvPlanner.budget.key.v1';
+  var BUDGET_DATA_KEY = 'wvPlanner.budget.data.v1';
+  var budgetKey = '';
+  try { budgetKey = localStorage.getItem(BUDGET_KEY_STORE) || ''; } catch (e) { budgetKey = ''; }
+
+  function callBudget(action, body) {
+    if (!budgetKey) return Promise.resolve({ ok: false, code: 'no_key', message: 'Add your budget key first.' });
+    return fetch(BUDGET_API_URL, {
+      method: 'POST',
+      headers: {
+        'apikey': FEED.anon,
+        'Authorization': 'Bearer ' + FEED.anon,
+        'Content-Type': 'application/json',
+        'x-budget-key': budgetKey
+      },
+      body: JSON.stringify(Object.assign({ action: action }, body || {})),
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.json().catch(function () {
+        return { ok: false, code: 'server', message: 'The budget server gave an odd answer. (' + res.status + ')' };
+      });
+    }).catch(function () {
+      return { ok: false, code: 'network', message: 'Could not reach the budget server.' };
+    });
+  }
+
+  var budget = {
+    setLimit: function (cat, value) {
+      var row = state.budget.filter(function (b) { return b.cat === cat; })[0];
+      if (!row) return null;
+      var raw = String(value == null ? '' : value).trim();
+      var n = /^-?\d*\.?\d+$/.test(raw) ? Number(raw) : NaN;
+      row.limit = isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, 1000000) : 0;
+      save();
+      return row;
+    },
+    /* cat: a category id, or 'ignore', or 'auto' to go back to the automatic sort. */
+    setTxCat: function (txId, cat) {
+      var id = str(txId, 120);
+      if (!id) return;
+      var existing = state.txcat.filter(function (x) { return x.id === id; })[0];
+      if (cat === 'auto') {
+        if (existing) { state.txcat = state.txcat.filter(function (x) { return x.id !== id; }); save(); }
+        return;
+      }
+      if (cat !== 'ignore' && !BUDGET_CATS.some(function (c) { return c.id === cat; })) return;
+      if (existing) existing.cat = cat;
+      else state.txcat.push({ id: id, cat: cat, demo: false, at: 0 });
+      save();
+    }
+  };
+
+  var budgetApi = {
+    hasKey: function () { return !!budgetKey; },
+    setKey: function (k) {
+      budgetKey = String(k == null ? '' : k).trim();
+      try {
+        if (budgetKey) localStorage.setItem(BUDGET_KEY_STORE, budgetKey);
+        else localStorage.removeItem(BUDGET_KEY_STORE);
+      } catch (e) { /* ignore */ }
+    },
+    call: callBudget,
+    dataKey: BUDGET_DATA_KEY
+  };
+
   /* Show the cached feed right away (before the network answers). */
   cacheLoad();
   loadSyncMeta();
-
   /* Send pending changes when the page is hidden or closed (iPhone Home Screen). */
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', function () {
@@ -744,6 +847,7 @@ window.PlannerStore = (function (global) {
     FAMILY_TYPES: FAMILY_TYPES,
     HOME_GROUPS: HOME_GROUPS,
     HABITS: HABITS,
+    BUDGET_CATS: BUDGET_CATS,
     areaDef: areaDef,
     familyType: familyType,
     getState: function () { return state; },
@@ -752,6 +856,8 @@ window.PlannerStore = (function (global) {
     didSaveFail: function () { return saveFailed; },
     events: events,
     sync: sync,
+    budget: budget,
+    budgetApi: budgetApi,
     feed: {
       refresh: refreshFeed,
       info: feedInfo,
