@@ -1,0 +1,395 @@
+/* Will's Planner — page logic: hero, calendar, event editor, worship render. Needs store.js first. */
+(function () {
+  'use strict';
+
+  var S = window.PlannerStore;
+  var U = S.util;
+  var DAY = 86400000;
+
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var WEEK_INITIAL = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+  function $id(id) { return document.getElementById(id); }
+  function $sel(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function icon(name, cls) {
+    return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  }
+
+  var today2 = U.todayISO();
+  var cal = (function () {
+    var d = U.parseISO(today2);
+    return { y: d.getFullYear(), m: d.getMonth(), sel: today2, anim: '' };
+  })();
+  var eventEditingId = null;
+
+  /* ---------- date text helpers ---------- */
+  function diffDays(iso) { return Math.round((U.parseISO(iso) - U.parseISO(today2)) / DAY); }
+  function longDate(iso) {
+    var d = U.parseISO(iso);
+    return WEEKDAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
+  }
+  function longDateYear(iso) {
+    var d = U.parseISO(iso);
+    return WEEKDAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+  function shortDate(iso) {
+    var d = U.parseISO(iso);
+    return MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
+  }
+  function relDay(iso) {
+    var n = diffDays(iso);
+    if (n === 0) return 'Today';
+    if (n === 1) return 'Tomorrow';
+    if (n === -1) return 'Yesterday';
+    if (n > 1) return 'In ' + n + ' days';
+    return Math.abs(n) + ' days ago';
+  }
+  function pillClass(iso) {
+    var n = diffDays(iso);
+    if (n === 0) return 'is-today';
+    if (n < 0) return 'is-late';
+    if (n <= 7) return 'is-soon';
+    return '';
+  }
+  function fmtTime(t) {
+    if (!t) return '';
+    var p = t.split(':'), h = +p[0], m = p[1] || '00';
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + m + ' ' + ampm;
+  }
+  function fmtTimeShort(t) {
+    if (!t) return '';
+    var p = t.split(':'), h = +p[0], m = p[1] || '00';
+    var ampm = h >= 12 ? 'p' : 'a';
+    h = h % 12; if (h === 0) h = 12;
+    return h + (m === '00' ? '' : ':' + m) + ampm;
+  }
+  function nowHM() {
+    var d = new Date();
+    return U.pad(d.getHours()) + ':' + U.pad(d.getMinutes());
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $id('toast');
+    el.textContent = msg;
+    el.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('is-on'); }, 2300);
+  }
+
+  /* =========================================================
+     HERO
+     ========================================================= */
+  function nextEvent() {
+    var all = S.events.list();
+    var hm = nowHM();
+    var laterToday = all.filter(function (e) { return e.date === today2 && (!e.time || e.time >= hm); })[0];
+    if (laterToday) return laterToday;
+    return all.filter(function (e) { return e.date > today2; })[0] || null;
+  }
+
+  function renderHero() {
+    var h = new Date().getHours();
+    var greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    $id('greeting').textContent = greet + ', Will.';
+    $id('heroDate').textContent = longDate(today2);
+
+    var evsToday = S.events.list(today2);
+    var next = nextEvent();
+    var open = S.getState().tasks.filter(function (t) { return !t.done; });
+    var dueSoon = open.filter(function (t) { return t.due && diffDays(t.due) <= 3; }).length;
+
+    var chips = [];
+    chips.push('<span class="chip"><i class="chip__dot" aria-hidden="true"></i>' +
+      (evsToday.length ? evsToday.length + (evsToday.length === 1 ? ' event' : ' events') + ' today' : 'Open day today') + '</span>');
+    if (next) {
+      var label = next.date === today2
+        ? (next.time ? fmtTime(next.time) : 'today')
+        : shortDate(next.date) + (next.time ? ' ' + fmtTimeShort(next.time) : '');
+      chips.push('<span class="chip chip--next">Next: ' + esc(next.title) + ' · ' + label + '</span>');
+    }
+    if (dueSoon) chips.push('<span class="chip">' + dueSoon + (dueSoon === 1 ? ' task' : ' tasks') + ' due soon</span>');
+    $id('heroChips').innerHTML = chips.join('');
+  }
+
+  /* =========================================================
+     CALENDAR
+     ========================================================= */
+  function shiftMonth(delta) {
+    var d = new Date(cal.y, cal.m + delta, 1);
+    cal.y = d.getFullYear();
+    cal.m = d.getMonth();
+    var td = U.parseISO(today2);
+    cal.sel = (td.getFullYear() === cal.y && td.getMonth() === cal.m) ? today2 : U.iso(new Date(cal.y, cal.m, 1));
+    cal.anim = delta > 0 ? 'anim-next' : 'anim-prev';
+    renderCalendar();
+  }
+
+  function goToday() {
+    var td = U.parseISO(today2);
+    cal.y = td.getFullYear();
+    cal.m = td.getMonth();
+    cal.sel = today2;
+    cal.anim = 'anim-pop';
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    var byDate = {};
+    S.events.list().forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
+
+    var first = new Date(cal.y, cal.m, 1);
+    var start = U.addDays(first, -first.getDay());
+
+    var wd = WEEKDAYS_SHORT.map(function (w, i) {
+      return '<span class="calwd" aria-hidden="true"><span class="calwd__long">' + w + '</span><span class="calwd__short">' + WEEK_INITIAL[i] + '</span></span>';
+    }).join('');
+
+    var cells = '';
+    for (var i = 0; i < 42; i++) {
+      var d = U.addDays(start, i);
+      var ds = U.iso(d);
+      var evs = byDate[ds] || [];
+      var inMonth = d.getMonth() === cal.m;
+      var cls = 'calcell' + (inMonth ? '' : ' is-out') + (ds === today2 ? ' is-today' : '') + (ds === cal.sel ? ' is-sel' : '');
+      var dots = evs.slice(0, 3).map(function (e) {
+        return '<i style="--c:' + S.areaDef(e.area).color + '"></i>';
+      }).join('') + (evs.length > 3 ? '<i class="more"></i>' : '');
+      var pills = evs.slice(0, 2).map(function (e) {
+        return '<span class="calpill" style="--c:' + S.areaDef(e.area).color + '">' + (e.time ? fmtTimeShort(e.time) + ' ' : '') + esc(e.title) + '</span>';
+      }).join('') + (evs.length > 2 ? '<span class="calmore">+' + (evs.length - 2) + ' more</span>' : '');
+      cells += '<button type="button" class="' + cls + '" data-action="cal-day" data-date="' + ds + '" aria-pressed="' + (ds === cal.sel) + '"' +
+        ' aria-label="' + esc(longDateYear(ds) + ', ' + evs.length + ' event' + (evs.length === 1 ? '' : 's')) + '">' +
+        '<span class="calnum">' + d.getDate() + '</span>' +
+        '<span class="caldots" aria-hidden="true">' + dots + '</span>' +
+        '<span class="calpills" aria-hidden="true">' + pills + '</span>' +
+        '</button>';
+    }
+
+    $id('calTitle').textContent = MONTHS[cal.m] + ' ' + cal.y;
+    var grid = $id('calGrid');
+    grid.className = 'calgrid' + (cal.anim ? ' ' + cal.anim : '');
+    grid.innerHTML = wd + cells;
+    cal.anim = '';
+    renderAgenda();
+  }
+
+  function renderAgenda() {
+    var evs = S.events.list(cal.sel);
+    var isToday = cal.sel === today2;
+    var html = '<div class="agenda__head">' +
+      '<div><p class="agenda__kicker">' + (isToday ? 'Today' : esc(relDay(cal.sel))) + '</p>' +
+      '<p class="agenda__day">' + longDate(cal.sel) + '</p></div>' +
+      '<span class="agenda__count">' + (evs.length ? evs.length + (evs.length === 1 ? ' event' : ' events') : '') + '</span>' +
+      '</div>';
+
+    if (evs.length) {
+      html += '<ul class="evlist">' + evs.map(function (e) {
+        var a = S.areaDef(e.area);
+        return '<li><button type="button" class="ev" data-action="ev-open" data-id="' + esc(e.id) + '" style="--c:' + a.color + '" aria-label="Edit ' + esc(e.title) + '">' +
+          '<span class="ev__time">' + (e.time ? fmtTime(e.time) : 'All day') + '</span>' +
+          '<span class="ev__body"><span class="ev__title">' + esc(e.title) + '</span>' +
+          (e.note ? '<span class="ev__note">' + esc(e.note) + '</span>' : '') + '</span>' +
+          '<span class="ev__area">' + esc(a.label) + '</span>' +
+          '</button></li>';
+      }).join('') + '</ul>';
+    } else {
+      html += '<div class="agenda__empty">' +
+        '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none"><circle cx="20" cy="25" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M20 6v4M8.5 11.5l2.8 2.8M31.5 11.5l-2.8 2.8M4 25h4M32 25h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 35c4-2.4 8-2.4 13 0s10 2.4 14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+        '<p>Nothing on the calendar.<span>A quiet day is a gift.</span></p></div>';
+    }
+
+    html += '<button type="button" class="addbtn addbtn--wide" data-action="ev-new">' + icon('plus') + ' Add an event on this day</button>';
+    $id('calAgenda').innerHTML = html;
+  }
+
+  /* ---------- event editor sheet ---------- */
+  var dlg = null;
+
+  function buildAreas() {
+    $id('evAreas').innerHTML = S.AREAS.map(function (a) {
+      return '<label class="areachip" style="--c:' + a.color + '"><input type="radio" name="evArea" value="' + a.id + '"><span>' + esc(a.label) + '</span></label>';
+    }).join('');
+  }
+  function setArea(id) {
+    $all('input[name="evArea"]', $id('evAreas')).forEach(function (r) { r.checked = (r.value === id); });
+  }
+  function getArea() {
+    var r = $sel('input[name="evArea"]:checked', $id('evAreas'));
+    return r ? r.value : 'personal';
+  }
+  function showEvError(msg) {
+    var el = $id('evError');
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+
+  function openEvent(id) {
+    var ev = id ? S.events.byId(id) : null;
+    if (id && (!ev || ev.source !== 'local')) return;
+    eventEditingId = ev ? ev.id : null;
+    $id('evDlgTitle').textContent = ev ? 'Edit event' : 'New event';
+    $id('evSave').textContent = ev ? 'Save changes' : 'Add event';
+    $id('evTitle').value = ev ? ev.title : '';
+    $id('evDate').value = ev ? ev.date : cal.sel;
+    $id('evTime').value = ev ? ev.time : '';
+    $id('evNote').value = ev ? ev.note : '';
+    setArea(ev ? ev.area : 'personal');
+    $id('evDelete').hidden = !ev;
+    showEvError('');
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    setTimeout(function () {
+      try { $id('evTitle').focus({ preventScroll: true }); } catch (e) { $id('evTitle').focus(); }
+    }, 80);
+  }
+
+  function closeEvent() {
+    if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
+  }
+
+  function bindEventDialog() {
+    dlg = $id('eventDialog');
+
+    $id('eventForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var title = $id('evTitle').value.trim();
+      var date = $id('evDate').value;
+      var time = ($id('evTime').value || '').slice(0, 5);
+      var note = $id('evNote').value.trim();
+      var area = getArea();
+      if (!title) { showEvError('Give the event a title.'); $id('evTitle').focus(); return; }
+      if (!U.isDate(date)) { showEvError('Pick a date for the event.'); $id('evDate').focus(); return; }
+
+      var saved;
+      if (eventEditingId) {
+        saved = S.events.update(eventEditingId, { title: title, date: date, time: time, note: note, area: area });
+        toast('Event updated');
+      } else {
+        saved = S.events.add({ title: title, date: date, time: time, note: note, area: area });
+        toast('Event added');
+      }
+      closeEvent();
+      if (saved) {
+        var d = U.parseISO(saved.date);
+        cal.y = d.getFullYear(); cal.m = d.getMonth(); cal.sel = saved.date; cal.anim = 'anim-pop';
+      }
+      renderCalendar();
+      renderHero();
+    });
+
+    $id('evDelete').addEventListener('click', function () {
+      if (!eventEditingId) return;
+      S.events.remove(eventEditingId);
+      closeEvent();
+      toast('Event deleted');
+      renderCalendar();
+      renderHero();
+    });
+
+    $all('[data-close]', dlg).forEach(function (b) {
+      b.addEventListener('click', closeEvent);
+    });
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg) closeEvent();
+    });
+    dlg.addEventListener('close', function () {
+      eventEditingId = null;
+      showEvError('');
+    });
+    $id('evTitle').addEventListener('input', function () { showEvError(''); });
+  }
+
+  /* =========================================================
+     WORSHIP (render; editing lives in app-2.js)
+     ========================================================= */
+  function worshipCard(w) {
+    var doneSongs = w.songs.filter(function (x) { return x.done; }).length;
+    var donePrep = w.prep.filter(function (x) { return x.done; }).length;
+
+    function rows(kind, items, placeholder) {
+      return items.map(function (it) {
+        var label = kind === 'song' ? 'Song ready' : 'Prep step done';
+        return '<li class="checkrow' + (it.done ? ' is-done' : '') + '">' +
+          '<label class="check"><input type="checkbox" data-check="' + kind + '" data-parent="' + esc(w.id) + '" data-id="' + esc(it.id) + '"' +
+          (it.done ? ' checked' : '') + ' aria-label="' + label + '"></label>' +
+          '<input type="text" class="checktext" data-edit="' + kind + '" data-parent="' + esc(w.id) + '" data-id="' + esc(it.id) + '" value="' + esc(it.text) + '"' +
+          ' placeholder="' + placeholder + '" aria-label="' + placeholder + '" maxlength="120" autocomplete="off">' +
+          '<button type="button" class="delbtn delbtn--sm" data-action="del-item" data-kind="' + kind + '" data-parent="' + esc(w.id) + '" data-id="' + esc(it.id) + '" aria-label="Remove ' + (kind === 'song' ? 'song' : 'prep step') + '">' + icon('x') + '</button>' +
+          '</li>';
+      }).join('');
+    }
+
+    return '<article class="su" data-id="' + esc(w.id) + '">' +
+      '<div class="su__top">' +
+        '<label class="dchip">' + icon('cal') +
+          '<input type="date" data-change="worshipDate" data-id="' + esc(w.id) + '" value="' + w.date + '" aria-label="Sunday date">' +
+        '</label>' +
+        '<span class="pill ' + pillClass(w.date) + '">' + esc(relDay(w.date)) + '</span>' +
+        '<span class="grow"></span>' +
+        '<button type="button" class="delbtn" data-action="del-item" data-kind="worship" data-id="' + esc(w.id) + '" aria-label="Delete this Sunday">' + icon('trash') + '</button>' +
+      '</div>' +
+      '<input type="text" class="titleplain" data-edit="worshipTitle" data-id="' + esc(w.id) + '" value="' + esc(w.title) + '" placeholder="Set title or theme" aria-label="Set title or theme" maxlength="90" autocomplete="off">' +
+      '<div class="su__cols">' +
+        '<div class="block">' +
+          '<p class="blocklabel">Set list <span>' + doneSongs + ' of ' + w.songs.length + ' ready</span></p>' +
+          (w.songs.length ? '<ul class="checklist">' + rows('song', w.songs, 'Song title') + '</ul>' : '<p class="empty empty--sm">No songs yet.</p>') +
+          '<button type="button" class="addbtn addbtn--sm" data-action="add-song" data-id="' + esc(w.id) + '">' + icon('plus') + ' Add song</button>' +
+        '</div>' +
+        '<div class="block">' +
+          '<p class="blocklabel">Prep steps <span>' + donePrep + ' of ' + w.prep.length + ' done</span></p>' +
+          (w.prep.length ? '<ul class="checklist">' + rows('prep', w.prep, 'Prep step') + '</ul>' : '<p class="empty empty--sm">No prep steps yet.</p>') +
+          '<button type="button" class="addbtn addbtn--sm" data-action="add-prep" data-id="' + esc(w.id) + '">' + icon('plus') + ' Add prep step</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderWorship() {
+    var list = S.getState().worship.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var html = list.length
+      ? list.map(worshipCard).join('')
+      : '<div class="card"><p class="empty">No Sundays planned yet. Add one to start the set list and prep steps.</p></div>';
+    html += '<button type="button" class="addbtn addbtn--wide" data-action="add-worship">' + icon('plus') + ' Add a Sunday</button>';
+    $id('worshipBody').innerHTML = html;
+  }
+
+  /* ---------- click delegation (calendar) ---------- */
+  function onClick(e) {
+    var t = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!t) return;
+    var a = t.dataset.action;
+    if (a === 'cal-prev') shiftMonth(-1);
+    else if (a === 'cal-next') shiftMonth(1);
+    else if (a === 'cal-today') goToday();
+    else if (a === 'cal-day') { cal.sel = t.dataset.date; cal.anim = ''; renderCalendar(); }
+    else if (a === 'ev-new') { if (!cal.sel) cal.sel = today2; openEvent(null); }
+    else if (a === 'ev-open') openEvent(t.dataset.id);
+  }
+
+  /* Shared with app-2.js (worship, home, family, tasks, habits). */
+  window.PlannerUI = { renderHero: renderHero, renderWorship: renderWorship, toast: toast };
+
+  function init() {
+    buildAreas();
+    bindEventDialog();
+    renderHero();
+    renderCalendar();
+    renderWorship();
+    document.addEventListener('click', onClick);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
