@@ -1,4 +1,4 @@
-/* Will's Planner — worship, house and car, family, tasks, habits. Needs app.js first. */
+/* Will's Planner — worship, house and car, family, tasks, goals, habits. Needs app.js first. */
 (function () {
   'use strict';
 
@@ -215,6 +215,35 @@
   }
 
   /* =========================================================
+     GOALS
+     ========================================================= */
+  function goalRow(g) {
+    return '<li class="task goal' + (g.done ? ' is-done' : '') + '">' +
+      '<label class="check"><input type="checkbox" data-check="goal" data-id="' + esc(g.id) + '"' + (g.done ? ' checked' : '') + ' aria-label="Mark ' + esc(g.text || 'goal') + ' done"></label>' +
+      '<div class="task__grow">' +
+        '<input type="text" class="checktext" data-edit="goalText" data-id="' + esc(g.id) + '" value="' + esc(g.text) + '" placeholder="What are you working toward" aria-label="Goal" maxlength="200" autocomplete="off">' +
+      '</div>' +
+      '<button type="button" class="delbtn" data-action="del-item" data-kind="goal" data-id="' + esc(g.id) + '" aria-label="Delete goal">' + icon('trash') + '</button>' +
+    '</li>';
+  }
+
+  function renderGoals() {
+    var items = S.getState().goals;
+    var open = items.filter(function (g) { return !g.done; });
+    var done = items.filter(function (g) { return g.done; });
+    var html = '';
+    if (open.length) html += '<ul class="tasklist goallist">' + open.map(goalRow).join('') + '</ul>';
+    if (!open.length && !done.length) {
+      html += '<p class="empty">No goals yet. Add a long-term goal to keep it in view.</p>';
+    }
+    if (done.length) {
+      html += '<p class="sublabel">Reached <span>' + done.length + '</span></p><ul class="tasklist tasklist--done goallist">' + done.map(goalRow).join('') + '</ul>';
+    }
+    html += '<button type="button" class="addbtn addbtn--wide" data-action="add-goal">' + icon('plus') + ' Add a goal</button>';
+    $id('goalsBody').innerHTML = html;
+  }
+
+  /* =========================================================
      HABITS
      ========================================================= */
   function weekDays(offset) {
@@ -303,6 +332,7 @@
   function findHome(id) { return S.getState().home.filter(function (x) { return x.id === id; })[0] || null; }
   function findFamily(id) { return S.getState().family.filter(function (x) { return x.id === id; })[0] || null; }
   function findTask(id) { return S.getState().tasks.filter(function (x) { return x.id === id; })[0] || null; }
+  function findGoal(id) { return S.getState().goals.filter(function (x) { return x.id === id; })[0] || null; }
 
   function updateText(kind, parent, id, value) {
     if (kind === 'worshipTitle') {
@@ -320,6 +350,8 @@
       var f = findFamily(id); if (f) f.title = value.slice(0, 90);
     } else if (kind === 'taskText') {
       var t = findTask(id); if (t) t.text = value.slice(0, 120);
+    } else if (kind === 'goalText') {
+      var g = findGoal(id); if (g) g.text = value.slice(0, 200);
     }
   }
 
@@ -365,6 +397,13 @@
       UI.renderHero();
       refocus('input[type="checkbox"][data-check="task"][data-id="' + t.dataset.id + '"]');
       toast(t.checked ? 'Task done' : 'Task reopened');
+    } else if (kind === 'goal') {
+      var goal = findGoal(t.dataset.id); if (!goal) return;
+      goal.done = t.checked;
+      S.save();
+      renderGoals();
+      refocus('input[type="checkbox"][data-check="goal"][data-id="' + t.dataset.id + '"]');
+      toast(t.checked ? 'Goal reached' : 'Goal reopened');
     }
   }
 
@@ -410,7 +449,7 @@
   function addWorship() {
     var list = S.getState().worship;
     var last = list.reduce(function (m, w) { return w.date > m ? w.date : m; }, today2);
-    var w = { id: U.uid('sun'), date: U.nextSunday(last, false), title: '', songs: [], prep: [], demo: false };
+    var w = { id: U.uid('sun'), date: U.nextSunday(last, false), title: '', songs: [], prep: [] };
     list.push(w);
     S.save();
     UI.renderWorship();
@@ -429,7 +468,7 @@
 
   function addHome(group) {
     var valid = S.HOME_GROUPS.some(function (g) { return g.id === group; });
-    var it = { id: U.uid('hm'), group: valid ? group : 'house', title: '', meta: '', due: U.addDaysISO(today2, 14), demo: false };
+    var it = { id: U.uid('hm'), group: valid ? group : 'house', title: '', meta: '', due: U.addDaysISO(today2, 14) };
     S.getState().home.push(it);
     S.save();
     renderHome();
@@ -438,7 +477,7 @@
   }
 
   function addFamily() {
-    var it = { id: U.uid('fm'), title: '', type: 'family', date: U.addDaysISO(today2, 7), demo: false };
+    var it = { id: U.uid('fm'), title: '', type: 'family', date: U.addDaysISO(today2, 7) };
     S.getState().family.push(it);
     S.save();
     renderFamily();
@@ -447,13 +486,22 @@
   }
 
   function addTask() {
-    var it = { id: U.uid('tk'), text: '', due: today2, done: false, demo: false };
+    var it = { id: U.uid('tk'), text: '', due: today2, done: false };
     S.getState().tasks.push(it);
     S.save();
     renderTasks();
     UI.renderHero();
     focusNew('input[data-edit="taskText"][data-id="' + it.id + '"]');
     toast('Task added');
+  }
+
+  function addGoal() {
+    var it = { id: U.uid('goal'), text: '', done: false, at: 0 };
+    S.getState().goals.push(it);
+    S.save();
+    renderGoals();
+    focusNew('input[data-edit="goalText"][data-id="' + it.id + '"]');
+    toast('Goal added');
   }
 
   /* ---------- delete items ---------- */
@@ -484,6 +532,10 @@
       st.tasks = st.tasks.filter(function (x) { return x.id !== id; });
       S.save(); renderTasks(); UI.renderHero();
       toast('Task removed');
+    } else if (kind === 'goal') {
+      st.goals = st.goals.filter(function (x) { return x.id !== id; });
+      S.save(); renderGoals();
+      toast('Goal removed');
     }
   }
 
@@ -497,7 +549,7 @@
     refocus('.habcell[data-habit="' + habit + '"][data-date="' + ds + '"]');
   }
 
-  /* ---------- click delegation (worship, home, family, tasks, habits) ---------- */
+  /* ---------- click delegation (worship, home, family, tasks, goals, habits) ---------- */
   function onClick(e) {
     var t = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!t) return;
@@ -508,6 +560,7 @@
     else if (a === 'add-home') addHome(t.dataset.home || t.dataset.group);
     else if (a === 'add-family') addFamily();
     else if (a === 'add-task') addTask();
+    else if (a === 'add-goal') addGoal();
     else if (a === 'del-item') delItem(t.dataset.kind, t.dataset.parent || '', t.dataset.id);
     else if (a === 'habit-prev') { habitWeek = Math.max(habitWeek - 1, -52); renderHabits(); }
     else if (a === 'habit-next') { if (habitWeek < 0) { habitWeek += 1; renderHabits(); } }
@@ -549,6 +602,7 @@
     renderHome();
     renderFamily();
     renderTasks();
+    renderGoals();
     renderHabits();
     setupSpy();
 
@@ -558,6 +612,7 @@
         renderHome();
         renderFamily();
         renderTasks();
+        renderGoals();
         renderHabits();
       });
     }
