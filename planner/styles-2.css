@@ -483,6 +483,10 @@
 /* =========================================================
    POLISH OVERRIDES
    ========================================================= */
+
+/* The hidden attribute must win over button display rules. */
+[hidden] { display: none !important; }
+
 .calbar .iconbtn { width: 36px; height: 36px; }
 .calbar .iconbtn svg { width: 18px; height: 18px; }
 .calbar .todaybtn { height: 36px; padding: 0 12px; font-size: 12.5px; }
