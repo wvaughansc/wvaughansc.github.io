@@ -1,13 +1,15 @@
-/* Will's Planner — budget section: monthly limits, Plaid-linked accounts and
-   spending. Data layer lives in store.js (budget + budgetApi). Bank access
+/* Will's Planner — budget section: monthly categories, Plaid-linked accounts
+   and spending. Data layer lives in store.js (budget + budgetApi). Bank access
    tokens never reach this file; it only talks to the budget-api function with
-   the private budget key saved on this device. */
+   the private budget key saved on this device. Categories and merchant rules
+   are stored by budget-api in planner_budget_config (same key as the budget). */
 (function () {
   'use strict';
 
   var S = window.PlannerStore;
   var U = S.util;
   var UI = window.PlannerUI;
+  var PB = window.PlannerBudgetCats;
 
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -54,6 +56,11 @@
     var d = new Date(t);
     return MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
   }
+  function parseMoney(v) {
+    var raw = String(v == null ? '' : v).trim();
+    var n = /^-?\d*\.?\d+$/.test(raw) ? Number(raw) : NaN;
+    return isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, 1000000) : 0;
+  }
 
   /* ---------- view state ---------- */
   var data = null;      /* last good answer from budget-api */
@@ -61,6 +68,9 @@
   var busy = '';        /* '', 'check', 'link', 'exchange', 'sync' */
   var note = null;      /* last failed call: { code, message, detail } */
   var showOlder = false;
+  var pickColorFor = ''; /* category id with its color picker open */
+  var newColor = PB.PALETTE[0];
+  var saveWarn = '';    /* last failed save of categories/rules */
 
   function loadCache() {
     try {
@@ -83,30 +93,25 @@
     try { localStorage.removeItem(DATA_KEY); } catch (e) { /* ignore */ }
   }
 
-  /* ---------- categories ---------- */
-  function catLabel(id) {
-    for (var i = 0; i < S.BUDGET_CATS.length; i++) if (S.BUDGET_CATS[i].id === id) return S.BUDGET_CATS[i].label;
-    return 'Not counted';
+  /* ---------- categories and merchant rules (helpers in budget-cats.js) ---------- */
+  function defaultCats() { return PB.defaultCats(S); }
+  function cats() {
+    return data && Array.isArray(data.categories) ? data.categories : defaultCats();
   }
-  /* Plaid personal finance category -> one of our budget categories.
-     Money in and transfers are not spending, so they are skipped ('ignore'). */
-  function autoCat(primary, detailed) {
-    var p = String(primary || '').toUpperCase();
-    var d = String(detailed || '').toUpperCase();
-    if (!p) return 'other';
-    if (p === 'INCOME' || p === 'TRANSFER_IN' || p === 'TRANSFER_OUT') return 'ignore';
-    if (p === 'LOAN_PAYMENTS') return d.indexOf('MORTGAGE') !== -1 ? 'bills' : 'ignore';
-    if (p === 'FOOD_AND_DRINK') return d.indexOf('GROCERIES') !== -1 ? 'groceries' : 'dining';
-    if (p === 'TRANSPORTATION') return 'transport';
-    if (p === 'RENT_AND_UTILITIES' || p === 'INSURANCE' || p === 'BANK_FEES') return 'bills';
-    if (p === 'GENERAL_MERCHANDISE') return d.indexOf('SUPERSTORE') !== -1 ? 'groceries' : 'shopping';
-    if (p === 'HOME_IMPROVEMENT') return 'home';
-    if (p === 'ENTERTAINMENT' || p === 'TRAVEL') return 'fun';
-    if (p === 'EDUCATION') return 'family';
-    if (p === 'MEDICAL') return 'health';
-    if (p === 'PERSONAL_CARE') return 'shopping';
-    if (p === 'GOVERNMENT_AND_NON_PROFIT') return 'giving';
-    return 'other';
+  function rules() {
+    return data && Array.isArray(data.rules) ? data.rules : [];
+  }
+  function findCat(id, list) { return PB.findCat(id, list || cats()); }
+  function catLabel(id, list) {
+    var c = findCat(id, list);
+    return c ? c.label : 'Not counted';
+  }
+  /* Make the working lists editable before a change, even from old cache. */
+  function localCats() {
+    if (!data) return null;
+    if (!Array.isArray(data.categories)) data.categories = defaultCats();
+    if (!Array.isArray(data.rules)) data.rules = [];
+    return data.categories;
   }
   function overrides() {
     var m = {};
@@ -115,6 +120,11 @@
   }
   function txList() {
     return data && Array.isArray(data.transactions) ? data.transactions : [];
+  }
+  function txById(id) {
+    var list = txList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
   }
   function accountName(itemRow, accountId) {
     var items = data && Array.isArray(data.items) ? data.items : [];
@@ -138,31 +148,62 @@
   function monthInfo() {
     var mk = today2.slice(0, 7);
     var ov = overrides();
+    var list = cats();
     var byCat = {};
     var spent = 0;
     var count = 0;
-    S.BUDGET_CATS.forEach(function (c) { byCat[c.id] = 0; });
+    var total = 0;
+    list.forEach(function (c) { byCat[c.id] = 0; total += Number(c.amount) || 0; });
     txList().forEach(function (t) {
       if (String(t.date || '').slice(0, 7) !== mk) return;
-      var c = ov[t.id] || autoCat(t.primary, t.detailed);
-      if (c === 'ignore') return;
+      var c = PB.pickCat(t, ov, list, rules(), S).cat;
+      if (c === 'ignore' || !(c in byCat)) return;
       var amt = Number(t.amount) || 0;
-      byCat[c] = (byCat[c] || 0) + amt;
+      byCat[c] += amt;
       spent += amt;
       count += 1;
     });
     var limits = {};
-    var total = 0;
-    S.getState().budget.forEach(function (b) { limits[b.cat] = b.limit || 0; });
-    S.BUDGET_CATS.forEach(function (c) { total += limits[c.id] || 0; });
-    return { mk: mk, byCat: byCat, spent: spent, count: count, limits: limits, total: total };
+    list.forEach(function (c) { limits[c.id] = Number(c.amount) || 0; });
+    return { mk: mk, byCat: byCat, spent: spent, count: count, limits: limits, total: total, list: list };
+  }
+
+  /* ---------- save categories / rules to budget-api ---------- */
+  function saveFailText(res, what) {
+    if (res && res.detail && String(res.detail).indexOf('save_') === 0) {
+      return 'The server could not save ' + what + '. Run the new SQL step in planner/BUDGET-SETUP.md.';
+    }
+    return 'Could not save ' + what + '. Check your connection, then try again.';
+  }
+  function persist(patch, what) {
+    saveCache();
+    return S.budgetApi.call('save-config', patch).then(function (res) {
+      if (res && res.ok) {
+        saveWarn = '';
+        if (data) data.config = true;
+        return true;
+      }
+      saveWarn = saveFailText(res, what || 'this change');
+      return false;
+    });
+  }
+  /* First run after this update: start from the default categories, keeping
+     any monthly amounts already saved on this device. */
+  function ensureConfig() {
+    if (!data || data.config === false) return Promise.resolve();
+    if (Array.isArray(data.categories) && Array.isArray(data.rules)) return Promise.resolve();
+    var patch = {};
+    if (!Array.isArray(data.categories)) { data.categories = defaultCats(); patch.categories = data.categories; }
+    if (!Array.isArray(data.rules)) data.rules = [];
+    if (!patch.categories) return Promise.resolve();
+    return persist(patch, 'your categories').catch(function () {});
   }
 
   /* ---------- render: no key yet ---------- */
   function setupCard() {
     return '<div class="card budgetcard">' +
       '<p class="budget__title">Set up the budget</p>' +
-      '<p class="budget__lead">A small budget for this page. Set monthly limits, then link your bank through Plaid to see spending by category. Plaid handles the bank login in its own window. This page never sees your bank password.</p>' +
+      '<p class="budget__lead">A small budget for this page. Make categories with monthly amounts, then link your bank through Plaid to see spending by category. Plaid handles the bank login in its own window. This page never sees your bank password.</p>' +
       '<label class="field"><span class="field__label">Budget key <em>private</em></span>' +
         '<div class="keyrow"><input id="budgetKeyInput" class="field__input syncinput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste or make a private key">' +
         '<button type="button" class="btn btn--ghost btn--sm" data-action="budget-make-key">Make a key</button></div>' +
@@ -212,7 +253,7 @@
           (m.count ? ' \u00b7 ' + m.count + (m.count === 1 ? ' purchase' : ' purchases') : '') + '</p>';
     } else {
       html += '<p class="bhero__big">' + money(m.spent) + '<small>spent so far</small></p>' +
-        '<p class="bhero__meta">Set a monthly limit below to see what is left. Balances and spending come from your linked bank accounts.</p>';
+        '<p class="bhero__meta">Set a monthly amount below to see what is left. Balances and spending come from your linked bank accounts.</p>';
     }
     html += '</div>';
     return html;
@@ -220,23 +261,10 @@
 
   function catsCard() {
     var m = monthInfo();
-    var rows = S.BUDGET_CATS.map(function (c) {
-      var lim = Number(m.limits[c.id]) || 0;
-      var spent = Number(m.byCat[c.id]) || 0;
-      var pct = lim > 0 ? Math.min(100, Math.round(spent / lim * 100)) : 0;
-      var over = lim > 0 && spent > lim;
-      var cls = 'bcat' + (over ? ' is-over' : '') + (lim > 0 || spent ? '' : ' is-idle');
-      var meta = lim > 0
-        ? '<span>' + (over ? '<b>' + money(spent - lim) + ' over</b>' : '<b>' + money(lim - spent) + ' left</b>') + '</span><span>' + money(spent) + ' of ' + money(lim) + '</span>'
-        : '<span>' + (spent ? money(spent) + ' spent' : 'No spending yet') + '</span><span>No limit set</span>';
-      return '<li class="' + cls + '">' +
-        '<div class="bcat__top"><span class="bcat__name">' + esc(c.label) + '</span>' +
-          '<label class="bcat__limit">$<input type="text" inputmode="decimal" autocomplete="off" data-change="budgetLimit" data-cat="' + c.id + '" value="' + (lim > 0 ? esc(String(lim)) : '') + '" placeholder="0" aria-label="Monthly limit for ' + esc(c.label) + '"></label></div>' +
-        (lim > 0 ? '<div class="bbar bcat__bar' + (over ? ' is-over' : (pct >= 80 ? ' is-warm' : '')) + '"><i style="width:' + pct + '%"></i></div>' : '') +
-        '<div class="bcat__meta">' + meta + '</div></li>';
-    }).join('');
-    return '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Monthly limits</p></div>' +
-      '<ul class="blist">' + rows + '</ul></div>';
+    var warnSave = (data && data.config === false)
+      ? '<p class="budget__note is-bad">Saving categories needs the new Supabase table. Run the SQL step in <code>planner/BUDGET-SETUP.md</code>.</p>'
+      : (saveWarn ? '<p class="budget__note is-bad">' + esc(saveWarn) + '</p>' : '');
+    return PB.catsCard({ list: m.list, byCat: m.byCat, limits: m.limits, pickColorFor: pickColorFor, newColor: newColor, warn: warnSave });
   }
 
   function accountsCard() {
@@ -274,18 +302,21 @@
     var list = txList();
     var mk = today2.slice(0, 7);
     var ov = overrides();
+    var catsNow = cats();
     if (!list.length) {
       return '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Spending</p></div>' +
         '<p class="empty empty--sm">No transactions yet. They show up here after you link a bank and Plaid sends them.</p></div>';
     }
     function row(t) {
-      var auto = autoCat(t.primary, t.detailed);
-      var chosen = ov[t.id] || 'auto';
-      var eff = chosen === 'auto' ? auto : chosen;
+      var pk = PB.pickCat(t, ov, catsNow, rules(), S);
+      var manual = ov[t.id];
+      var chosen = (manual && (manual === 'ignore' || findCat(manual, catsNow))) ? manual : 'auto';
+      var eff = pk.cat;
       var amt = Number(t.amount) || 0;
       var cls = 'btx' + (eff === 'ignore' ? ' is-skip' : (amt < 0 ? ' is-in' : ''));
-      var opts = '<option value="auto"' + (chosen === 'auto' ? ' selected' : '') + '>Auto: ' + esc(catLabel(auto)) + '</option>' +
-        S.BUDGET_CATS.map(function (c) { return '<option value="' + c.id + '"' + (chosen === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') +
+      var effLabel = eff === 'ignore' ? 'Not counted' : catLabel(eff, catsNow);
+      var opts = '<option value="auto"' + (chosen === 'auto' ? ' selected' : '') + '>Auto: ' + esc(effLabel) + '</option>' +
+        catsNow.map(function (c) { return '<option value="' + esc(c.id) + '"' + (chosen === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') +
         '<option value="ignore"' + (chosen === 'ignore' ? ' selected' : '') + '>Do not count</option>';
       var acct = accountName(t.item, t.account_id);
       return '<li class="' + cls + '"><div class="btx__main"><span class="btx__name">' + esc(t.name) + (t.pending ? '<span class="btx__tag">Pending</span>' : '') + '</span>' +
@@ -310,6 +341,10 @@
     return html;
   }
 
+  function rulesCard() {
+    return PB.rulesCard({ rules: rules(), list: cats() });
+  }
+
   function renderBudget() {
     var el = $id('budgetBody');
     if (!el) return;
@@ -320,7 +355,7 @@
     }
     var warn = note ? '<p class="budget__note is-bad">' + esc(note.message || 'Something went wrong.') + (note.detail ? ' (' + esc(note.detail) + ')' : '') + '</p>' : '';
     el.innerHTML = (warn ? '<div class="card budgetcard">' + warn + '</div>' : '') +
-      summaryCard() + catsCard() + accountsCard() + txCard();
+      summaryCard() + catsCard() + accountsCard() + txCard() + rulesCard();
   }
 
   /* ---------- server calls ---------- */
@@ -345,7 +380,10 @@
       }
       busy = '';
       renderBudget();
-      return !!(res && res.ok);
+      if (res && res.ok) {
+        return ensureConfig().then(function () { renderBudget(); return true; });
+      }
+      return false;
     });
   }
 
@@ -359,6 +397,7 @@
         dataAt = Date.now();
         saveCache();
         note = null;
+        ensureConfig().then(function () { if (!busy) renderBudget(); });
         renderBudget();
       } else if (res) {
         note = res;
@@ -498,6 +537,60 @@
     return false;
   }
 
+  /* ---------- category and rule actions ---------- */
+  function addCat() {
+    var list = localCats();
+    if (!list) return;
+    var nameEl = $id('newCatName');
+    var amtEl = $id('newCatAmount');
+    var label = nameEl ? nameEl.value.replace(/\s+/g, ' ').trim().slice(0, 30) : '';
+    if (!label) { toast('Add a category name'); if (nameEl) nameEl.focus(); return; }
+    if (list.some(function (c) { return c.label.toLowerCase() === label.toLowerCase(); })) { toast('That category already exists'); return; }
+    var id = 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    list.push({ id: id, label: label, amount: parseMoney(amtEl ? amtEl.value : ''), color: newColor });
+    renderBudget();
+    toast('Category added');
+    persist({ categories: list }, 'the new category').then(function (ok) { if (!ok) renderBudget(); });
+  }
+  function removeCat(id) {
+    var list = localCats();
+    if (!list) return;
+    var c = findCat(id, list);
+    if (!c) return;
+    if (list.length <= 1) { toast('Keep at least one category'); return; }
+    if (!window.confirm('Remove the category "' + c.label + '"? Transactions in it move to another category until you pick one.')) return;
+    data.categories = list.filter(function (x) { return x.id !== id; });
+    var rs = rules().filter(function (r) { return r.cat !== id; });
+    data.rules = rs;
+    S.budget.dropTxCat(id);
+    if (pickColorFor === id) pickColorFor = '';
+    renderBudget();
+    toast('Category removed');
+    persist({ categories: data.categories, rules: rs }, 'the category change').then(function (ok) { if (!ok) renderBudget(); });
+  }
+  function setTxCategory(id, value) {
+    var list = localCats();
+    if (!list) return;
+    var ids = list.map(function (c) { return c.id; });
+    S.budget.setTxCat(id, value, ids);
+    if (value === 'auto') { renderBudget(); toast('Category updated'); return; }
+    var t = txById(id);
+    var name = t ? String(t.merchant || t.name || '').replace(/\s+/g, ' ').trim() : '';
+    var k = t ? S.budget.ruleKey(t.merchant, t.name) : '';
+    var rs = rules().slice();
+    if (k) {
+      var label = name.slice(0, 60) || k;
+      var hit = null;
+      for (var i = 0; i < rs.length; i++) if (rs[i].k === k) { hit = rs[i]; break; }
+      if (hit) { hit.cat = value; hit.label = label; }
+      else rs.push({ k: k, label: label, cat: value });
+      data.rules = rs;
+    }
+    renderBudget();
+    toast(k ? 'Category saved. Next ' + name + ' charges sort here.' : 'Category updated');
+    if (k) persist({ rules: rs }, 'the merchant rule').then(function (ok) { if (!ok) renderBudget(); });
+  }
+
   /* ---------- key actions ---------- */
   function makeKey() {
     var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -569,21 +662,66 @@
     }
     else if (a === 'budget-older') { showOlder = !showOlder; renderBudget(); }
     else if (a === 'budget-forget') forgetKey();
+    else if (a === 'cat-add') addCat();
+    else if (a === 'cat-remove') removeCat(t.dataset.id);
+    else if (a === 'cat-pick-color') { pickColorFor = pickColorFor === t.dataset.id ? '' : t.dataset.id; renderBudget(); }
+    else if (a === 'rule-remove') {
+      var rs = rules().filter(function (r) { return r.k !== t.dataset.k; });
+      data.rules = rs;
+      renderBudget();
+      toast('Merchant forgotten');
+      persist({ rules: rs }, 'the merchant rule').then(function (ok) { if (!ok) renderBudget(); });
+    }
   }
 
   function onBudgetChange(e) {
     var t = e.target;
     if (!t || !t.dataset) return;
-    if (t.dataset.change === 'budgetLimit') {
+    var ch = t.dataset.change;
+    if (ch === 'budgetLimit') {
       var cat = t.dataset.cat;
-      S.budget.setLimit(cat, t.value);
+      var list = localCats();
+      var c = list && findCat(cat, list);
+      if (!c) return;
+      c.amount = parseMoney(t.value);
       renderBudget();
       var inp = $sel('input[data-change="budgetLimit"][data-cat="' + cat + '"]');
       if (inp) { try { inp.focus({ preventScroll: true }); } catch (err) { inp.focus(); } }
-    } else if (t.dataset.change === 'txCat') {
-      S.budget.setTxCat(t.dataset.id, t.value);
+      persist({ categories: list }, 'the amount').then(function (ok) { if (!ok) renderBudget(); });
+    } else if (ch === 'catName') {
+      var list2 = localCats();
+      var c2 = list2 && findCat(t.dataset.id, list2);
+      if (!c2) return;
+      var label = String(t.value || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+      if (!label) { toast('A category needs a name'); renderBudget(); return; }
+      if (list2.some(function (x) { return x.id !== c2.id && x.label.toLowerCase() === label.toLowerCase(); })) { toast('That category already exists'); renderBudget(); return; }
+      if (label === c2.label) return;
+      c2.label = label;
       renderBudget();
-      toast('Category updated');
+      persist({ categories: list2 }, 'the new name').then(function (ok) { if (!ok) renderBudget(); });
+    } else if (ch === 'catColor') {
+      var list3 = localCats();
+      var c3 = list3 && findCat(t.dataset.id, list3);
+      if (!c3) return;
+      c3.color = t.value;
+      pickColorFor = '';
+      renderBudget();
+      persist({ categories: list3 }, 'the color').then(function (ok) { if (!ok) renderBudget(); });
+    } else if (ch === 'newCatColor') {
+      newColor = t.value;
+    } else if (ch === 'txCat') {
+      setTxCategory(t.dataset.id, t.value);
+    } else if (ch === 'ruleCat') {
+      var rs = rules().slice();
+      var k = t.dataset.k;
+      var hit = null;
+      for (var i = 0; i < rs.length; i++) if (rs[i].k === k) { hit = rs[i]; break; }
+      if (!hit) return;
+      hit.cat = t.value;
+      data.rules = rs;
+      renderBudget();
+      toast('Remembered category updated');
+      persist({ rules: rs }, 'the merchant rule').then(function (ok) { if (!ok) renderBudget(); });
     }
   }
 
