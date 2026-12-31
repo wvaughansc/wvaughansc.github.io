@@ -35,16 +35,24 @@ window.PlannerAuth = (function (global) {
       if (!s || typeof s !== 'object') return null;
       if (typeof s.access !== 'string' || typeof s.refresh !== 'string' || typeof s.email !== 'string') return null;
       if (!s.email) return null;
-      return { access: s.access, refresh: s.refresh, exp: Number(s.exp) || 0, email: s.email };
+      return {
+        access: s.access, refresh: s.refresh, exp: Number(s.exp) || 0, email: s.email,
+        role: typeof s.role === 'string' ? s.role : '',
+        tabs: Array.isArray(s.tabs) ? s.tabs.filter(function (t) { return typeof t === 'string'; }) : null
+      };
     } catch (e) { return null; }
   }
 
-  function saveSession(data, email) {
+  function saveSession(data, email, extra) {
+    var prev = readSession();
+    var same = !!(prev && prev.email === String(email || '').trim().toLowerCase());
     var s = {
       access: String(data.access_token || ''),
       refresh: String(data.refresh_token || ''),
       exp: Math.floor(Date.now() / 1000) + (Number(data.expires_in) || 3600),
-      email: String(email || '').trim().toLowerCase()
+      email: String(email || '').trim().toLowerCase(),
+      role: extra && typeof extra.role === 'string' ? extra.role : (same ? prev.role : ''),
+      tabs: extra && Array.isArray(extra.tabs) ? extra.tabs.slice() : (same && prev.tabs ? prev.tabs.slice() : null)
     };
     try { global.localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
     return s;
@@ -156,15 +164,15 @@ window.PlannerAuth = (function (global) {
       if (res.status === 403) {
         clearSession();
         revokeQuiet(data.access_token);
-        return { ok: false, message: 'This email is not on the planner access list. Ask Will to add it, then try again.' };
+        return { ok: false, message: 'This email is not on the planner access list, or it has no tabs yet. Ask Will to give it access, then try again.' };
       }
       if (!res.ok) {
         clearSession();
         return { ok: false, message: 'Sign-in could not be checked right now. Try again in a moment.' };
       }
       return res.json().catch(function () { return null; }).then(function (j) {
-        if (j && j.ok && j.email) {
-          saveSession(data, j.email);
+        if (j && j.ok && j.email && Array.isArray(j.tabs) && j.tabs.length) {
+          saveSession(data, j.email, { role: j.role || '', tabs: j.tabs });
           return { ok: true, email: j.email };
         }
         clearSession();
@@ -326,6 +334,36 @@ window.PlannerAuth = (function (global) {
     });
   }
 
+  /* Ask the server again which tabs this email has (tabs can change after sign-in). */
+  function refreshAccess() {
+    var s = readSession();
+    if (!s) return Promise.resolve(false);
+    return apiToken().then(function (token) {
+      if (!token) return false;
+      return fetch(BUDGET_API_URL, {
+        method: 'POST',
+        headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'access-check' }),
+        cache: 'no-store'
+      }).then(function (res) {
+        if (res.status === 401 || res.status === 403) { lost(); return false; }
+        if (!res.ok) return false;
+        return res.json().then(function (j) {
+          if (!j || !j.ok || !Array.isArray(j.tabs)) return false;
+          var cur = readSession();
+          if (!cur) return false;
+          var changed = (cur.role || '') !== (j.role || '') || JSON.stringify(cur.tabs || []) !== JSON.stringify(j.tabs);
+          var data = { access_token: cur.access, refresh_token: cur.refresh, expires_in: Math.max(0, cur.exp - Math.floor(Date.now() / 1000)) };
+          saveSession(data, cur.email, { role: j.role || '', tabs: j.tabs });
+          if (changed) {
+            try { global.dispatchEvent(new CustomEvent('planner:access')); } catch (e) { /* ignore */ }
+          }
+          return true;
+        });
+      });
+    }).catch(function () { return false; });
+  }
+
   function signOut() {
     lost();
   }
@@ -334,6 +372,7 @@ window.PlannerAuth = (function (global) {
     try { global.localStorage.removeItem(OLD_KEY_STORE); } catch (e) { /* ignore */ }
     bindSignin();
     handleLinkTokens();
+    refreshAccess();
     /* Tapping the email link in a tab that already has the planner open changes only the hash. */
     if (global.addEventListener) global.addEventListener('hashchange', function () { handleLinkTokens(); });
   }
@@ -346,6 +385,17 @@ window.PlannerAuth = (function (global) {
   return {
     isSignedIn: function () { return !!readSession(); },
     email: function () { var s = readSession(); return s ? s.email : ''; },
+    role: function () { var s = readSession(); return s ? s.role : ''; },
+    /* Tabs this person can open, or null when this device has not heard yet. */
+    tabs: function () { var s = readSession(); return s && Array.isArray(s.tabs) ? s.tabs : null; },
+    can: function (tab) {
+      var s = readSession();
+      if (!s) return false;
+      if (s.role === 'owner') return true;
+      if (!Array.isArray(s.tabs)) return false;
+      return s.tabs.indexOf(tab) !== -1;
+    },
+    refreshAccess: refreshAccess,
     apiToken: apiToken,
     sendEmail: sendEmail,
     verifyCode: verifyCode,

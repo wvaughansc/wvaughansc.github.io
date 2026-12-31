@@ -109,18 +109,21 @@ The function secret `BUDGET_KEY` is not checked any more.
 - **Lock this device:** **Account -> Sign out on this device** clears the
   session and saved planner data from the browser. Linked banks and settings
   stay on the server.
-- **Share access:** **Account -> People with access** (owner only). Add or
-  remove an email. Removed people are rejected on their next call.
+- **Share access:** **Account -> People with access** (owner only). Add an
+  email, tick the tabs (Budget is one of them), or remove a person. Bank actions
+  need the Budget tab; without it the server answers 403. Removed people are
+  rejected on their next call.
 - **Sign-in ended:** if the session stops working, the page clears this
   device and shows the sign-in screen again. Sign in with a new email link.
-- **Checks:** run `node work/test-budget-api.mjs` (mocked Plaid + mocked Auth,
-  55 checks), `node work/test-budget-store.mjs` (43 checks) and
+- **Checks:** run `node work/test-budget-api.mjs` (mocked Plaid + mocked Auth + tabs,
+  73 checks), `node work/test-budget-store.mjs` (43 checks) and
   `node work/test-sync.mjs` (two devices, 20 checks) in the chat workspace.
 
 ## Commands (for the record)
 
-- SQL run: see `work/planner-auth.sql` and `work/budget-config.sql`
-  (allowlist, locked feed/sync RPCs, budget tables).
+- SQL run: see `work/planner-auth.sql`, `work/planner-tabs.sql` and
+  `work/budget-config.sql` (allowlist with tabs, tab-checked feed/sync RPCs,
+  budget tables).
 - Deploy: `SUPABASE_DEPLOY_FUNCTION` slug `budget-api`, then
   `SUPABASE_UPDATE_A_FUNCTION` with `verify_jwt: false` (the function checks
   the user session itself on every call).
