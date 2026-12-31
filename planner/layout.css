@@ -1,0 +1,202 @@
+/* Will's Planner — editable layout (section controls) and calendars dialog.
+   Loaded after dark.css. Uses the dark forest green theme variables. */
+
+/* ---------- entry points ---------- */
+.topnav__edit {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.topnav__edit[aria-pressed="true"] { color: var(--sky); background: rgba(122, 214, 166, 0.14); }
+
+.footer__edit { margin-top: 6px !important; }
+.footlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sky);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.footlink svg { width: 14px; height: 14px; flex: none; }
+.footlink:hover { background: rgba(122, 214, 166, 0.12); }
+.footlink[aria-pressed="true"] { background: rgba(122, 214, 166, 0.16); }
+.footlink:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+
+/* ---------- edit layout bar (sticky while editing) ---------- */
+.layoutbar {
+  position: sticky;
+  top: 8px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 4px;
+  padding: 11px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(122, 214, 166, 0.38);
+  background: linear-gradient(160deg, #1b3329 0%, var(--card) 70%);
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.8);
+}
+.layoutbar__text { min-width: 0; }
+.layoutbar__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.layoutbar__hint { margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+.layoutbar__acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.layoutbar .btn { height: 38px; padding: 0 14px; font-size: 13px; }
+@media (min-width: 1000px) {
+  .layoutbar { top: 68px; }
+}
+
+/* ---------- per-section controls ---------- */
+.layctl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 7px 8px 7px 14px;
+  border-radius: 14px;
+  border: 1px dashed rgba(122, 214, 166, 0.45);
+  background: var(--card-2);
+}
+.layctl__name {
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--kicker);
+  overflow-wrap: anywhere;
+}
+.layctl__btns { display: flex; align-items: center; gap: 6px; flex: none; }
+.layctl .iconbtn { width: 38px; height: 38px; }
+.layctl .iconbtn svg { width: 16px; height: 16px; }
+.layctl .btn { height: 38px; padding: 0 12px; font-size: 13px; }
+.layctl .btn svg { width: 15px; height: 15px; }
+.layctl button:disabled { opacity: 0.36; cursor: default; pointer-events: none; }
+.layctl button:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+
+body.is-layout-editing .wrap > .section { scroll-margin-top: 130px; }
+body.is-layout-editing .calbar { pointer-events: none; }
+
+/* ---------- hidden sections tray ---------- */
+.laytray {
+  padding: 12px 16px 10px;
+  border-radius: 18px;
+  border: 1px dashed rgba(122, 214, 166, 0.4);
+  background: rgba(19, 36, 29, 0.6);
+}
+.laytray__title {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--kicker);
+}
+.laytray__list { list-style: none; margin: 0; padding: 0; }
+.laytray__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.laytray__list li:first-child { border-top: 0; }
+.laytray__name { font-size: 14px; font-weight: 600; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.laytray .btn { height: 38px; padding: 0 12px; font-size: 13px; flex: none; }
+.laytray .btn svg { width: 15px; height: 15px; }
+
+/* ---------- Calendars button under the month grid ---------- */
+.calfoot { display: flex; justify-content: flex-end; margin-top: 8px; }
+.calfoot .addbtn { min-height: 38px; }
+.calfoot .addbtn svg { width: 15px; height: 15px; }
+
+/* ---------- Calendars dialog ---------- */
+.calsub { margin: 2px 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink-soft); }
+.callist { list-style: none; margin: 0 0 4px; padding: 0; }
+.calrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.calrow:first-child { border-top: 0; }
+.caldot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--c, var(--sky));
+  box-shadow: 0 0 0 3px rgba(214, 235, 222, 0.08);
+}
+.calname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.calname b { font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.calname small { font-size: 12px; line-height: 1.35; color: var(--ink-soft); }
+.calrow.is-off .calname b, .calrow.is-off .calname small, .calrow.is-off .caldot { opacity: 0.55; }
+.calrow .iconbtn { width: 40px; height: 40px; flex: none; }
+.calrow .iconbtn svg { width: 17px; height: 17px; }
+.calrow .iconbtn[aria-pressed="false"] { color: var(--ink-faint); }
+.calrow .iconbtn:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+.calnote {
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(214, 235, 222, 0.05);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.calnote code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(122, 214, 166, 0.14);
+  color: var(--sky);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.caladd { display: flex; align-items: stretch; gap: 8px; }
+.caladd .field__input { flex: 1 1 auto; min-width: 0; }
+.caladd .btn { height: 48px; flex: none; padding: 0 16px; }
+.colorpick { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 11px; }
+.swatch { position: relative; display: inline-flex; cursor: pointer; }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.swatch span {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+.swatch input:checked + span { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.swatch input:focus-visible + span { outline: 2.5px solid var(--sky); outline-offset: 3px; }
+.swatch:active span { transform: scale(0.92); }
+
+@media (max-width: 420px) {
+  .layoutbar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .layoutbar__acts { justify-content: flex-end; }
+  .layctl { flex-wrap: wrap; }
+  .layctl__btns { width: 100%; justify-content: flex-end; }
+}
