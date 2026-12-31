@@ -1,26 +1,3 @@
-/* Will's Planner — data layer.
-   Planner data (events you add, Sundays, house, family, tasks, goals, habits) is saved in
-   this browser (localStorage). When you turn on sync, the same data is kept in a small
-   Supabase store, and every device with the sync code shares it.
-   Live feeds (Google Calendar, Notion tasks, Planning Center plans) arrive through a
-   read-only Supabase function and are cached here, so the page still works offline.
-
-   Saved state shape:
-   {
-     version: 2,
-     events:  [{ id, title, date: 'YYYY-MM-DD', time: 'HH:MM' | '', note, area, source, demo, at }],
-     worship: [{ id, date, title, songs: [{ id, text, done }], prep: [{ id, text, done }], demo, at }],
-     home:    [{ id, group: 'house' | 'tundra' | 'odyssey', title, meta, due, demo, at }],
-     family:  [{ id, title, type, date, demo, at }],
-     tasks:   [{ id, text, due, done, demo, at }],
-     goals:   [{ id, text, done, at }],
-     budget:  [{ id: 'b-<cat>', cat, limit, at }],   // monthly limits per budget category
-     txcat:   [{ id: <transaction_id>, cat, at }],    // bank transaction category overrides
-     habits:  { log: { 'YYYY-MM-DD': { water, sleep, workout, win, winText, demo, at } } },
-     del:     { events|worship|home|family|tasks|goals|budget|txcat: { [id]: deletedAtMs } }
-   }
-   "at" is the time the item last changed. Deletions are kept for a few weeks so a deleted
-   item does not come back from another device. */
 window.PlannerStore = (function (global) {
   'use strict';
 
@@ -29,9 +6,8 @@ window.PlannerStore = (function (global) {
   var SYNC_KEY = 'wvPlanner.sync.v1';
   var DAY = 86400000;
   var TOMB_KEEP = 21 * DAY;
-  var COLLS = ['events', 'worship', 'home', 'family', 'tasks', 'goals', 'budget', 'txcat'];
+  var COLLS = ['events', 'worship', 'home', 'family', 'tasks', 'goals', 'budget', 'txcat', 'calendars', 'layout'];
 
-  /* ---------- live feed + sync endpoint (public read-only function, not a secret) ---------- */
   var RPC_BASE = 'https://kbxpguoqmksmeegyazzy.supabase.co/rest/v1/rpc/';
   var FEED = {
     url: RPC_BASE + 'planner_feed_read',
@@ -39,7 +15,6 @@ window.PlannerStore = (function (global) {
     key: '8f0d2319ad94e6ed5c28dfe919e96e83'
   };
 
-  /* ---------- small helpers ---------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -59,7 +34,6 @@ window.PlannerStore = (function (global) {
     return addDaysISO(iso(d), add);
   }
 
-  /* ---------- fixed vocabularies (deep green + warm earth accents) ---------- */
   var AREAS = [
     { id: 'worship', label: 'Worship', color: '#5cc08b' },
     { id: 'family', label: 'Family', color: '#e69a63' },
@@ -84,8 +58,6 @@ window.PlannerStore = (function (global) {
     { id: 'workout', label: 'Workout', meta: 'Move 30 min', color: '#e69a63' },
     { id: 'win', label: 'Daily win', meta: 'One good thing', color: '#e58a7a' }
   ];
-  /* Budget categories. Bank transactions are sorted into these by Plaid's category,
-     and Will can change any transaction by hand. */
   var BUDGET_CATS = [
     { id: 'groceries', label: 'Groceries' },
     { id: 'dining', label: 'Dining out' },
@@ -106,11 +78,6 @@ window.PlannerStore = (function (global) {
   function areaDef(id) { return AREAS.filter(function (a) { return a.id === id; })[0] || AREAS[3]; }
   function familyType(id) { return FAMILY_TYPES.filter(function (t) { return t.id === id; })[0] || FAMILY_TYPES[4]; }
 
-  /* ---------- seed data (examples, relative to the first day the page opens) ----------
-     Demo items carry demo: true. When a live feed has real data for a section
-     (Google Calendar for events, Notion for tasks, Planning Center for Sundays),
-     the demo items are hidden but kept, so the page still has content if a feed fails.
-     Turning on sync removes the demo items; from then on the shared copy is the truth. */
   function check(text, done) { return { id: uid('i'), text: text, done: !!done }; }
 
   var SEED_EVENT_TITLES = ['Lunch with Kala', 'Midweek worship rehearsal', 'Oil change \u2014 Tundra', 'Playdate at the park', 'Sunday worship \u00b7 Greer', 'Date night with Kala', 'HVAC filter change'];
@@ -195,7 +162,8 @@ window.PlannerStore = (function (global) {
     setDay(-2, { water: true, sleep: true, workout: true, win: true, winText: 'Took the kids for a walk after dinner.' });
     setDay(-1, { water: true, sleep: true, workout: true, win: true, winText: 'Fixed the squeaky back door before anyone asked.' });
 
-    return { version: 2, events: events, worship: worship, home: home, family: family, tasks: tasks, goals: [], budget: budgetRows(), txcat: [], habits: { log: log }, del: emptyDel() };
+    var PC = global.PlannerCal || null;
+    return { version: 2, events: events, worship: worship, home: home, family: family, tasks: tasks, goals: [], budget: budgetRows(), txcat: [], calendars: PC ? PC.defaultCalendars() : [], layout: PC ? [PC.defaultLayout()] : [], habits: { log: log }, del: emptyDel() };
   }
 
   function emptyDel() {
@@ -204,7 +172,6 @@ window.PlannerStore = (function (global) {
     return d;
   }
 
-  /* ---------- normalize saved data so old or odd data cannot break the page ---------- */
   function normEvent(e, i) {
     if (!e || typeof e !== 'object') return null;
     return {
@@ -214,6 +181,7 @@ window.PlannerStore = (function (global) {
       time: isTime(e.time) ? e.time.slice(0, 5) : '',
       note: str(e.note, 240),
       area: areaDef(e.area).id,
+      cal: str(e.cal, 60),
       source: str(e.source, 20) || 'local',
       demo: !!e.demo,
       at: num(e.at)
@@ -232,11 +200,15 @@ window.PlannerStore = (function (global) {
       return old && titles.indexOf(title) !== -1;
     }
     var out = { version: 2 };
+    var PC = global.PlannerCal || null;
+    out.calendars = PC ? PC.normCal(raw.calendars) : [];
+    out.layout = [PC ? PC.normLayout(raw.layout) : { id: 'layout', order: [], hidden: [], googleOff: false, demo: false, at: 0 }];
     out.events = Array.isArray(raw.events) ? raw.events.filter(function (e) { return e && typeof e === 'object'; }).map(function (e, i) {
       var n = normEvent(e, i);
       if (n) n.demo = demoOf(e.demo, n.title, SEED_EVENT_TITLES);
       return n;
     }).filter(Boolean) : [];
+    if (PC) out.events.forEach(function (e) { if (!e.cal || !PC.has(out.calendars, e.cal)) e.cal = PC.fallback(out.calendars, e); });
     out.worship = Array.isArray(raw.worship) ? raw.worship.filter(function (w) { return w && typeof w === 'object'; }).map(function (w) {
       var title = str(w.title, 90);
       return { id: str(w.id, 60) || uid('sun'), date: clampDate(w.date), title: title, songs: normChecks(w.songs), prep: normChecks(w.prep), demo: demoOf(w.demo, title, SEED_WORSHIP_TITLES), at: num(w.at) };
@@ -289,7 +261,6 @@ window.PlannerStore = (function (global) {
     return out;
   }
 
-  /* ---------- change tracking: stamps (at) and tombstones (del) ---------- */
   function refJson(item) {
     var o = {};
     Object.keys(item).forEach(function (k) { if (k !== 'at') o[k] = item[k]; });
@@ -299,7 +270,6 @@ window.PlannerStore = (function (global) {
     return JSON.stringify({ water: e.water, sleep: e.sleep, workout: e.workout, win: e.win, winText: e.winText, demo: !!e.demo });
   }
 
-  /* ---------- load + save ---------- */
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
@@ -378,18 +348,9 @@ window.PlannerStore = (function (global) {
   }
   function subscribe(fn) { if (typeof fn === 'function') listeners.push(fn); }
 
-  /* Persist the first-run seed right away so it survives a reload. */
   resetPrev();
   writeLocal();
 
-  /* ---------- live feeds (read-only; cached in localStorage) ----------
-     Rows come from the planner_feed_read function in Supabase. Each row is
-     { kind, payload, fetched_at, ok, error }:
-       kind 'gcal'         payload { events: [{ id, title, date, time, note, area }] }
-       kind 'notion_tasks' payload { tasks: [{ id, text, due, area, priority, url }] }
-       kind 'pco'          payload { plans: [{ id, date, title, times: [{ name, startsAt, endsAt, timeType }] }] }
-     A GitHub Action in wvaughansc/worship-scheduler refreshes the rows. If a
-     refresh fails there, the last good payload stays and ok becomes false. */
   var feedRows = {};
   var feedMeta = { online: true, loaded: false, savedAt: 0 };
   var feedWatchers = [];
@@ -407,6 +368,7 @@ window.PlannerStore = (function (global) {
       time: isTime(e.time) ? e.time.slice(0, 5) : '',
       note: str(e.note, 240),
       area: areaDef(e.area).id,
+      cal: 'google',
       source: 'google',
       demo: false
     };
@@ -461,7 +423,6 @@ window.PlannerStore = (function (global) {
   }
   function changed(fn) { if (typeof fn === 'function') feedWatchers.push(fn); }
 
-  /* Status for one feed kind. */
   function feedInfo(kind) {
     var row = feedRows[kind] || null;
     var payload = row && row.payload && typeof row.payload === 'object' ? row.payload : null;
@@ -475,7 +436,6 @@ window.PlannerStore = (function (global) {
       count: list.length
     };
   }
-  /* True when a section should hide its demo examples because real data is here. */
   function hasLive(kind) { return feedInfo(kind).live; }
   function notionTasks() {
     var row = feedRows.notion_tasks;
@@ -487,7 +447,6 @@ window.PlannerStore = (function (global) {
   }
   function gcalEvents() { return external.slice(); }
 
-  /* ---------- calendar event layer ---------- */
   function allEvents() { return state.events.concat(external); }
 
   function byDateTime(a, b) {
@@ -498,7 +457,6 @@ window.PlannerStore = (function (global) {
   }
 
   var events = {
-    /* Events for the calendar. When Google Calendar is live, demo events are hidden. */
     list: function (date) {
       var hideDemo = hasLive('gcal');
       var all = allEvents().filter(function (e) { return !(hideDemo && e.demo); });
@@ -535,14 +493,6 @@ window.PlannerStore = (function (global) {
     }
   };
 
-  /* =========================================================
-     SYNC BETWEEN DEVICES
-     Each device with the same sync code reads and writes one shared copy in
-     Supabase (table planner_sync, through two locked-down functions). A save
-     pulls first, merges item by item, then writes with the revision number it
-     read. If another device wrote in between, the write is refused and the
-     device pulls, merges and tries again. Nothing is lost on either side.
-     ========================================================= */
   var SYNC_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   var syncMeta = { code: '', rev: 0, at: 0, state: 'off' };
   var syncChain = Promise.resolve();
@@ -601,7 +551,6 @@ window.PlannerStore = (function (global) {
   function byId(a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }
   function cloneItem(it) { return Object.assign({}, it); }
 
-  /* The shared copy: no demo items, sorted by id so every device builds the same text. */
   function docFromState() {
     var doc = { version: 2, habits: { log: {} }, del: {} };
     COLLS.forEach(function (n) {
@@ -617,7 +566,6 @@ window.PlannerStore = (function (global) {
   }
   function sameDoc(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
-  /* Merge two copies item by item. Newer edit wins per item; deletions win over older items. */
   function mergeDocs(local, remote) {
     remote = remote && typeof remote === 'object' ? remote : {};
     local = local && typeof local === 'object' ? local : {};
@@ -658,7 +606,6 @@ window.PlannerStore = (function (global) {
     return out;
   }
 
-  /* Replace the local state with a merged copy (no re-stamping). */
   function applyDoc(doc) {
     state = normState(doc);
     resetPrev();
@@ -703,7 +650,6 @@ window.PlannerStore = (function (global) {
     });
   }
 
-  /* One sync at a time, in order. */
   function runSync() {
     clearTimeout(pushTimer);
     syncChain = syncChain.then(runSyncOnce, runSyncOnce);
@@ -718,7 +664,6 @@ window.PlannerStore = (function (global) {
   var sync = {
     normalizeCode: normalizeCode,
     status: function () { return { code: prettyCode(syncMeta.code), raw: syncMeta.code, rev: syncMeta.rev, at: syncMeta.at, state: syncMeta.code ? syncMeta.state : 'off' }; },
-    /* Turn on sync on this device. The first connected device makes the shared copy. */
     create: function () {
       var code = normalizeCode(makeCode());
       syncMeta.code = code;
@@ -727,7 +672,6 @@ window.PlannerStore = (function (global) {
       saveSyncMeta();
       return runSync();
     },
-    /* Join the copy made on another device. A wrong code does not make a new copy. */
     connect: function (raw) {
       var code = normalizeCode(raw);
       if (code.length < 16) return Promise.resolve(false);
@@ -752,14 +696,9 @@ window.PlannerStore = (function (global) {
     },
     now: function () { return syncMeta.code ? runSync() : Promise.resolve(false); },
     onUpdate: function (fn) { if (typeof fn === 'function') syncWatchers.push(fn); },
-    /* Pull once when the page opens. */
     start: function () { if (syncMeta.code) { setTimeout(function () { runSync(); }, 400); } }
   };
 
-  /* ---------- budget: limits, transaction category overrides, Plaid server call ----------
-     Bank data comes from the budget-api Supabase function. The page sends the private
-     budget key in the x-budget-key header. The key stays on this device (localStorage);
-     it is never in the repo and never synced. Bank access tokens never come to the browser. */
   var BUDGET_API_URL = 'https://kbxpguoqmksmeegyazzy.supabase.co/functions/v1/budget-api';
   var BUDGET_KEY_STORE = 'wvPlanner.budget.key.v1';
   var BUDGET_DATA_KEY = 'wvPlanner.budget.data.v1';
@@ -797,7 +736,6 @@ window.PlannerStore = (function (global) {
       save();
       return row;
     },
-    /* cat: a category id, or 'ignore', or 'auto' to go back to the automatic sort. */
     setTxCat: function (txId, cat) {
       var id = str(txId, 120);
       if (!id) return;
@@ -826,10 +764,8 @@ window.PlannerStore = (function (global) {
     dataKey: BUDGET_DATA_KEY
   };
 
-  /* Show the cached feed right away (before the network answers). */
   cacheLoad();
   loadSyncMeta();
-  /* Send pending changes when the page is hidden or closed (iPhone Home Screen). */
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden' && syncMeta.code && pushTimer) runSync();
