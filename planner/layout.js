@@ -1,11 +1,13 @@
-/* Will's Planner — editable layout and calendars.
-   Layout: move sections up/down and hide/show them. Calendars: add, remove,
-   show or hide calendars for the events you keep on this page. Both save with
-   the planner data (localStorage) and sync when sync is on. */
+/* Will's Planner — tabs, editable layout and calendars.
+   Tabs: Home (hub) plus one tab per section. A person sees only the tabs
+   their email is allowed to open (see auth.js / the Account card). Layout:
+   the owner moves and hides tabs; it saves with the planner data. Calendars:
+   add, remove, show or hide calendars for the events kept on this page. */
 (function () {
   'use strict';
 
   var S = window.PlannerStore;
+  var A = window.PlannerAuth;
   function $id(id) { return document.getElementById(id); }
   function $sel(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -21,6 +23,7 @@
     if (window.PlannerUI && window.PlannerUI.toast) window.PlannerUI.toast(msg);
   }
 
+  var HUB = 'hub';
   var SEC_NAMES = {
     calendar: 'Calendar', goals: 'Goals', budget: 'Budget', worship: 'Worship',
     home: 'House & car', family: 'Family', tasks: 'Tasks', habits: 'Daily habits'
@@ -28,19 +31,42 @@
 
   var editing = false;
   var calDlg = null;
+  var activeTab = HUB;
+
+  /* ---------- tabs this person may open ---------- */
+  function allowed() {
+    var t = A && A.tabs ? A.tabs() : null;
+    if (!t) return S.SECTIONS.slice(); /* not known yet: show all until the server answers */
+    if (A.role && A.role() === 'owner') return S.SECTIONS.slice();
+    return S.SECTIONS.filter(function (id) { return t.indexOf(id) !== -1; });
+  }
+  function canOpen(id) {
+    if (id === HUB) return true;
+    return allowed().indexOf(id) !== -1;
+  }
+  function tabFromHash() {
+    var h = String(window.location.hash || '').replace(/^#/, '');
+    if (h === HUB) return HUB;
+    if (S.SECTIONS.indexOf(h) !== -1) return h;
+    return '';
+  }
 
   /* =========================================================
-     LAYOUT
+     TABS
      ========================================================= */
   function applyNav(L) {
     var rank = {};
-    L.order.forEach(function (id, i) { rank['#' + id] = i; });
+    L.order.forEach(function (id, i) { rank['#' + id] = i + 1; });
+    rank['#' + HUB] = 0;
     [$sel('.topnav__links'), $id('tabbar')].forEach(function (box) {
       if (!box) return;
-      var items = $all('.topnav__link, .tab', box);
+      var items = $all('a[href^="#"]', box);
       items.forEach(function (a) {
         var id = (a.getAttribute('href') || '').slice(1);
-        if (S.SECTIONS.indexOf(id) !== -1) a.hidden = L.hidden.indexOf(id) !== -1;
+        var on = id === HUB ? true : (S.SECTIONS.indexOf(id) !== -1 && canOpen(id) && L.hidden.indexOf(id) === -1);
+        a.hidden = !on;
+        a.classList.toggle('is-active', id === activeTab);
+        if (id === activeTab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
       items.sort(function (a, b) {
         var ra = rank[a.getAttribute('href')], rb = rank[b.getAttribute('href')];
@@ -54,20 +80,27 @@
     var wrap = $sel('main.wrap');
     if (!wrap) return;
     var L = S.layout.get();
-    var vis = L.order.filter(function (id) { return L.hidden.indexOf(id) === -1; });
-    var anchor = $id('layoutTray') || $id('syncCard');
+    var vis = L.order.filter(function (id) { return canOpen(id) && L.hidden.indexOf(id) === -1; });
+    if (activeTab !== HUB && vis.indexOf(activeTab) === -1) activeTab = HUB;
+    var anchor = $id('layoutTray');
+    if (anchor && anchor.parentNode !== wrap) anchor = $sel('main.wrap > .footer');
+    if (anchor && anchor.parentNode !== wrap) anchor = null;
+
+    var hub = $id(HUB);
+    if (hub) hub.hidden = activeTab !== HUB;
 
     L.order.forEach(function (id) {
       var sec = document.getElementById(id);
       if (!sec) return;
-      sec.hidden = L.hidden.indexOf(id) === -1 ? false : true;
+      var show = activeTab === id && canOpen(id) && L.hidden.indexOf(id) === -1;
+      sec.hidden = !show;
       if (anchor && anchor.parentNode === wrap) wrap.insertBefore(sec, anchor);
       else wrap.appendChild(sec);
 
       var old = $sel('.layctl', sec);
       if (old) old.remove();
       sec.classList.toggle('is-editmode', editing);
-      if (!editing) return;
+      if (!editing || !canOpen(id)) return;
 
       var idx = vis.indexOf(id);
       var name = SEC_NAMES[id] || id;
@@ -84,10 +117,10 @@
 
     var tray = $id('layoutTray');
     if (tray) {
-      var hiddenIds = L.order.filter(function (id) { return L.hidden.indexOf(id) !== -1; });
+      var hiddenIds = L.order.filter(function (id) { return canOpen(id) && L.hidden.indexOf(id) !== -1; });
       tray.hidden = !(editing && hiddenIds.length);
       tray.innerHTML = hiddenIds.length
-        ? '<p class="laytray__title">Hidden sections</p><ul class="laytray__list">' + hiddenIds.map(function (id) {
+        ? '<p class="laytray__title">Hidden tabs</p><ul class="laytray__list">' + hiddenIds.map(function (id) {
             return '<li><span class="laytray__name">' + esc(SEC_NAMES[id] || id) + '</span>' +
               '<button type="button" class="btn btn--ghost btn--sm" data-action="layout-show" data-sec="' + id + '">' + icon('eye') + '<span>Show</span></button></li>';
           }).join('') + '</ul>'
@@ -99,7 +132,7 @@
       bar.hidden = !editing;
       if (editing) {
         bar.innerHTML = '<div class="layoutbar__text"><p class="layoutbar__title">Edit layout</p>' +
-          '<p class="layoutbar__hint">Use the arrows to move a section. Hide the ones you do not use. Your layout saves as you go, and syncs when sync is on.</p></div>' +
+          '<p class="layoutbar__hint">Use the arrows to move a tab. Hide the ones you do not use. Your layout saves as you go, and syncs when sync is on.</p></div>' +
           '<div class="layoutbar__acts"><button type="button" class="btn btn--ghost btn--sm" data-action="layout-reset">Reset</button>' +
           '<button type="button" class="btn btn--primary btn--sm" data-action="layout-done">Done</button></div>';
       } else {
@@ -109,7 +142,64 @@
     document.body.classList.toggle('is-layout-editing', editing);
     $all('[data-action="layout-edit"]').forEach(function (b) { b.setAttribute('aria-pressed', editing ? 'true' : 'false'); });
     applyNav(L);
+    patchChrome();
   }
+
+  /* Keep the header and live data bar free of counts from tabs this person cannot open. */
+  function patchChrome() {
+    var g = $id('greeting');
+    if (g) {
+      var name = 'Will';
+      if (A && A.email && A.role() && A.role() !== 'owner') {
+        var local = String(A.email()).split('@')[0] || 'there';
+        name = local.charAt(0).toUpperCase() + local.slice(1);
+      }
+      var m = /^([^,]+),/.exec(g.textContent || '');
+      g.textContent = (m ? m[1] : 'Welcome') + ', ' + name + '.';
+    }
+    $all('#heroChips .chip').forEach(function (ch) {
+      var txt = ch.textContent || '';
+      var isNext = ch.classList.contains('chip--next');
+      if (isNext && !canOpen('calendar')) { ch.remove(); return; }
+      if (/task/i.test(txt) && !canOpen('tasks')) { ch.remove(); return; }
+      if (!isNext && /today|events?/i.test(txt) && !canOpen('calendar')) ch.remove();
+    });
+    var kinds = { 'Google Calendar': 'calendar', 'Notion tasks': 'tasks', 'Planning Center': 'worship' };
+    $all('#feedBar .feedrow').forEach(function (row) {
+      var nm = $sel('.feedname', row);
+      var tab = nm ? kinds[String(nm.textContent || '').trim()] : '';
+      if (tab && !canOpen(tab)) row.remove();
+    });
+    $all('#feedBar .feedlist').forEach(function (ul) {
+      if (!ul.children.length) ul.hidden = true;
+    });
+  }
+
+  function setActive(id) {
+    var L = S.layout.get();
+    if (id !== HUB) {
+      if (!canOpen(id) || L.hidden.indexOf(id) !== -1) id = HUB;
+    }
+    activeTab = id;
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + id);
+      } else {
+        window.location.hash = '#' + id;
+      }
+    } catch (e) { /* ignore */ }
+    applyLayout();
+    if (window.PlannerHub && window.PlannerHub.onShow) window.PlannerHub.onShow();
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+
+  var tabsApi = {
+    show: setActive,
+    current: function () { return activeTab; },
+    allowed: allowed,
+    canOpen: canOpen
+  };
+  window.PlannerTabs = tabsApi;
 
   function focusSel(sel) {
     requestAnimationFrame(function () {
@@ -217,10 +307,20 @@
      EVENTS
      ========================================================= */
   function onClick(e) {
+    var link = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      var lid = (link.getAttribute('href') || '').slice(1);
+      if (lid === HUB || S.SECTIONS.indexOf(lid) !== -1) {
+        e.preventDefault();
+        setActive(lid);
+        return;
+      }
+    }
     var t = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
     if (!t) return;
     var a = t.dataset.action;
-    if (a === 'cals-open') { openCals(); }
+    if (a === 'tab-go') { setActive(t.dataset.tab || HUB); }
+    else if (a === 'cals-open') { openCals(); }
     else if (a === 'layout-edit') { setEditing(!editing); }
     else if (a === 'layout-done') { setEditing(false); }
     else if (a === 'layout-up' || a === 'layout-down') {
@@ -232,22 +332,19 @@
     }
     else if (a === 'layout-hide') {
       var hid = t.dataset.sec;
-      if (!S.layout.hide(hid)) { toast('Keep at least one section on the page'); return; }
+      if (!S.layout.hide(hid)) { toast('Keep at least one tab on the page'); return; }
+      if (activeTab === hid) activeTab = HUB;
       refreshAll();
-      toast((SEC_NAMES[hid] || 'Section') + ' hidden');
+      toast((SEC_NAMES[hid] || 'Tab') + ' hidden');
       focusSel('[data-action="layout-show"][data-sec="' + hid + '"]');
     }
     else if (a === 'layout-show') {
       var sid = t.dataset.sec;
       if (!S.layout.show(sid)) return;
       refreshAll();
-      var sec = document.getElementById(sid);
-      if (sec && sec.scrollIntoView) {
-        var behavior = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
-        sec.scrollIntoView({ block: 'start', behavior: behavior });
-      }
+      setActive(sid);
       focusSel('[data-action="layout-up"][data-sec="' + sid + '"], [data-action="layout-hide"][data-sec="' + sid + '"]');
-      toast((SEC_NAMES[sid] || 'Section') + ' shown');
+      toast((SEC_NAMES[sid] || 'Tab') + ' shown');
     }
     else if (a === 'layout-reset') {
       S.layout.reset();
@@ -319,7 +416,26 @@
       });
     }
 
+    /* First tab: the hash if it names a tab this person can open, else Home. */
+    var fromHash = tabFromHash();
+    activeTab = HUB;
+    if (fromHash && fromHash !== HUB) {
+      var L = S.layout.get();
+      if (canOpen(fromHash) && L.hidden.indexOf(fromHash) === -1) activeTab = fromHash;
+    }
     document.addEventListener('click', onClick);
+    window.addEventListener('hashchange', function () {
+      var h = String(window.location.hash || '');
+      if (/[#&]access_token=/.test(h)) return; /* sign-in link, handled by auth.js */
+      var id = tabFromHash() || HUB;
+      if (id !== activeTab) setActive(id);
+    });
+    window.addEventListener('planner:access', function () {
+      activeTab = HUB;
+      var want = tabFromHash();
+      if (want && canOpen(want) && S.layout.get().hidden.indexOf(want) === -1) activeTab = want;
+      applyLayout();
+    });
     applyLayout();
     if (window.PlannerUI && window.PlannerUI.registerRerender) {
       window.PlannerUI.registerRerender(function () {
