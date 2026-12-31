@@ -135,9 +135,11 @@ window.PlannerBudgetCats = (function () {
         '<select class="typesel btx__cat" data-change="ruleCat" data-k="' + esc(r.k) + '" aria-label="Category for ' + esc(r.label || r.k) + '">' + opts + '</select>' +
         '<button type="button" class="delbtn" data-action="rule-remove" data-k="' + esc(r.k) + '" aria-label="Forget ' + esc(r.label || r.k) + '">' + icon('trash') + '</button></li>';
     }).join('');
+    var FL = window.PlannerFold;
     return '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Remembered merchants</p><span class="pill">' + rs.length + '</span></div>' +
       '<p class="budget__lead">When you pick a category for a charge, the page remembers the merchant. New charges from the same merchant sort into that category.</p>' +
-      '<ul class="btxlist">' + rows + '</ul></div>';
+      '<ul class="btxlist' + (FL ? ' foldlist' + FL.cls('budget-rules') : '') + '"' + (FL ? FL.listAttrs('budget-rules', 'budgetRulesList') : '') + '>' + rows + '</ul>' +
+      (FL ? FL.button('budget-rules', rs.length, 'budgetRulesList', 'merchants') : '') + '</div>';
   }
 
   return {
