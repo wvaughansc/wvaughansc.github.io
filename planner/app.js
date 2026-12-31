@@ -26,6 +26,17 @@
   function reduceMotion() {
     return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+  /* Calendar color and name for an event. Google events use their area color. */
+  function evColor(e) {
+    if (e.source === 'google') return S.areaDef(e.area).color;
+    var c = S.calById(e.cal);
+    return c ? c.color : S.areaDef(e.area).color;
+  }
+  function evCalName(e) {
+    if (e.source === 'google') return 'Google Calendar';
+    var c = S.calById(e.cal);
+    return c ? c.name : S.areaDef(e.area).label;
+  }
 
   var today = U.todayISO();
   var cal = (function () {
@@ -201,10 +212,10 @@
       var inMonth = d.getMonth() === cal.m;
       var cls = 'calcell' + (inMonth ? '' : ' is-out') + (ds === today2 ? ' is-today' : '') + (ds === cal.sel ? ' is-sel' : '');
       var dots = evs.slice(0, 3).map(function (e) {
-        return '<i style="--c:' + S.areaDef(e.area).color + '"></i>';
+        return '<i style="--c:' + evColor(e) + '"></i>';
       }).join('') + (evs.length > 3 ? '<i class="more"></i>' : '');
       var pills = evs.slice(0, 2).map(function (e) {
-        return '<span class="calpill" style="--c:' + S.areaDef(e.area).color + '">' + esc(e.title) + '</span>';
+        return '<span class="calpill" style="--c:' + evColor(e) + '">' + esc(e.title) + '</span>';
       }).join('') + (evs.length > 2 ? '<span class="calmore">+' + (evs.length - 2) + ' more</span>' : '');
       cells += '<button type="button" class="' + cls + '" data-action="cal-day" data-date="' + ds + '" aria-pressed="' + (ds === cal.sel) + '"' +
         ' aria-label="' + esc(longDateYear(ds) + ', ' + evs.length + ' event' + (evs.length === 1 ? '' : 's')) + '">' +
@@ -236,6 +247,7 @@
     if (!el) return;
     var dn = nextDateNight();
     if (dn) {
+      var a = S.areaDef(dn.area);
       el.innerHTML = '<div class="dn__top"><p class="dn__kicker">' + icon('heart') + ' Date night</p>' +
           '<span class="pill ' + pillClass(dn.date) + '">' + esc(relDay(dn.date)) + '</span></div>' +
         '<p class="dn__when">' + esc(longDate(dn.date)) + (dn.time ? ' \u00b7 ' + esc(fmtTime(dn.time)) : '') + '</p>' +
@@ -269,12 +281,12 @@
 
     if (evs.length) {
       html += '<ul class="evlist">' + evs.map(function (e) {
-        var a = S.areaDef(e.area);
-        return '<li><button type="button" class="ev" data-action="ev-open" data-id="' + esc(e.id) + '" style="--c:' + a.color + '" aria-label="Edit ' + esc(e.title) + '">' +
+        var color = evColor(e);
+        return '<li><button type="button" class="ev" data-action="ev-open" data-id="' + esc(e.id) + '" style="--c:' + color + '" aria-label="' + (e.source === 'local' ? 'Edit ' : 'See details: ') + esc(e.title) + '">' +
           '<span class="ev__time">' + (e.time ? fmtTime(e.time) : 'All day') + '</span>' +
           '<span class="ev__body"><span class="ev__title">' + esc(e.title) + '</span>' +
           (e.note ? '<span class="ev__note">' + esc(e.note) + '</span>' : '') + '</span>' +
-          '<span class="ev__area">' + esc(a.label) + '</span>' +
+          '<span class="ev__area">' + esc(evCalName(e)) + '</span>' +
           '</button></li>';
       }).join('') + '</ul>';
     } else {
@@ -290,17 +302,30 @@
   /* ---------- event editor sheet ---------- */
   var dlg = null;
 
-  function buildAreas() {
-    $id('evAreas').innerHTML = S.AREAS.map(function (a) {
-      return '<label class="areachip" style="--c:' + a.color + '"><input type="radio" name="evArea" value="' + a.id + '"><span>' + esc(a.label) + '</span></label>';
+  function buildCals(ev) {
+    /* Read-only Google events show their own calendar; local events show the calendars you keep. */
+    var readonly = !!(ev && ev.source !== 'local');
+    var list = readonly
+      ? [{ id: ev.cal || 'google', name: 'Google Calendar', color: S.areaDef(ev.area).color }]
+      : S.calendars.list().map(function (c) { return { id: c.id, name: c.name, color: c.color }; });
+    $id('evAreas').innerHTML = list.map(function (c) {
+      return '<label class="areachip" style="--c:' + esc(c.color) + '"><input type="radio" name="evCal" value="' + esc(c.id) + '"' + (readonly ? ' disabled' : '') + '><span>' + esc(c.name) + '</span></label>';
     }).join('');
   }
-  function setArea(id) {
-    $all('input[name="evArea"]', $id('evAreas')).forEach(function (r) { r.checked = (r.value === id); });
+  function setCal(id) {
+    $all('input[name="evCal"]', $id('evAreas')).forEach(function (r) { r.checked = (r.value === id); });
   }
-  function getArea() {
-    var r = $sel('input[name="evArea"]:checked', $id('evAreas'));
-    return r ? r.value : 'personal';
+  function getCal() {
+    var r = $sel('input[name="evCal"]:checked', $id('evAreas'));
+    if (r) return r.value;
+    var first = S.calendars.list()[0];
+    return first ? first.id : '';
+  }
+  function defaultCal(pre) {
+    var want = pre && pre.cal ? pre.cal : (pre && pre.area ? 'cal-' + pre.area : '');
+    if (want && S.calById(want)) return want;
+    var first = S.calendars.list()[0];
+    return first ? first.id : '';
   }
   function showEvError(msg) {
     var el = $id('evError');
@@ -310,7 +335,7 @@
 
   function setDialogReadonly(ro) {
     ['evTitle', 'evDate', 'evTime', 'evNote'].forEach(function (id) { $id(id).disabled = ro; });
-    $all('input[name="evArea"]', $id('evAreas')).forEach(function (r) { r.disabled = ro; });
+    $all('input[name="evCal"]', $id('evAreas')).forEach(function (r) { r.disabled = ro; });
     $id('evSave').hidden = ro;
   }
 
@@ -327,7 +352,8 @@
     $id('evDate').value = ev ? ev.date : pre ? (pre.date || cal.sel) : cal.sel;
     $id('evTime').value = ev ? ev.time : pre ? (pre.time || '') : '';
     $id('evNote').value = ev ? ev.note : pre ? (pre.note || '') : '';
-    setArea(ev ? ev.area : pre ? (pre.area || 'personal') : 'personal');
+    buildCals(ev);
+    setCal(ev ? (readonly ? (ev.cal || 'google') : ev.cal) : defaultCal(pre));
     $id('evDelete').hidden = !ev || readonly;
     setDialogReadonly(readonly);
     showEvError('');
@@ -352,16 +378,17 @@
       var date = $id('evDate').value;
       var time = ($id('evTime').value || '').slice(0, 5);
       var note = $id('evNote').value.trim();
-      var area = getArea();
+      var cal = getCal();
       if (!title) { showEvError('Give the event a title.'); $id('evTitle').focus(); return; }
       if (!U.isDate(date)) { showEvError('Pick a date for the event.'); $id('evDate').focus(); return; }
+      if (!cal) { showEvError('Add a calendar first.'); return; }
 
       var saved;
       if (eventEditingId) {
-        saved = S.events.update(eventEditingId, { title: title, date: date, time: time, note: note, area: area });
+        saved = S.events.update(eventEditingId, { title: title, date: date, time: time, note: note, cal: cal });
         toast('Event updated');
       } else {
-        saved = S.events.add({ title: title, date: date, time: time, note: note, area: area });
+        saved = S.events.add({ title: title, date: date, time: time, note: note, cal: cal });
         toast('Event added');
       }
       closeEvent();
@@ -649,7 +676,7 @@
     }
   }
 
-  /* Shared with app-2.js (worship, home, family, tasks, goals, habits). */
+  /* Shared with app-2.js (worship, home, family, tasks, habits). */
   window.PlannerUI = {
     renderHero: renderHero, renderWorship: renderWorship, toast: toast, onFeed: onFeedUpdate,
     registerRerender: function (fn) { if (typeof fn === 'function') rerenders.push(fn); },
@@ -663,7 +690,6 @@
   }
 
   function init() {
-    buildAreas();
     bindEventDialog();
     renderHero();
     renderCalendar();
