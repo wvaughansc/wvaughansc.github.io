@@ -12,7 +12,8 @@ No secret value goes in this file, the repo, or chat.
 | Sync between devices | Live | Nothing; it follows your sign-in (no code) |
 | Editable layout + calendars | Live | Nothing (no keys) |
 | Budget (Plaid bank link, editable categories, merchant rules) | Live | Nothing; it follows your sign-in (see `planner/BUDGET-SETUP.md`) |
-| People with access | Live | You (the owner) add or remove emails in the Account card |
+| Home hub + tabs | Live | Nothing. The page opens on Home with counts from your tabs |
+| People with access + tabs | Live | You (the owner) add people and tick the tabs they can open in the Account card |
 
 ## 1. Sign in (once per device)
 
@@ -42,14 +43,19 @@ Notes:
 ## 2. Who can open it
 
 - Only emails on the private list `public.planner_allowlist` (in Supabase) can
-  sign in and use the planner. Your email is the owner.
-- As owner, the **Account** card at the bottom of the page lists **People with
-  access**. Type a person's email and tap **Add person**. Tap **Remove** to take
-  access away. They sign in with their email and a sign-in email, the same way
-  you do.
-- A stranger who opens the page sees only the sign-in screen. Calls to the feed,
-  sync and budget API without a valid session get 401; a signed-in email that is
-  not on the list gets 403 and no data.
+  sign in and use the planner. Your email is the owner and always has every tab.
+- The page opens on the **Home** tab: a few counts from your other tabs (events,
+  open tasks, uncategorized bank charges, Sunday plan, house and car, family,
+  habits, goals). Tap a card to open that tab. Each section is a tab.
+- As owner, the **Account** card at the bottom of the Home tab lists **People
+  with access**. Type a person's email, tick the tabs they can open, and tap
+  **Add person**. Tick or untick a box on a person to change their tabs at once.
+  Tap **Remove** to take access away. A person with no ticked tabs cannot sign in.
+- People share one planner copy and can edit inside the tabs you give them.
+- The server checks tabs on every call: the feed only sends the parts for the
+  person's tabs, sync only reads and writes their tabs, and the budget API
+  refuses bank actions without the Budget tab. A stranger gets only the sign-in
+  screen; calls without a valid session get 401, not allowed gets 403.
 
 ## 3. What lives where (no secrets in the browser)
 
@@ -85,7 +91,8 @@ Full detail: [BUDGET-SETUP.md](BUDGET-SETUP.md).
 Sync no longer uses a code. It is on for every signed-in device: your own
 events, tasks, goals, habits, calendars, layout and category picks stay the
 same on your phone and computer. Old sync data was moved to the account
-record.
+record. For a person with only some tabs, sync reads and writes only those
+tabs; the rest of the planner copy is not sent and not changed by them.
 
 ## 6. Accounts
 

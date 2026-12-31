@@ -3,6 +3,11 @@
 window.PlannerAccount = (function (global) {
   'use strict';
   var S = global.PlannerStore, A = global.PlannerAuth;
+  var TABS = [
+    { id: 'calendar', label: 'Calendar' }, { id: 'worship', label: 'Worship' }, { id: 'home', label: 'House & car' },
+    { id: 'family', label: 'Family' }, { id: 'tasks', label: 'Tasks' }, { id: 'habits', label: 'Habits' },
+    { id: 'budget', label: 'Budget' }, { id: 'goals', label: 'Goals' }
+  ];
   var people = null, role = '', me = '', note = '', noteBad = false, busy = false, started = false;
 
   function esc(s) {
@@ -26,15 +31,26 @@ window.PlannerAccount = (function (global) {
       '<p class="syncnote">Signed in as <strong>' + esc(email) + '</strong>. This device stays signed in.</p>' +
       '<div class="syncrow"><button type="button" class="btn btn--ghost btn--sm" data-action="account-signout"' + (busy ? ' disabled' : '') + '>Sign out on this device</button></div>';
     if (role === 'owner' && Array.isArray(people)) {
+      function boxes(email, chosen) {
+        return '<div class="tabpicks" role="group" aria-label="Tabs for ' + esc(email) + '">' + TABS.map(function (t) {
+          return '<label class="tabpick"><input type="checkbox" data-tabpick="' + t.id + '" data-email="' + esc(email) + '"' +
+            (chosen.indexOf(t.id) !== -1 ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>' + esc(t.label) + '</span></label>';
+        }).join('') + '</div>';
+      }
       html += '<div class="accessblock"><p class="syncnote accessblock__title">People with access</p>' +
+        '<p class="accessnote accessnote--top">Tick the tabs each person can open. Changes save at once. People without a tick cannot sign in.</p>' +
         '<ul class="accesslist">' + people.map(function (p) {
           var own = p.role === 'owner';
-          return '<li><span class="accessmail">' + esc(p.email) + '</span>' +
-            (own ? '<span class="pill is-soon">Owner</span>' : '<button type="button" class="delbtn" data-action="access-remove" data-email="' + esc(p.email) + '" aria-label="Remove access for ' + esc(p.email) + '"' + (busy ? ' disabled' : '') + '>Remove</button>') +
-            '</li>';
+          var chosen = Array.isArray(p.tabs) ? p.tabs : [];
+          return '<li class="accessrow"><div class="accessrow__top"><span class="accessmail">' + esc(p.email) + '</span>' +
+            (own ? '<span class="pill is-soon">Owner \u00b7 all tabs</span>' : '<button type="button" class="delbtn" data-action="access-remove" data-email="' + esc(p.email) + '" aria-label="Remove access for ' + esc(p.email) + '"' + (busy ? ' disabled' : '') + '>Remove</button>') +
+            '</div>' + (own ? '' : boxes(p.email, chosen)) + '</li>';
         }).join('') + '</ul>' +
         '<form id="accessForm" class="accessadd" novalidate autocomplete="off">' +
           '<input id="accessEmailInput" class="field__input syncinput" type="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="Add a person by email" aria-label="Email to allow">' +
+          '<div class="tabpicks tabpicks--new" role="group" aria-label="Tabs for the new person">' + TABS.map(function (t) {
+            return '<label class="tabpick"><input type="checkbox" id="newtab-' + t.id + '" data-newtab="' + t.id + '"><span>' + esc(t.label) + '</span></label>';
+          }).join('') + '</div>' +
           '<button type="submit" class="btn btn--ghost btn--sm"' + (busy ? ' disabled' : '') + '>Add person</button>' +
         '</form>' +
         '<p class="accessnote' + (noteBad ? ' is-bad' : '') + '" role="status">' + esc(note || 'They sign in with this email and a one-time sign-in email.') + '</p></div>';
@@ -73,11 +89,17 @@ window.PlannerAccount = (function (global) {
     note = '';
     noteBad = false;
     render();
-    S.budgetApi.call('access-add', { email: email }).then(function (res) {
+    var newTabs = TABS.map(function (t) { return t.id; }).filter(function (id) {
+      var box = $id('newtab-' + id);
+      return !!(box && box.checked);
+    });
+    S.budgetApi.call('access-add', { email: email, tabs: newTabs }).then(function (res) {
       busy = false;
       if (res && res.ok) {
         people = res.people || people;
-        note = 'Added ' + email + '. They can now sign in with this email.';
+        note = newTabs.length
+          ? 'Added ' + email + ' with ' + newTabs.length + (newTabs.length === 1 ? ' tab.' : ' tabs.') + ' They can sign in with this email.'
+          : 'Added ' + email + ' with no tabs yet. Tick the tabs they can open.';
         noteBad = false;
         var input = $id('accessEmailInput');
         if (input) input.value = '';
@@ -86,6 +108,35 @@ window.PlannerAccount = (function (global) {
         note = (res && res.message) || 'Could not add that person. Try again.';
         noteBad = true;
         toast('Could not add that person');
+      }
+      render();
+    }).catch(function () {
+      busy = false;
+      note = 'Could not reach the planner server. Try again.';
+      noteBad = true;
+      render();
+    });
+  }
+
+  function setTabs(email, tabs) {
+    if (busy || !email) return;
+    busy = true;
+    note = '';
+    noteBad = false;
+    render();
+    S.budgetApi.call('access-tabs', { email: email, tabs: tabs }).then(function (res) {
+      busy = false;
+      if (res && res.ok) {
+        people = res.people || people;
+        note = tabs.length
+          ? 'Saved tabs for ' + email + '.'
+          : 'Saved. ' + email + ' has no tabs now and cannot sign in.';
+        noteBad = false;
+        toast('Tab access saved');
+      } else {
+        note = (res && res.message) || 'Could not change tab access. Try again.';
+        noteBad = true;
+        toast('Could not change tab access');
       }
       render();
     }).catch(function () {
@@ -140,6 +191,20 @@ window.PlannerAccount = (function (global) {
     e.preventDefault();
     addPerson();
   }
+  function onChange(e) {
+    var t = e.target;
+    if (!t || !t.dataset || !t.dataset.tabpick) return;
+    var email = t.dataset.email || '';
+    var person = (people || []).filter(function (p) { return p.email === email; })[0];
+    if (!person) return;
+    var cur = Array.isArray(person.tabs) ? person.tabs.slice() : [];
+    var id = t.dataset.tabpick;
+    if (t.checked) { if (cur.indexOf(id) === -1) cur.push(id); }
+    else cur = cur.filter(function (x) { return x !== id; });
+    var order = TABS.map(function (x) { return x.id; });
+    cur.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    setTabs(email, cur);
+  }
 
   function init() {
     if (started) return;
@@ -150,6 +215,7 @@ window.PlannerAccount = (function (global) {
     loadAccess();
     document.addEventListener('click', onClick);
     document.addEventListener('submit', onSubmit);
+    document.addEventListener('change', onChange);
     if (global.PlannerUI && global.PlannerUI.registerRerender) global.PlannerUI.registerRerender(render);
   }
 
