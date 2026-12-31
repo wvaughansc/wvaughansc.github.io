@@ -1,4 +1,4 @@
-/* Will's Planner — worship, house and car, family, tasks, goals, habits. Needs app.js first. */
+/* Will's Planner — worship, house and car, family, tasks, habits. Needs app.js first. */
 (function () {
   'use strict';
 
@@ -196,19 +196,24 @@
       return ad < bd ? -1 : ad > bd ? 1 : 0;
     });
     var done = items.filter(function (x) { return x.done; });
+    var FL = window.PlannerFold;
+    function foldUl(listCls, key, id, arr, rowFn, noun) {
+      return '<ul class="' + listCls + (FL ? ' foldlist' + FL.cls(key) : '') + '"' + (FL ? FL.listAttrs(key, id) : '') + '>' + arr.map(rowFn).join('') + '</ul>' +
+        (FL ? FL.button(key, arr.length, id, noun) : '');
+    }
     var html = '';
     if (nt.length) {
-      html += '<p class="sublabel">From Notion <span>' + nt.length + '</span></p><ul class="tasklist">' + nt.map(notionRow).join('') + '</ul>';
+      html += '<p class="sublabel">From Notion <span>' + nt.length + '</span></p>' + foldUl('tasklist', 'tasks-notion', 'taskListNotion', nt, notionRow, 'tasks');
     }
     if (open.length) {
       if (nt.length) html += '<p class="sublabel">Your tasks</p>';
-      html += '<ul class="tasklist">' + open.map(taskRow).join('') + '</ul>';
+      html += foldUl('tasklist', 'tasks-open', 'taskListMine', open, taskRow, 'tasks');
     }
     if (!open.length && !nt.length) {
       html += '<div class="alldone">' + icon('check') + '<p>All clear. Nothing open right now.</p></div>';
     }
     if (done.length) {
-      html += '<p class="sublabel">Done <span>' + done.length + '</span></p><ul class="tasklist tasklist--done">' + done.map(taskRow).join('') + '</ul>';
+      html += '<p class="sublabel">Done <span>' + done.length + '</span></p>' + foldUl('tasklist tasklist--done', 'tasks-done', 'taskListDone', done, taskRow, 'tasks');
     }
     html += '<button type="button" class="addbtn addbtn--wide" data-action="add-task">' + icon('plus') + ' Add a task</button>';
     $id('tasksBody').innerHTML = html;
@@ -549,7 +554,7 @@
     refocus('.habcell[data-habit="' + habit + '"][data-date="' + ds + '"]');
   }
 
-  /* ---------- click delegation (worship, home, family, tasks, goals, habits) ---------- */
+  /* ---------- click delegation (worship, home, family, tasks, habits) ---------- */
   function onClick(e) {
     var t = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!t) return;
