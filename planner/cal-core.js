@@ -5,7 +5,7 @@ window.PlannerCal = (function () {
   'use strict';
 
   var PALETTE = ['#e58a7a', '#e69a63', '#d9b56b', '#8fc7a6', '#5cc08b', '#7ad6a6', '#7fb5d8', '#b79ae8'];
-  var SECTIONS = ['calendar', 'goals', 'budget', 'worship', 'home', 'family', 'tasks', 'habits'];
+  var SECTIONS = ['calendar', 'worship', 'home', 'family', 'tasks', 'habits', 'budget', 'goals'];
 
   function defaultCalendars() {
     return [
