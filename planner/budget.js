@@ -1,8 +1,8 @@
 /* Will's Planner — budget section: monthly categories, Plaid-linked accounts
    and spending. Data layer lives in store.js (budget + budgetApi). Bank access
    tokens never reach this file; it only talks to the budget-api function with
-   the private budget key saved on this device. Categories and merchant rules
-   are stored by budget-api in planner_budget_config (same key as the budget). */
+   the signed-in Supabase session (no budget key on the device). Categories and
+   merchant rules are stored by budget-api in planner_budget_config. */
 (function () {
   'use strict';
 
@@ -199,17 +199,11 @@
     return persist(patch, 'your categories').catch(function () {});
   }
 
-  /* ---------- render: no key yet ---------- */
+  /* ---------- render: signed out ---------- */
   function setupCard() {
     return '<div class="card budgetcard">' +
-      '<p class="budget__title">Set up the budget</p>' +
-      '<p class="budget__lead">A small budget for this page. Make categories with monthly amounts, then link your bank through Plaid to see spending by category. Plaid handles the bank login in its own window. This page never sees your bank password.</p>' +
-      '<label class="field"><span class="field__label">Budget key <em>private</em></span>' +
-        '<div class="keyrow"><input id="budgetKeyInput" class="field__input syncinput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste or make a private key">' +
-        '<button type="button" class="btn btn--ghost btn--sm" data-action="budget-make-key">Make a key</button></div>' +
-      '</label>' +
-      '<p class="budget__hint">Make a long key (20+ characters). Save it here, and add the same value in Supabase as the function secret <code>BUDGET_KEY</code>. The key stays on this device only and is never synced.</p>' +
-      '<div class="budget__row"><button type="button" class="btn btn--primary btn--sm" data-action="budget-save-key">Save key</button></div>' +
+      '<p class="budget__title">Sign in to see the budget</p>' +
+      '<p class="budget__lead">Sign in with your email on this device. Linked banks, balances, transactions, categories and merchant rules load after sign-in. No keys are typed here.</p>' +
     '</div>';
   }
 
@@ -217,22 +211,18 @@
     var missing = String(n.detail || '');
     var html = '<div class="card budgetcard">';
     if (n.code === 'unauthorized') {
-      html += '<p class="budget__title">Budget key</p>' +
-        '<p class="budget__lead">The budget server did not accept the key saved on this device. Enter the key again.</p>' +
-        '<div class="budget__row"><button type="button" class="btn btn--primary btn--sm" data-action="budget-change-key">Enter key again</button></div>';
+      html += '<p class="budget__title">Sign in again</p>' +
+        '<p class="budget__lead">Your sign-in ended on this device. Sign in again to see the budget.</p>' +
+        '<div class="budget__row"><button type="button" class="btn btn--primary btn--sm" data-action="budget-signin">Sign in again</button></div>';
     } else {
-      var needBudget = missing.indexOf('BUDGET_KEY') !== -1;
-      var needPlaid = missing.indexOf('PLAID_') !== -1 || !needBudget;
       html += '<p class="budget__title">Finish setup</p>' +
-        '<p class="budget__lead">The budget server is live, but it still needs its keys on Supabase. ' + esc(n.message || '') + '</p>' +
+        '<p class="budget__lead">The budget server is live, but it still needs its Plaid keys on Supabase. ' + esc(n.message || '') + '</p>' +
         '<ol class="bsetup">' +
-        (needBudget ? '<li>In Supabase: Project Settings &rarr; Edge Functions &rarr; Secrets. Add <code>BUDGET_KEY</code> with the same value as the budget key on this page.</li>' : '') +
-        (needPlaid ? '<li>Add your Plaid keys as function secrets: <code>PLAID_CLIENT_ID</code>, <code>PLAID_SECRET</code>, and <code>PLAID_ENV</code> (use <code>production</code>).</li>' +
-          '<li>In the Plaid dashboard: Developers &rarr; API &rarr; Allowed redirect URIs. Add <code>https://wvaughansc.github.io/planner/</code>.</li>' : '') +
+        '<li>Add your Plaid keys as function secrets: <code>PLAID_CLIENT_ID</code>, <code>PLAID_SECRET</code>, and <code>PLAID_ENV</code> (use <code>production</code>).</li>' +
+        '<li>In the Plaid dashboard: Developers &rarr; API &rarr; Allowed redirect URIs. Add <code>https://wvaughansc.github.io/planner/</code>.</li>' +
         '</ol>' +
         '<p class="budget__hint">Full steps are in <code>planner/BUDGET-SETUP.md</code>.</p>' +
-        '<div class="budget__row"><button type="button" class="btn btn--primary btn--sm" data-action="budget-check">Check again</button>' +
-        '<button type="button" class="btn btn--ghost btn--sm" data-action="budget-change-key">Change key</button></div>';
+        '<div class="budget__row"><button type="button" class="btn btn--primary btn--sm" data-action="budget-check">Check again</button></div>';
     }
     html += '</div>';
     return html;
@@ -293,7 +283,6 @@
     if (busyLine) html += '<p class="budget__note">' + esc(busyLine) + '</p>';
     html += '<div class="budget__row">' +
       '<button type="button" class="btn btn--primary btn--sm" data-action="budget-link"' + (busy ? ' disabled' : '') + '>' + icon('plus') + ' ' + (items.length ? 'Link another bank' : 'Link a bank account') + '</button>' +
-      '<button type="button" class="btn btn--ghost btn--sm" data-action="budget-forget"' + (busy ? ' disabled' : '') + '>Forget key on this device</button>' +
       '</div></div>';
     return html;
   }
@@ -596,51 +585,12 @@
     if (k) persist({ rules: rs }, 'the merchant rule').then(function (ok) { if (!ok) renderBudget(); });
   }
 
-  /* ---------- key actions ---------- */
-  function makeKey() {
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-    var buf = new Uint8Array(36);
-    var out = '';
-    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
-    else { for (var i = 0; i < buf.length; i++) buf[i] = Math.floor(Math.random() * 256); }
-    for (var j = 0; j < buf.length; j++) out += chars.charAt(buf[j] % chars.length);
-    var inp = $id('budgetKeyInput');
-    if (inp) { inp.value = out; inp.type = 'text'; }
-    toast('Key made. Copy it, then save it here and on the server.');
-  }
-  function saveKey() {
-    var inp = $id('budgetKeyInput');
-    var k = inp ? inp.value.trim() : '';
-    if (k.length < 20) { toast('Use a key of at least 20 characters'); return; }
-    S.budgetApi.setKey(k);
-    note = null;
-    clearCache();
-    busy = 'check';
-    renderBudget();
-    loadData(false).then(function (ok) {
-      busy = '';
-      if (ok) toast('Budget key saved');
-      else renderBudget();
-    });
-  }
-  function forgetKey() {
-    if (!window.confirm('Forget the budget key and saved bank data on this device? Linked banks stay linked on the server.')) return;
-    S.budgetApi.setKey('');
-    clearCache();
-    note = null;
-    busy = '';
-    renderBudget();
-    toast('Budget key removed from this device');
-  }
-
   /* ---------- events ---------- */
   function onClick(e) {
     var t = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!t) return;
     var a = t.dataset.action;
-    if (a === 'budget-make-key') makeKey();
-    else if (a === 'budget-save-key') saveKey();
-    else if (a === 'budget-change-key') { S.budgetApi.setKey(''); note = null; busy = ''; clearCache(); renderBudget(); }
+    if (a === 'budget-signin') { if (window.PlannerAuth) window.PlannerAuth.lost(); }
     else if (a === 'budget-check') {
       busy = 'check';
       note = null;
@@ -666,7 +616,6 @@
       });
     }
     else if (a === 'budget-older') { showOlder = !showOlder; renderBudget(); }
-    else if (a === 'budget-forget') forgetKey();
     else if (a === 'cat-add') addCat();
     else if (a === 'cat-remove') removeCat(t.dataset.id);
     else if (a === 'cat-pick-color') { pickColorFor = pickColorFor === t.dataset.id ? '' : t.dataset.id; renderBudget(); }
