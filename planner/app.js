@@ -574,40 +574,20 @@
     var el = $id('syncCard');
     if (!el) return;
     var m = S.sync.status();
-    var html;
-    if (!m.code) {
-      html = '<div class="feedbar__head"><p class="feedbar__title">Sync between devices</p></div>' +
-        '<p class="syncnote">Your own items are saved on this device only. Turn on sync to keep them the same on your phone and computer.</p>' +
-        '<div class="syncrow"><button type="button" class="btn btn--primary btn--sm" data-action="sync-create">Turn on sync</button></div>' +
-        '<div class="syncjoin"><input id="syncCodeInput" class="field__input syncinput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Or paste the sync code from your other device" aria-label="Sync code from your other device">' +
-        '<button type="button" class="btn btn--ghost btn--sm" data-action="sync-connect">Connect</button></div>';
-    } else {
-      var note, warn = '';
-      if (m.state === 'saving') note = 'Saving\u2026';
-      else if (m.state === 'ok') note = 'Synced' + (m.at ? ' \u00b7 ' + fmtAgoMs(m.at) : '');
-      else if (m.state === 'offline') { note = 'Sync is not reachable. Your changes stay on this device and will sync later.'; warn = ' is-warn'; }
-      else { note = 'Sync had a problem. Your changes stay on this device.'; warn = ' is-warn'; }
-      html = '<div class="feedbar__head"><p class="feedbar__title">Sync between devices</p>' +
-          '<button type="button" class="iconbtn iconbtn--sm" data-action="sync-now" aria-label="Sync now" title="Sync now">' + icon('refresh') + '</button></div>' +
-        '<p class="syncnote">On. Enter this code on your other devices. Keep it private.</p>' +
-        '<div class="synccode"><input id="syncCodeValue" class="field__input syncinput syncinput--code" type="text" readonly value="' + esc(m.code) + '" aria-label="Sync code" onfocus="this.select()">' +
-        '<button type="button" class="btn btn--ghost btn--sm" data-action="sync-copy">Copy</button></div>' +
-        '<p class="syncstate' + (warn || (m.state === 'ok' ? ' is-on' : '')) + '" role="status">' + esc(note) + '</p>' +
-        '<div class="syncrow"><button type="button" class="btn btn--ghost btn--sm" data-action="sync-off">Turn off sync</button></div>';
+    if (!m.on) {
+      el.innerHTML = '<div class="feedbar__head"><p class="feedbar__title">Sync between devices</p></div>' +
+        '<p class="syncnote">Sign in to keep your own items the same on your phone and computer.</p>';
+      return;
     }
-    el.innerHTML = html;
-  }
-
-  function fallbackCopy(text) {
-    var el = $id('syncCodeValue');
-    if (!el) return false;
-    try { el.focus(); el.select(); el.setSelectionRange(0, text.length); return document.execCommand('copy'); } catch (e) { return false; }
-  }
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
-    }
-    return Promise.resolve(fallbackCopy(text));
+    var note, warn = '';
+    if (m.state === 'saving') note = 'Saving\u2026';
+    else if (m.state === 'ok') note = 'On' + (m.at ? ' \u00b7 synced ' + fmtAgoMs(m.at) : '');
+    else if (m.state === 'offline') { note = 'Sync is not reachable. Your changes stay on this device and will sync later.'; warn = ' is-warn'; }
+    else { note = 'Sync had a problem. Your changes stay on this device.'; warn = ' is-warn'; }
+    el.innerHTML = '<div class="feedbar__head"><p class="feedbar__title">Sync between devices</p>' +
+        '<button type="button" class="iconbtn iconbtn--sm" data-action="sync-now" aria-label="Sync now" title="Sync now">' + icon('refresh') + '</button></div>' +
+      '<p class="syncnote">On. Your own items stay the same on every device where you sign in.</p>' +
+      '<p class="syncstate' + (warn || (m.state === 'ok' ? ' is-on' : '')) + '" role="status">' + esc(note) + '</p>';
   }
 
   /* Re-render everything after the feed arrives, unless Will is typing. */
@@ -649,31 +629,6 @@
       S.feed.refresh().then(function (ok) { toast(ok ? 'Live data updated' : 'Could not reach the feed. Showing saved data.'); });
     }
     else if (a === 'date-night-plan') planDateNight();
-    else if (a === 'sync-create') {
-      S.sync.create().then(function (ok) {
-        renderSync();
-        toast(ok ? 'Sync is on' : 'Could not reach sync. Check your connection and try again.');
-      });
-    }
-    else if (a === 'sync-connect') {
-      var inp = $id('syncCodeInput');
-      var code = S.sync.normalizeCode(inp ? inp.value : '');
-      if (code.length < 16) { toast('Enter the full sync code'); return; }
-      S.sync.connect(code).then(function (ok) {
-        renderSync();
-        toast(ok ? 'Connected. Your items are now shared.' : 'Could not connect. Check the code and try again.');
-      });
-    }
-    else if (a === 'sync-copy') {
-      copyText(S.sync.status().code).then(function (done) { toast(done ? 'Sync code copied' : 'Select the code and copy it'); });
-    }
-    else if (a === 'sync-off') {
-      if (window.confirm('Turn off sync on this device? Your items stay on this device, but they stop sharing with your other devices.')) {
-        S.sync.disconnect();
-        renderSync();
-        toast('Sync is off on this device');
-      }
-    }
     else if (a === 'sync-now') {
       S.sync.now().then(function (ok) { renderSync(); toast(ok ? 'Synced' : 'Sync is not reachable right now.'); });
     }
@@ -706,7 +661,7 @@
     S.sync.onUpdate(onFeedUpdate);
     /* Cached feed data is already applied. Ask for fresh data now. */
     S.feed.refresh();
-    /* If this device already has a sync code, pull the shared copy. */
+    /* Signed in: pull the shared planner copy now. */
     S.sync.start();
   }
 
