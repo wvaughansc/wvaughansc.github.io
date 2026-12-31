@@ -296,3 +296,6 @@ body.is-layout-editing .calbar { pointer-events: none; }
 .tabpick:has(input:checked) { color: var(--ink); }
 .tabpicks--new { margin: 8px 0 2px; }
 .accessadd { flex-wrap: wrap; }
+
+/* Keep the Edit layout button last in the header links. */
+.topnav__links .topnav__edit { order: 9; }

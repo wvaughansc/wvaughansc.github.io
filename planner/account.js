@@ -85,14 +85,14 @@ window.PlannerAccount = (function (global) {
       render();
       return;
     }
-    busy = true;
-    note = '';
-    noteBad = false;
-    render();
     var newTabs = TABS.map(function (t) { return t.id; }).filter(function (id) {
       var box = $id('newtab-' + id);
       return !!(box && box.checked);
     });
+    busy = true;
+    note = '';
+    noteBad = false;
+    render();
     S.budgetApi.call('access-add', { email: email, tabs: newTabs }).then(function (res) {
       busy = false;
       if (res && res.ok) {
