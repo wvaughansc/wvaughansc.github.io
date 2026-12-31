@@ -16,8 +16,9 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=3">
 <link rel="stylesheet" href="styles-2.css?v=3">
-<link rel="stylesheet" href="dark.css?v=4">
+<link rel="stylesheet" href="dark.css?v=5">
 <link rel="stylesheet" href="budget.css?v=1">
+<link rel="stylesheet" href="layout.css?v=1">
 </head>
 <body id="top">
 
@@ -39,6 +40,11 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
     <symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.8"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></symbol>
     <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 10.5h17M15 14.5h5.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.3 5.6 12 5.6 21.2 12 21.2 12 17.7 18.4 12 18.4 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2.8 12S6.3 5.6 12 5.6c1.6 0 3 .4 4.3 1M21.2 12s-3.5 6.4-9.2 6.4c-1.6 0-3-.4-4.3-1"/><path d="M4.5 4.5l15 15"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
   </defs>
 </svg>
 
@@ -76,6 +82,7 @@
       <a class="topnav__link" href="#tasks"><svg aria-hidden="true"><use href="#i-check-sq"/></svg>Tasks</a>
       <a class="topnav__link" href="#habits"><svg aria-hidden="true"><use href="#i-drop"/></svg>Habits</a>
       <a class="topnav__link" href="#budget"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Budget</a>
+      <button type="button" class="topnav__link topnav__edit" data-action="layout-edit" aria-pressed="false"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Edit layout</span></button>
     </div>
   </div>
 </nav>
@@ -83,6 +90,7 @@
 <main class="wrap">
 
   <div class="feedbar" id="feedBar" aria-live="polite"></div>
+  <div class="layoutbar" id="layoutBar" hidden></div>
 
   <!-- Goals -->
   <section class="section section--goals" id="goals" aria-labelledby="h-goals">
@@ -128,13 +136,14 @@
           </div>
         </div>
         <div class="calgrid" id="calGrid" role="group" aria-label="Month grid"></div>
+        <div class="calfoot"><button type="button" class="addbtn addbtn--sm" data-action="cals-open"><svg aria-hidden="true"><use href="#i-cal"/></svg> Calendars</button></div>
       </div>
       <div class="agenda" id="calAgenda" aria-live="polite"></div>
     </div>
   </section>
 
   <!-- 2. Worship -->
-  <section class="section section--worship" id="worship" aria-labelledby="h-worship">
+  <section class="section section--worship is-half" id="worship" aria-labelledby="h-worship">
     <header class="sechead">
       <div>
         <p class="kicker">Sundays ahead</p>
@@ -145,7 +154,7 @@
   </section>
 
   <!-- 3. House and car -->
-  <section class="section section--home" id="home" aria-labelledby="h-home">
+  <section class="section section--home is-half" id="home" aria-labelledby="h-home">
     <header class="sechead">
       <div>
         <p class="kicker">Keep the house and cars running</p>
@@ -156,7 +165,7 @@
   </section>
 
   <!-- 4. Family -->
-  <section class="section section--family" id="family" aria-labelledby="h-family">
+  <section class="section section--family is-half" id="family" aria-labelledby="h-family">
     <header class="sechead">
       <div>
         <p class="kicker">School, play and people</p>
@@ -168,7 +177,7 @@
   </section>
 
   <!-- 5. Tasks -->
-  <section class="section section--tasks" id="tasks" aria-labelledby="h-tasks">
+  <section class="section section--tasks is-half" id="tasks" aria-labelledby="h-tasks">
     <header class="sechead">
       <div>
         <p class="kicker">Open items due soon</p>
@@ -189,6 +198,8 @@
     <div id="habitsBody"></div>
   </section>
 
+  <div class="laytray" id="layoutTray" hidden></div>
+
   <div class="synccard" id="syncCard" aria-live="polite"></div>
 
   <footer class="footer">
@@ -196,6 +207,7 @@
       <svg viewBox="0 0 32 32" fill="none"><path d="M6 18a10 10 0 0 1 20 0" stroke="#7ad6a6" stroke-width="2" stroke-linecap="round"/><path d="M3 23c3-2 5.5-2 8 0s5 2 8 0 5-2 8 0" stroke="#3f9e72" stroke-width="2" stroke-linecap="round"/></svg>
     </p>
     <p>Made for Will Vaughan &middot; Grace Church, Greer</p>
+    <p class="footer__edit"><button type="button" class="footlink" data-action="layout-edit" aria-pressed="false"><svg aria-hidden="true"><use href="#i-sliders"/></svg> Edit layout</button></p>
     <p class="footer__fine">Your own items stay on this device. Turn on sync to share them with your other devices. Live data comes from Google Calendar, Notion and Planning Center. Bank data comes from Plaid and stays on your own budget server.</p>
   </footer>
 </main>
@@ -239,7 +251,7 @@
     </label>
 
     <fieldset class="field field--areas">
-      <legend class="field__label">Area</legend>
+      <legend class="field__label">Calendar</legend>
       <div class="areapick" id="evAreas"></div>
     </fieldset>
 
@@ -254,13 +266,39 @@
   </form>
 </dialog>
 
+<!-- Calendars dialog: add, remove, show or hide calendars -->
+<dialog class="sheet" id="calDialog" aria-labelledby="calDlgTitle">
+  <form id="calForm" novalidate autocomplete="off">
+    <header class="sheet__head">
+      <h3 class="sheet__title" id="calDlgTitle">Calendars</h3>
+      <button type="button" class="iconbtn iconbtn--sm" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <p class="calsub">Choose which calendars show on this planner. Add your own for events you track here.</p>
+    <ul class="callist" id="calList"></ul>
+    <p class="calnote">Google Calendar comes from your live feed. To add or remove a Google calendar there, change <code>GCAL_ICS_URLS</code> in the GitHub secrets for worship-scheduler.</p>
+    <div class="field">
+      <label class="field__label" for="calName">Add a calendar</label>
+      <div class="caladd">
+        <input id="calName" class="field__input" type="text" maxlength="40" placeholder="e.g. Kids, Work, Church" enterkeyhint="done">
+        <button type="submit" class="btn btn--primary btn--sm">Add</button>
+      </div>
+      <div class="colorpick" id="calColors" role="radiogroup" aria-label="Calendar color"></div>
+    </div>
+    <div class="sheet__actions">
+      <span class="grow"></span>
+      <button type="button" class="btn btn--ghost btn--sm" data-close>Done</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">This planner needs JavaScript to show and save your plans.</p></noscript>
 
-<script src="store.js?v=5"></script>
-<script src="app.js?v=4"></script>
+<script src="store.js?v=6"></script>
+<script src="app.js?v=5"></script>
 <script src="app-2.js?v=4"></script>
 <script src="budget.js?v=1"></script>
+<script src="layout.js?v=1"></script>
 </body>
 </html>

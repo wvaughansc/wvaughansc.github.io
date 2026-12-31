@@ -353,21 +353,18 @@ body::before {
 .dn__plan { width: 100%; justify-content: center; min-height: 48px; font-size: 15px; }
 
 /* =========================================================
-   DESKTOP GRID (page order: live data, calendar, goals, budget,
-   worship + tasks, home + family, habits, sync, footer)
+   DESKTOP GRID — sections flow in page order (layout.js moves them),
+   so the editable layout works the same on phone and computer.
+   Full-width: calendar, goals, budget, habits. Half width pairs:
+   worship, home, family, tasks (class is-half).
    ========================================================= */
 @media (min-width: 1000px) {
-  .feedbar { grid-column: 1 / -1; grid-row: 1; margin-bottom: 2px; }
-  .section--cal { grid-row: 2; }
-  .section--goals { grid-column: 1 / -1; grid-row: 3; }
-  .section--budget { grid-column: 1 / -1; grid-row: 4; }
-  .section--worship { grid-row: 5; }
-  .section--tasks { grid-row: 5; }
-  .section--home { grid-row: 6; }
-  .section--family { grid-row: 6; }
-  .section--habits { grid-row: 7; }
-  .synccard { grid-column: 1 / -1; grid-row: 8; margin-bottom: 2px; }
-  .footer { grid-row: 9; }
+  .feedbar { grid-column: 1 / -1; grid-row: auto; margin-bottom: 2px; }
+  .layoutbar, .laytray { grid-column: 1 / -1; grid-row: auto; }
+  .wrap > .section { grid-column: 1 / -1; grid-row: auto; }
+  .wrap > .section.is-half { grid-column: span 6; }
+  .synccard { grid-column: 1 / -1; grid-row: auto; margin-bottom: 2px; }
+  .footer { grid-column: 1 / -1; grid-row: auto; }
 }
 
 /* =========================================================
