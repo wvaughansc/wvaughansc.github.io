@@ -280,7 +280,9 @@
       '</div>';
 
     if (evs.length) {
-      html += '<ul class="evlist">' + evs.map(function (e) {
+      var FL = window.PlannerFold;
+      var akey = 'agenda-' + cal.sel;
+      html += '<ul class="evlist' + (FL ? ' foldlist' + FL.cls(akey) : '') + '"' + (FL ? FL.listAttrs(akey, 'agendaList') : '') + '>' + evs.map(function (e) {
         var color = evColor(e);
         return '<li><button type="button" class="ev" data-action="ev-open" data-id="' + esc(e.id) + '" style="--c:' + color + '" aria-label="' + (e.source === 'local' ? 'Edit ' : 'See details: ') + esc(e.title) + '">' +
           '<span class="ev__time">' + (e.time ? fmtTime(e.time) : 'All day') + '</span>' +
@@ -289,6 +291,7 @@
           '<span class="ev__area">' + esc(evCalName(e)) + '</span>' +
           '</button></li>';
       }).join('') + '</ul>';
+      if (FL) html += FL.button(akey, evs.length, 'agendaList', 'events');
     } else {
       html += '<div class="agenda__empty">' +
         '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none"><circle cx="20" cy="25" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M20 6v4M8.5 11.5l2.8 2.8M31.5 11.5l-2.8 2.8M4 25h4M32 25h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 35c4-2.4 8-2.4 13 0s10 2.4 14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
