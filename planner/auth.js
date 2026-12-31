@@ -334,6 +334,8 @@ window.PlannerAuth = (function (global) {
     try { global.localStorage.removeItem(OLD_KEY_STORE); } catch (e) { /* ignore */ }
     bindSignin();
     handleLinkTokens();
+    /* Tapping the email link in a tab that already has the planner open changes only the hash. */
+    if (global.addEventListener) global.addEventListener('hashchange', function () { handleLinkTokens(); });
   }
 
   if (typeof document !== 'undefined') {
