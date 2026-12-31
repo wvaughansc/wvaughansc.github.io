@@ -83,9 +83,9 @@ window.PlannerHub = (function () {
       if (x.done || (live && x.demo)) return;
       open.push({ due: U.isDate(x.due) ? x.due : '' });
     });
-    var soon = open.filter(function (x) { return x.due && diffDays(x.due) <= 3; }).length;
-    var late = open.filter(function (x) { return x.due && diffDays(x.due) < 0; }).length;
-    return { open: open.length, soon: soon, late: late };
+    var due = open.filter(function (x) { return x.due && x.due <= today; });
+    var late = due.filter(function (x) { return x.due < today; }).length;
+    return { due: due.length, today: due.length - late, late: late };
   }
 
   function worshipCounts() {
@@ -178,8 +178,8 @@ window.PlannerHub = (function () {
     }
     if (can('tasks')) {
       var t = taskCounts();
-      var tsub = t.open ? (t.late ? t.late + ' overdue \u00b7 ' : '') + t.soon + ' due in 3 days' : 'All clear';
-      html += card('tasks', 'check-sq', String(t.open), t.open === 1 ? 'Open task' : 'Open tasks', tsub, t.late ? 'is-warn' : '');
+      var tsub = t.due ? (t.late ? t.late + ' overdue \u00b7 ' : '') + t.today + ' due today' : 'Nothing due today';
+      html += card('tasks', 'check-sq', String(t.due), t.due === 1 ? 'Task due today or late' : 'Tasks due today or late', tsub, t.late ? 'is-warn' : '');
     }
     if (can('budget')) html += '<span id="hubBudgetSlot" class="hubcardwrap"></span>';
     if (can('worship')) {
