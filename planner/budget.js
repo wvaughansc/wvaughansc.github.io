@@ -326,12 +326,17 @@
     }
     var cur = list.filter(function (t) { return String(t.date || '').slice(0, 7) === mk; });
     var old = list.filter(function (t) { return String(t.date || '').slice(0, 7) !== mk; });
+    var FL = window.PlannerFold;
+    function foldUl(key, id, arr, noun) {
+      return '<ul class="btxlist' + (FL ? ' foldlist' + FL.cls(key) : '') + '"' + (FL ? FL.listAttrs(key, id) : '') + '>' + arr.map(row).join('') + '</ul>' +
+        (FL ? FL.button(key, arr.length, id, noun) : '');
+    }
     var html = '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Transactions</p><span class="pill">' + esc(monthLabel(mk)) + '</span></div>';
-    if (cur.length) html += '<ul class="btxlist">' + cur.map(row).join('') + '</ul>';
+    if (cur.length) html += foldUl('budget-tx', 'txList', cur, 'transactions');
     else html += '<p class="empty empty--sm">No spending this month yet.</p>';
     if (old.length) {
       if (showOlder) {
-        html += '<p class="sublabel">Earlier <span>' + old.length + '</span></p><ul class="btxlist">' + old.slice(0, 80).map(row).join('') + '</ul>' +
+        html += '<p class="sublabel">Earlier <span>' + old.length + '</span></p>' + foldUl('budget-old', 'txOldList', old, 'earlier transactions') +
           '<button type="button" class="addbtn addbtn--sm" data-action="budget-older">Show fewer</button>';
       } else {
         html += '<button type="button" class="addbtn addbtn--sm" data-action="budget-older">Show earlier transactions (' + old.length + ')</button>';
