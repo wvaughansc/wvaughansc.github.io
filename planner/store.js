@@ -3,7 +3,6 @@ window.PlannerStore = (function (global) {
 
   var KEY = 'wvPlanner.v1';
   var FEED_CACHE_KEY = 'wvPlanner.feed.v1';
-  var SYNC_KEY = 'wvPlanner.sync.v1';
   var DAY = 86400000;
   var TOMB_KEEP = 21 * DAY;
   var COLLS = ['events', 'worship', 'home', 'family', 'tasks', 'goals', 'budget', 'txcat', 'calendars', 'layout'];
@@ -11,8 +10,7 @@ window.PlannerStore = (function (global) {
   var RPC_BASE = 'https://kbxpguoqmksmeegyazzy.supabase.co/rest/v1/rpc/';
   var FEED = {
     url: RPC_BASE + 'planner_feed_read',
-    anon: 'sb_publishable_fo5chxqgCQiBN1nZYuQhlQ__2EO2YLb',
-    key: '8f0d2319ad94e6ed5c28dfe919e96e83'
+    anon: 'sb_publishable_fo5chxqgCQiBN1nZYuQhlQ__2EO2YLb' /* public config */
   };
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -402,12 +400,18 @@ window.PlannerStore = (function (global) {
     try { localStorage.setItem(FEED_CACHE_KEY, JSON.stringify({ rows: rows, savedAt: Date.now() })); } catch (e) { /* ignore */ }
   }
   function refreshFeed() {
-    return fetch(FEED.url, {
-      method: 'POST',
-      headers: { 'apikey': FEED.anon, 'Authorization': 'Bearer ' + FEED.anon, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_key: FEED.key }),
-      cache: 'no-store'
+    var auth = global.PlannerAuth;
+    if (!auth || !auth.isSignedIn()) return Promise.resolve(false);
+    return auth.apiToken().then(function (token) {
+      if (!token) throw new Error('signed out');
+      return fetch(FEED.url, {
+        method: 'POST',
+        headers: { 'apikey': FEED.anon, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: '{}',
+        cache: 'no-store'
+      });
     }).then(function (res) {
+      if (res.status === 401) { if (auth.isSignedIn()) auth.lost(); throw new Error('feed ' + res.status); }
       if (!res.ok) throw new Error('feed ' + res.status);
       return res.json();
     }).then(function (data) {
@@ -494,56 +498,36 @@ window.PlannerStore = (function (global) {
     }
   };
 
-  var SYNC_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  var syncMeta = { code: '', rev: 0, at: 0, state: 'off' };
+  /* Sync is tied to the signed-in account: every device that signs in shares
+     the same planner copy. No sync code is typed or shown. */
+  var syncMeta = { on: false, rev: 0, at: 0, state: 'off' };
   var syncChain = Promise.resolve();
   var pushTimer = null;
   var retryTimer = null;
 
   function loadSyncMeta() {
-    try {
-      var raw = localStorage.getItem(SYNC_KEY);
-      if (!raw) return;
-      var obj = JSON.parse(raw);
-      if (obj && typeof obj.code === 'string' && normalizeCode(obj.code).length >= 16) {
-        syncMeta.code = normalizeCode(obj.code);
-        syncMeta.rev = num(obj.rev);
-        syncMeta.at = num(obj.at);
-        syncMeta.state = 'ok';
-      }
-    } catch (e) { /* ignore */ }
-  }
-  function saveSyncMeta() {
-    try { localStorage.setItem(SYNC_KEY, JSON.stringify({ code: syncMeta.code, rev: syncMeta.rev, at: syncMeta.at })); } catch (e) { /* ignore */ }
+    syncMeta.on = !!(global.PlannerAuth && global.PlannerAuth.isSignedIn());
+    syncMeta.state = syncMeta.on ? 'ok' : 'off';
   }
   function setSyncState(patch) {
     Object.assign(syncMeta, patch);
-    saveSyncMeta();
     syncWatchers.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
-  }
-  function normalizeCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
-  function prettyCode(raw) {
-    var c = normalizeCode(raw), out = [];
-    for (var i = 0; i < c.length; i += 5) out.push(c.slice(i, i + 5));
-    return out.join('-');
-  }
-  function makeCode() {
-    var buf = new Uint8Array(20);
-    var out = '';
-    if (global.crypto && global.crypto.getRandomValues) global.crypto.getRandomValues(buf);
-    else { for (var j = 0; j < buf.length; j++) buf[j] = Math.floor(Math.random() * 256); }
-    for (var i = 0; i < buf.length; i++) out += SYNC_ALPHABET.charAt(buf[i] % SYNC_ALPHABET.length);
-    return prettyCode(out);
   }
 
   function sbRpc(name, body) {
-    return fetch(RPC_BASE + name, {
-      method: 'POST',
-      headers: { 'apikey': FEED.anon, 'Authorization': 'Bearer ' + FEED.anon, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-      keepalive: true
+    var auth = global.PlannerAuth;
+    if (!auth || !auth.isSignedIn()) return Promise.reject(new Error('signed out'));
+    return auth.apiToken().then(function (token) {
+      if (!token) throw new Error('signed out');
+      return fetch(RPC_BASE + name, {
+        method: 'POST',
+        headers: { 'apikey': FEED.anon, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+        cache: 'no-store',
+        keepalive: true
+      });
     }).then(function (res) {
+      if (res.status === 401) { if (auth.isSignedIn()) auth.lost(); throw new Error('sync 401'); }
       if (!res.ok) throw new Error('sync ' + res.status);
       return res.json();
     });
@@ -615,13 +599,16 @@ window.PlannerStore = (function (global) {
   }
 
   function runSyncOnce() {
-    if (!syncMeta.code) return Promise.resolve(true);
+    if (!syncMeta.on) return Promise.resolve(true);
     setSyncState({ state: 'saving' });
-    return sbRpc('planner_sync_read', { p_key: syncMeta.code }).then(function (res) {
-      if (res === null) throw new Error('sync refused');
+    return sbRpc('planner_sync_read', {}).then(function (res) {
+      if (res === null) {
+        if (global.PlannerAuth && global.PlannerAuth.lost) global.PlannerAuth.lost();
+        return false;
+      }
       var local = docFromState();
       if (!res || !res.found) {
-        return sbRpc('planner_sync_write', { p_key: syncMeta.code, p_data: local, p_rev: null }).then(function (w) {
+        return sbRpc('planner_sync_write', { p_data: local, p_rev: null }).then(function (w) {
           if (!w || !w.ok) throw new Error('sync write');
           applyDoc(local);
           setSyncState({ rev: num(w.rev), at: Date.now(), state: 'ok' });
@@ -634,7 +621,7 @@ window.PlannerStore = (function (global) {
         setSyncState({ rev: num(res.rev), at: Date.now(), state: 'ok' });
         return true;
       }
-      return sbRpc('planner_sync_write', { p_key: syncMeta.code, p_data: merged, p_rev: num(res.rev) }).then(function (w) {
+      return sbRpc('planner_sync_write', { p_data: merged, p_rev: num(res.rev) }).then(function (w) {
         if (w && w.ok) {
           applyDoc(merged);
           setSyncState({ rev: num(w.rev), at: Date.now(), state: 'ok' });
@@ -646,7 +633,7 @@ window.PlannerStore = (function (global) {
     }).catch(function () {
       setSyncState({ state: 'offline' });
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(function () { if (syncMeta.code) runSync(); }, 20000);
+      retryTimer = setTimeout(function () { if (syncMeta.on) runSync(); }, 20000);
       return false;
     });
   }
@@ -657,70 +644,45 @@ window.PlannerStore = (function (global) {
     return syncChain;
   }
   function schedulePush() {
-    if (!syncMeta.code) return;
+    if (!syncMeta.on) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function () { runSync(); }, 900);
   }
 
   var sync = {
-    normalizeCode: normalizeCode,
-    status: function () { return { code: prettyCode(syncMeta.code), raw: syncMeta.code, rev: syncMeta.rev, at: syncMeta.at, state: syncMeta.code ? syncMeta.state : 'off' }; },
-    create: function () {
-      var code = normalizeCode(makeCode());
-      syncMeta.code = code;
-      syncMeta.rev = 0;
-      syncMeta.at = 0;
-      saveSyncMeta();
-      return runSync();
-    },
-    connect: function (raw) {
-      var code = normalizeCode(raw);
-      if (code.length < 16) return Promise.resolve(false);
-      return sbRpc('planner_sync_read', { p_key: code }).then(function (res) {
-        if (!res || !res.found) return false;
-        syncMeta.code = code;
-        syncMeta.rev = 0;
-        syncMeta.at = 0;
-        saveSyncMeta();
-        return runSync();
-      }).catch(function () { return false; });
-    },
-    disconnect: function () {
-      clearTimeout(pushTimer);
-      clearTimeout(retryTimer);
-      syncMeta.code = '';
-      syncMeta.rev = 0;
-      syncMeta.at = 0;
-      syncMeta.state = 'off';
-      try { localStorage.removeItem(SYNC_KEY); } catch (e) { /* ignore */ }
-      syncWatchers.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
-    },
-    now: function () { return syncMeta.code ? runSync() : Promise.resolve(false); },
+    status: function () { return { on: syncMeta.on, rev: syncMeta.rev, at: syncMeta.at, state: syncMeta.on ? syncMeta.state : 'off' }; },
+    now: function () { return syncMeta.on ? runSync() : Promise.resolve(false); },
     onUpdate: function (fn) { if (typeof fn === 'function') syncWatchers.push(fn); },
-    start: function () { if (syncMeta.code) { setTimeout(function () { runSync(); }, 400); } }
+    start: function () { if (syncMeta.on) { setTimeout(function () { runSync(); }, 400); } }
   };
 
   var BUDGET_API_URL = 'https://kbxpguoqmksmeegyazzy.supabase.co/functions/v1/budget-api';
-  var BUDGET_KEY_STORE = 'wvPlanner.budget.key.v1';
   var BUDGET_DATA_KEY = 'wvPlanner.budget.data.v1';
-  var budgetKey = '';
-  try { budgetKey = localStorage.getItem(BUDGET_KEY_STORE) || ''; } catch (e) { budgetKey = ''; }
 
   function callBudget(action, body) {
-    if (!budgetKey) return Promise.resolve({ ok: false, code: 'no_key', message: 'Add your budget key first.' });
-    return fetch(BUDGET_API_URL, {
-      method: 'POST',
-      headers: {
-        'apikey': FEED.anon,
-        'Authorization': 'Bearer ' + FEED.anon,
-        'Content-Type': 'application/json',
-        'x-budget-key': budgetKey
-      },
-      body: JSON.stringify(Object.assign({ action: action }, body || {})),
-      cache: 'no-store'
-    }).then(function (res) {
-      return res.json().catch(function () {
-        return { ok: false, code: 'server', message: 'The budget server gave an odd answer. (' + res.status + ')' };
+    var auth = global.PlannerAuth;
+    if (!auth || !auth.isSignedIn()) return Promise.resolve({ ok: false, code: 'unauthorized', message: 'Sign in to use the budget.' });
+    return auth.apiToken().then(function (token) {
+      if (!token) return { ok: false, code: 'unauthorized', message: 'Sign in to use the budget.' };
+      return fetch(BUDGET_API_URL, {
+        method: 'POST',
+        headers: {
+          'apikey': FEED.anon,
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(Object.assign({ action: action }, body || {})),
+        cache: 'no-store'
+      }).then(function (res) {
+        return res.json().catch(function () {
+          return { ok: false, code: 'server', message: 'The budget server gave an odd answer. (' + res.status + ')' };
+        }).then(function (out) {
+          if (res.status === 401) {
+            if (auth.isSignedIn()) auth.lost();
+            return { ok: false, code: 'unauthorized', message: (out && out.message) || 'Sign in again.' };
+          }
+          return out;
+        });
       });
     }).catch(function () {
       return { ok: false, code: 'network', message: 'Could not reach the budget server.' };
@@ -765,14 +727,7 @@ window.PlannerStore = (function (global) {
   };
 
   var budgetApi = {
-    hasKey: function () { return !!budgetKey; },
-    setKey: function (k) {
-      budgetKey = String(k == null ? '' : k).trim();
-      try {
-        if (budgetKey) localStorage.setItem(BUDGET_KEY_STORE, budgetKey);
-        else localStorage.removeItem(BUDGET_KEY_STORE);
-      } catch (e) { /* ignore */ }
-    },
+    hasKey: function () { return !!(global.PlannerAuth && global.PlannerAuth.isSignedIn()); },
     call: callBudget,
     dataKey: BUDGET_DATA_KEY
   };
@@ -781,9 +736,9 @@ window.PlannerStore = (function (global) {
   loadSyncMeta();
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden' && syncMeta.code && pushTimer) runSync();
+      if (document.visibilityState === 'hidden' && syncMeta.on && pushTimer) runSync();
     });
-    if (global.addEventListener) global.addEventListener('pagehide', function () { if (syncMeta.code && pushTimer) runSync(); });
+    if (global.addEventListener) global.addEventListener('pagehide', function () { if (syncMeta.on && pushTimer) runSync(); });
   }
 
   return {
