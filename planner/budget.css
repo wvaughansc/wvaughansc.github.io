@@ -95,6 +95,63 @@
 .bcat__meta b { color: var(--ink-2); font-weight: 600; }
 .bcat.is-over .bcat__meta b { color: #f5a794; }
 
+/* ---------- editable categories ---------- */
+.bcat__top { justify-content: flex-start; gap: 6px; }
+.bcat__nm {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.bcat.is-idle .bcat__nm { color: var(--ink-faint); font-weight: 500; }
+.bcat__nm:hover { border-color: var(--line); }
+.bcat__nm:focus { outline: none; background: var(--field); border-color: var(--sky); box-shadow: 0 0 0 3px rgba(122, 214, 166, 0.20); }
+.bcat__dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+}
+.bcat__dot[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.bcat__colors { margin: 8px 0 2px 28px; }
+.bcat .delbtn { flex: none; }
+.bcat__limit input { width: 80px; }
+.bcatadd { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.bcatadd .sublabel { margin: 0 0 8px; }
+.bcatadd__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bcatadd__row .field__input { flex: 1 1 120px; min-width: 0; }
+.bcatadd .colorpick { margin-top: 10px; }
+
+/* ---------- remembered merchants ---------- */
+.brule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "main trash" "cat cat";
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.brule:first-child { border-top: 0; padding-top: 2px; }
+@media (min-width: 720px) {
+  .brule { grid-template-columns: minmax(0, 1fr) 190px auto; grid-template-areas: "main cat trash"; }
+}
+.brule__main { grid-area: main; min-width: 0; display: flex; flex-direction: column; }
+.brule__name { font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brule__meta { font-size: 12.5px; color: var(--ink-faint); }
+.brule .btx__cat { grid-area: cat; max-width: 210px; }
+.brule .delbtn { grid-area: trash; }
+
 /* ---------- linked accounts ---------- */
 .bitem { padding: 10px 0; border-top: 1px solid var(--line); }
 .bitem:first-of-type { border-top: 0; padding-top: 2px; }
