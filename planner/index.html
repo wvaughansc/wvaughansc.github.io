@@ -10,17 +10,57 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Will&rsquo;s Planner">
+<script>
+/* Lock the page until a signed-in session exists on this device (no content flash). */
+(function(){try{var s=JSON.parse(localStorage.getItem('wvPlanner.session.v1')||'null');if(!s||!s.refresh||!s.email)document.documentElement.className+=' auth-locked';}catch(e){document.documentElement.className+=' auth-locked';}})();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d2b1f'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%237ad6a6'/%3E%3Cpath d='M5 24c3-2 5-2 7.5 0s4.5 2 7 0 4.5-2 7.5 0' fill='none' stroke='%23eaf6ee' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=3">
-<link rel="stylesheet" href="styles-2.css?v=4">
+<link rel="stylesheet" href="styles-2.css?v=5">
 <link rel="stylesheet" href="dark.css?v=5">
 <link rel="stylesheet" href="budget.css?v=2">
 <link rel="stylesheet" href="layout.css?v=1">
 </head>
 <body id="top">
+
+<section id="signin" class="signin" aria-labelledby="signinTitle">
+  <div class="signin__card">
+    <span class="brand signin__brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none"><circle cx="16" cy="16" r="15" fill="rgba(255,255,255,.10)"/><path d="M8.5 19.5a7.5 7.5 0 0 1 15 0" stroke="#7ad6a6" stroke-width="2" stroke-linecap="round"/><path d="M6 23.5c2.6-1.8 4.6-1.8 6.6 0s3.8 1.8 6.4 0 3.8-1.8 6.4 0" stroke="#fff" stroke-opacity=".85" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Will&rsquo;s Planner</span>
+    </span>
+    <h1 class="signin__title" id="signinTitle">Sign in</h1>
+    <p class="signin__lead">Enter your email. We send a one-time sign-in email to the address Will allowed. No password and no keys.</p>
+    <form id="signinForm" novalidate autocomplete="on">
+      <div id="signinStep1">
+        <label class="field">
+          <span class="field__label">Email</span>
+          <input id="signinEmail" class="field__input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" enterkeyhint="send">
+        </label>
+        <p class="formerr" id="signinErr" role="alert" hidden></p>
+        <button type="submit" class="btn btn--primary signin__btn" id="signinSend">Send sign-in email</button>
+      </div>
+      <div id="signinStep2" hidden>
+        <p class="signin__sent">We sent a sign-in email to <strong id="signinSentTo"></strong>.</p>
+        <p class="signin__hint">Open the email and tap <strong>Sign in</strong>. That signs you in on this device. If the email shows a code, type it here.</p>
+        <label class="field">
+          <span class="field__label">Code <em>if shown in the email</em></span>
+          <input id="signinCode" class="field__input" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="8-digit code" enterkeyhint="done">
+        </label>
+        <p class="formerr" id="signinErr2" role="alert" hidden></p>
+        <button type="submit" class="btn btn--primary signin__btn" id="signinVerify">Sign in with code</button>
+        <div class="signin__row">
+          <button type="button" class="btn btn--ghost btn--sm" id="signinResend">Send a new email</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="signinChange">Use a different email</button>
+        </div>
+      </div>
+    </form>
+    <p class="signin__foot">Only allowed emails can open this planner.</p>
+  </div>
+</section>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
@@ -200,6 +240,8 @@
 
   <div class="laytray" id="layoutTray" hidden></div>
 
+  <div class="synccard" id="accountCard" aria-live="polite"></div>
+
   <div class="synccard" id="syncCard" aria-live="polite"></div>
 
   <footer class="footer">
@@ -208,7 +250,7 @@
     </p>
     <p>Made for Will Vaughan &middot; Grace Church, Greer</p>
     <p class="footer__edit"><button type="button" class="footlink" data-action="layout-edit" aria-pressed="false"><svg aria-hidden="true"><use href="#i-sliders"/></svg> Edit layout</button></p>
-    <p class="footer__fine">Your own items stay on this device. Turn on sync to share them with your other devices. Live data comes from Google Calendar, Notion and Planning Center. Bank data comes from Plaid and stays on your own budget server.</p>
+    <p class="footer__fine">Your own items sync with your account on every device where you sign in. Live data comes from Google Calendar, Notion and Planning Center. Bank data comes from Plaid and stays on your budget server. Sign in with your email on each new device.</p>
   </footer>
 </main>
 
@@ -296,13 +338,15 @@
 <noscript><p class="noscript">This planner needs JavaScript to show and save your plans.</p></noscript>
 
 <script src="cal-core.js?v=1"></script>
-<script src="store.js?v=6"></script>
+<script src="auth.js?v=1"></script>
+<script src="store.js?v=7"></script>
 <script src="calstore.js?v=1"></script>
 <script src="fold.js?v=1"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 <script src="app-2.js?v=5"></script>
 <script src="budget-cats.js?v=2"></script>
-<script src="budget.js?v=3"></script>
+<script src="budget.js?v=4"></script>
+<script src="account.js?v=1"></script>
 <script src="layout.js?v=1"></script>
 </body>
 </html>
