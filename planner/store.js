@@ -59,18 +59,19 @@ window.PlannerStore = (function (global) {
     { id: 'win', label: 'Daily win', meta: 'One good thing', color: '#e58a7a' }
   ];
   var BUDGET_CATS = [
-    { id: 'groceries', label: 'Groceries' },
-    { id: 'dining', label: 'Dining out' },
-    { id: 'transport', label: 'Car & transport' },
-    { id: 'bills', label: 'Housing & bills' },
-    { id: 'shopping', label: 'Shopping' },
-    { id: 'fun', label: 'Fun & travel' },
-    { id: 'home', label: 'Home & yard' },
-    { id: 'family', label: 'Kids & family' },
-    { id: 'health', label: 'Health' },
-    { id: 'giving', label: 'Giving & taxes' },
-    { id: 'other', label: 'Everything else' }
+    { id: 'groceries', label: 'Groceries', color: '#5cc08b' },
+    { id: 'dining', label: 'Dining out', color: '#e69a63' },
+    { id: 'transport', label: 'Car & transport', color: '#d9b56b' },
+    { id: 'bills', label: 'Housing & bills', color: '#7fb5d8' },
+    { id: 'shopping', label: 'Shopping', color: '#c9a6e6' },
+    { id: 'fun', label: 'Fun & travel', color: '#e58a7a' },
+    { id: 'home', label: 'Home & yard', color: '#8fc7a6' },
+    { id: 'family', label: 'Kids & family', color: '#f2c684' },
+    { id: 'health', label: 'Health', color: '#7ad6a6' },
+    { id: 'giving', label: 'Giving & taxes', color: '#cf8fb0' },
+    { id: 'other', label: 'Everything else', color: '#a3b6c9' }
   ];
+  var CAT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
   function budgetRows() {
     return BUDGET_CATS.map(function (c) { return { id: 'b-' + c.id, cat: c.id, limit: 0, demo: false, at: 0 }; });
   }
@@ -237,8 +238,8 @@ window.PlannerStore = (function (global) {
       row.at = num(hit.at);
     });
     out.txcat = Array.isArray(raw.txcat) ? raw.txcat.filter(function (x) { return x && typeof x === 'object' && str(x.id, 120); }).map(function (x) {
-      var cat = str(x.cat, 20);
-      if (cat !== 'ignore' && !BUDGET_CATS.some(function (c) { return c.id === cat; })) return null;
+      var cat = str(x.cat, 40);
+      if (cat !== 'ignore' && !CAT_ID_RE.test(cat)) return null;
       return { id: str(x.id, 120), cat: cat, demo: false, at: num(x.at) };
     }).filter(Boolean) : [];
     out.habits = { log: {} };
@@ -736,7 +737,7 @@ window.PlannerStore = (function (global) {
       save();
       return row;
     },
-    setTxCat: function (txId, cat) {
+    setTxCat: function (txId, cat, knownIds) {
       var id = str(txId, 120);
       if (!id) return;
       var existing = state.txcat.filter(function (x) { return x.id === id; })[0];
@@ -744,10 +745,22 @@ window.PlannerStore = (function (global) {
         if (existing) { state.txcat = state.txcat.filter(function (x) { return x.id !== id; }); save(); }
         return;
       }
-      if (cat !== 'ignore' && !BUDGET_CATS.some(function (c) { return c.id === cat; })) return;
+      var ids = Array.isArray(knownIds) ? knownIds : BUDGET_CATS.map(function (c) { return c.id; });
+      if (cat !== 'ignore' && ids.indexOf(cat) === -1) return;
       if (existing) existing.cat = cat;
       else state.txcat.push({ id: id, cat: cat, demo: false, at: 0 });
       save();
+    },
+    dropTxCat: function (cat) {
+      var before = state.txcat.length;
+      state.txcat = state.txcat.filter(function (x) { return x.cat !== cat; });
+      if (state.txcat.length !== before) save();
+      return before - state.txcat.length;
+    },
+    ruleKey: function (merchant, name) {
+      var s = String(merchant || name || '').toLowerCase();
+      s = s.replace(/[#*]\s*\d+/g, ' ').replace(/\b\d{3,}\b/g, ' ').replace(/[^a-z0-9]+/g, ' ');
+      return s.replace(/\s+/g, ' ').trim().slice(0, 80);
     }
   };
 
