@@ -11,7 +11,7 @@ No secret value goes in this file, the repo, or chat.
 | Live data: Google Calendar, Notion tasks, Planning Center | Live (GitHub Action refreshes it) | Nothing |
 | Sync between devices | Live | Optional: turn it on in the page |
 | Editable layout + calendars | Live | Nothing (no keys) |
-| Budget (Plaid bank link) | Waiting for keys | The steps in part 2 below |
+| Budget (Plaid bank link, editable categories, merchant rules) | Live | Nothing (see `planner/BUDGET-SETUP.md`) |
 
 ## 1. Layout and calendars (no keys)
 
