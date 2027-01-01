@@ -232,7 +232,7 @@ window.PlannerHub = (function () {
   }
 
   function goalCounts() {
-    var items = S.getState().goals;
+    var items = S.getState().goals.filter(U.goalVisible);
     var done = items.filter(function (g) { return g.done; }).length;
     return { total: items.length, done: done, open: items.length - done };
   }
