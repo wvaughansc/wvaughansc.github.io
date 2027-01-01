@@ -15,6 +15,7 @@
   var ANON = 'sb_publishable_fo5chxqgCQiBN1nZYuQhlQ__2EO2YLb';
   var UNDO_KEY = 'wvPlanner.pcoUndo.v1';
   var TIME_RE = /^\d{1,3}:\d{2}(?::\d{2})?$/;
+  var LIGHT_SCENES = ['Pre-Service', 'E1', 'E2', 'E3', 'T1', 'T2', 'R1', 'R2', 'R3', 'MED', 'Video Teaching', 'Live Teaching', 'Baptism', 'Video', 'Communion Setup', 'Communion'];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -69,6 +70,31 @@
     if (s === 'director') return 'director';
     if (s === 'audiovisual' || s === 'audio' || s === 'av') return 'audio';
     return '';
+  }
+  /* Map a saved Lights value onto the fixed scene list when every part matches.
+     Free text that does not map stays as a custom value. */
+  function parseLights(val) {
+    var s = String(val == null ? '' : val).trim();
+    if (!s) return { selected: [], custom: false };
+    var parts = s.split('/').map(function (p) { return p.trim(); });
+    if (!parts.length || parts.some(function (p) { return !p; })) return { selected: [], custom: true };
+    var byKey = {};
+    LIGHT_SCENES.forEach(function (scene) { byKey[scene.toLowerCase()] = scene; });
+    var chosen = {};
+    for (var i = 0; i < parts.length; i++) {
+      var hit = byKey[parts[i].toLowerCase()];
+      if (!hit) return { selected: [], custom: true };
+      chosen[hit] = true;
+    }
+    var selected = LIGHT_SCENES.filter(function (scene) { return chosen[scene]; });
+    return { selected: selected, custom: false };
+  }
+  function lightsSummary(val) {
+    var s = String(val == null ? '' : val).trim();
+    if (!s) return { text: 'Choose scenes', empty: true, custom: false };
+    var parsed = parseLights(s);
+    if (parsed.custom) return { text: s, empty: false, custom: true };
+    return { text: parsed.selected.join(' / '), empty: false, custom: false };
   }
   function stripPrefix(content, categoryName) {
     var s = String(content == null ? '' : content).replace(/\r\n?/g, '\n').trim();
@@ -234,6 +260,16 @@
     return st;
   }
 
+  function pickItemFor(itemId, card) {
+    if (!state) return;
+    if (!state.selected[itemId]) {
+      state.selected[itemId] = true;
+      var cb = dlg && dlg.querySelector('input[data-pco-item][data-item="' + cssEsc(itemId) + '"]');
+      if (cb) cb.checked = true;
+    }
+    if (card) card.classList.add('is-picked');
+  }
+
   /* ---------- suggestions for pick lists ---------- */
   function datalistValues(kind, data) {
     var out = [];
@@ -351,6 +387,17 @@
     document.body.appendChild(dlg);
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg) { closeDialog(); return; }
+      var lc = e.target && e.target.closest ? e.target.closest('[data-pco-lights-clear]') : null;
+      if (lc) {
+        var lcItem = lc.getAttribute('data-item'), lcCat = lc.getAttribute('data-cat');
+        var lcPanel = lc.closest('.pnote-lights__panel');
+        if (lcPanel) {
+          var lcBoxes = lcPanel.querySelectorAll('input[data-pco-light]');
+          for (var li = 0; li < lcBoxes.length; li++) lcBoxes[li].checked = false;
+        }
+        applyLightsChange(lcPanel, lcItem, lcCat, '');
+        return;
+      }
       var t = e.target && e.target.closest ? e.target.closest('[data-pco-act]') : null;
       if (!t) return;
       var act = t.getAttribute('data-pco-act');
@@ -372,13 +419,7 @@
         var itemId = t.getAttribute('data-item'), catId = t.getAttribute('data-cat');
         if (!state.values[itemId]) state.values[itemId] = {};
         state.values[itemId][catId] = t.value;
-        if (!state.selected[itemId]) {
-          state.selected[itemId] = true;
-          var cb = dlg.querySelector('input[data-pco-item][data-item="' + cssEsc(itemId) + '"]');
-          if (cb) cb.checked = true;
-        }
-        var card = t.closest ? t.closest('.pnoteitem') : null;
-        if (card) card.classList.add('is-picked');
+        pickItemFor(itemId, t.closest ? t.closest('.pnoteitem') : null);
         refreshPreview();
       } else if (t.hasAttribute('data-pco-teach')) {
         var f = t.getAttribute('data-pco-teach');
@@ -397,6 +438,14 @@
         var card = t.closest ? t.closest('.pnoteitem') : null;
         if (card) card.classList.toggle('is-picked', !!t.checked);
         refreshPreview();
+      } else if (t.hasAttribute('data-pco-light')) {
+        var panel = t.closest ? t.closest('.pnote-lights__panel') : null;
+        if (!panel) return;
+        var lItem = t.getAttribute('data-item'), lCat = t.getAttribute('data-cat');
+        var selected = [];
+        var boxes = panel.querySelectorAll('input[data-pco-light]');
+        for (var bi = 0; bi < boxes.length; bi++) if (boxes[bi].checked) selected.push(boxes[bi].value);
+        applyLightsChange(panel, lItem, lCat, selected.join(' / '));
       } else if (t.hasAttribute('data-pco-teaching')) {
         state.teachOn = !!t.checked;
         refreshPreview();
@@ -407,6 +456,27 @@
   function cssEsc(s) {
     if (window.CSS && window.CSS.escape) return window.CSS.escape(String(s));
     return String(s).replace(/["\\]/g, '\\$&');
+  }
+  function applyLightsChange(panel, itemId, catId, newVal) {
+    if (!state) return;
+    if (!state.values[itemId]) state.values[itemId] = {};
+    state.values[itemId][catId] = newVal;
+    var card = panel && panel.closest ? panel.closest('.pnoteitem') : null;
+    pickItemFor(itemId, card);
+    var dd = panel && panel.closest ? panel.closest('details.pnote-lights__dd') : null;
+    if (dd) {
+      var summary = lightsSummary(newVal);
+      var btn = dd.querySelector('.pnote-lights__btn');
+      var txt = dd.querySelector('.pnote-lights__btn span');
+      if (btn) btn.classList.toggle('is-custom', !!summary.custom);
+      if (txt) {
+        txt.textContent = summary.text;
+        txt.className = summary.empty ? 'is-empty' : (summary.custom ? 'is-custom' : '');
+      }
+      var hint = dd.parentNode ? dd.parentNode.querySelector('.pnote-lights__hint') : null;
+      if (hint) hint.hidden = !summary.custom;
+    }
+    refreshPreview();
   }
 
   function renderLoading(text) {
@@ -444,8 +514,8 @@
       html += '<p class="pconote__empty">This plan has no items yet.</p>';
     }
 
-    // Pick lists for the note fields.
-    var lists = { lights: datalistValues('lights', data), director: datalistValues('director', data), audio: datalistValues('audio', data) };
+    // Pick lists for the Director and Audio/Visual note fields.
+    var lists = { director: datalistValues('director', data), audio: datalistValues('audio', data) };
     Object.keys(lists).forEach(function (kind) {
       if (!lists[kind].length) return;
       html += '<datalist id="pcoList-' + kind + '">' + lists[kind].map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('') + '</datalist>';
@@ -467,11 +537,36 @@
       cats.forEach(function (cat) {
         var kind = categoryKind(cat.name);
         var val = state.values[it.id] ? state.values[it.id][cat.id] : '';
+        var origVal = state.initial[it.id] ? state.initial[it.id][cat.id] : '';
         var exists = state.noteExists[it.id] ? !!state.noteExists[it.id][cat.id] : false;
         var id = 'pcoN-' + it.id + '-' + cat.id;
+        if (kind === 'lights') {
+          var parsed = parseLights(val);
+          var summary = lightsSummary(val);
+          var picked = {};
+          parsed.selected.forEach(function (scene) { picked[scene] = true; });
+          var sceneOpts = LIGHT_SCENES.map(function (scene) {
+            return '<label class="pnote-lights__opt"><input type="checkbox" data-pco-light data-item="' + esc(it.id) + '" data-cat="' + esc(cat.id) + '" value="' + esc(scene) + '"' + (picked[scene] ? ' checked' : '') + '><span>' + esc(scene) + '</span></label>';
+          }).join('');
+          html += '<div class="pnote-lights">' +
+            '<span class="pnotefield__label">' + esc(cat.name) + (exists ? '' : ' <em>no note yet</em>') + '</span>' +
+            (String(origVal).trim() ? '<p class="pnote-lights__current">In Planning Center now: <b' + (summary.custom ? ' class="is-custom"' : '') + '>' + esc(origVal) + '</b></p>' : '') +
+            '<details class="pnote-lights__dd">' +
+              '<summary class="pnote-lights__btn' + (summary.custom ? ' is-custom' : '') + '" aria-label="Choose lighting scenes for ' + esc(it.title || 'this item') + '">' +
+                '<span class="' + (summary.empty ? 'is-empty' : (summary.custom ? 'is-custom' : '')) + '">' + esc(summary.text) + '</span>' +
+                '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>' +
+              '</summary>' +
+              '<div class="pnote-lights__panel" role="group" aria-label="Lighting scenes for ' + esc(it.title || 'this item') + '">' + sceneOpts +
+                '<div class="pnote-lights__foot"><button type="button" class="pnote-lights__clear" data-pco-lights-clear data-item="' + esc(it.id) + '" data-cat="' + esc(cat.id) + '">Clear Lights</button></div>' +
+              '</div>' +
+            '</details>' +
+            '<p class="pnote-lights__hint"' + (summary.custom ? '' : ' hidden') + '>Not on the scene list. Pick scenes to replace it, or clear it before pushing.</p>' +
+            '</div>';
+          return;
+        }
         var listAttr = kind && lists[kind] && lists[kind].length ? ' list="pcoList-' + kind + '"' : '';
-        var ph = kind === 'lights' ? 'Choose a scene or type a new one' : (kind === 'director' ? 'Type a director note' : (kind === 'audio' ? 'Type an audio/visual note' : 'Type a note'));
-        if (!exists) ph = kind === 'lights' ? 'No note yet \u2014 choose a scene or type one' : 'No note yet \u2014 type to add';
+        var ph = kind === 'director' ? 'Type a director note' : (kind === 'audio' ? 'Type an audio/visual note' : 'Type a note');
+        if (!exists) ph = 'No note yet \u2014 type to add';
         html += '<label class="pnotefield' + (exists ? '' : ' is-new') + '" for="' + esc(id) + '">' +
           '<span class="pnotefield__label">' + esc(cat.name) + (exists ? '' : ' <em>no note yet</em>') + '</span>' +
           '<input id="' + esc(id) + '" type="text" autocomplete="off" maxlength="500" data-pco-note data-item="' + esc(it.id) + '" data-cat="' + esc(cat.id) + '" value="' + esc(val) + '" placeholder="' + esc(ph) + '"' + listAttr + '>' +
