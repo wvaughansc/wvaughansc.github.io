@@ -27,6 +27,8 @@
 <link rel="stylesheet" href="home.css?v=1">
 <link rel="stylesheet" href="calendar-edit.css?v=1">
 <link rel="stylesheet" href="pco-links.css?v=1">
+<link rel="stylesheet" href="weather.css?v=1">
+<link rel="stylesheet" href="profile.css?v=1">
 </head>
 <body id="top">
 
@@ -121,10 +123,12 @@
         <svg viewBox="0 0 32 32" aria-hidden="true" fill="none"><circle cx="16" cy="16" r="15" fill="rgba(255,255,255,.10)"/><path d="M8.5 19.5a7.5 7.5 0 0 1 15 0" stroke="#7ad6a6" stroke-width="2" stroke-linecap="round"/><path d="M6 23.5c2.6-1.8 4.6-1.8 6.6 0s3.8 1.8 6.4 0 3.8-1.8 6.4 0" stroke="#fff" stroke-opacity=".85" stroke-width="1.8" stroke-linecap="round"/></svg>
         <span>Will&rsquo;s Planner</span>
       </span>
-      <time class="hero__date" id="heroDate"></time>
+      <div class="hero__meta">
+        <time class="hero__date" id="heroDate"></time>
+        <div class="wx" id="wx" role="img" aria-label="Weather in Greer"></div>
+      </div>
     </div>
-    <h1 class="hero__greet" id="greeting">Welcome, Will.</h1>
-    <p class="hero__sub">Work, faith, family and home &mdash; planned together, kept simple.</p>
+    <h1 class="hero__greet" id="greeting">Welcome.</h1>
     <div class="hero__chips" id="heroChips"></div>
   </div>
 </header>
@@ -140,7 +144,7 @@
       <a class="topnav__link" href="#family"><svg aria-hidden="true"><use href="#i-heart"/></svg>Family</a>
       <a class="topnav__link" href="#tasks"><svg aria-hidden="true"><use href="#i-check-sq"/></svg>Tasks</a>
       <a class="topnav__link" href="#habits"><svg aria-hidden="true"><use href="#i-drop"/></svg>Habits</a>
-      <a class="topnav__link" href="#budget"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Budget</a>
+      <a class="topnav__link" href="#budget"><svg aria-hidden="true"><use href="#i-wall"/></svg>Budget</a>
       <a class="topnav__link" href="#goals"><svg aria-hidden="true"><use href="#i-flag"/></svg>Goals</a>
       <button type="button" class="topnav__link topnav__edit" data-action="layout-edit" aria-pressed="false"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Edit layout</span></button>
     </div>
@@ -370,7 +374,7 @@
 <noscript><p class="noscript">This planner needs JavaScript to show and save your plans.</p></noscript>
 
 <script src="cal-core.js?v=1"></script>
-<script src="auth.js?v=4"></script>
+<script src="auth.js?v=5"></script>
 <script src="store.js?v=7"></script>
 <script src="calstore.js?v=1"></script>
 <script src="fold.js?v=1"></script>
@@ -381,9 +385,11 @@
 <script src="pco-links.js?v=1"></script>
 <script src="budget-cats.js?v=2"></script>
 <script src="budget.js?v=4"></script>
-<script src="account.js?v=3"></script>
+<script src="account.js?v=4"></script>
 <script src="hub.js?v=5"></script>
 <script src="layout.js?v=4"></script>
+<script src="profile.js?v=1"></script>
+<script src="weather.js?v=1"></script>
 <script src="motion.js?v=1"></script>
 </body>
 </html>
