@@ -257,14 +257,27 @@ body.is-layout-editing .calbar { pointer-events: none; }
   appearance: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .hubcard:hover { border-color: rgba(122, 214, 166, 0.5); box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.75); }
 .hubcard:active { transform: scale(0.985); }
 .hubcard:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
 .hubcard__top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .hubcard__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: rgba(122, 214, 166, 0.14); color: var(--sky); }
-.hubcard__icon svg { width: 17px; height: 17px; }
+.hubcard__icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.hubcard__icon--date svg { width: 23px; height: 23px; }
+.hubcard__icon--date text { font-family: var(--font-body); font-weight: 700; fill: currentColor; stroke: none; }
+.hubcard__icon--pco svg { width: 27px; height: 21px; }
+.hubcard__icon--pco text { font-family: var(--font-body); font-weight: 700; fill: currentColor; stroke: none; }
+.hubcard.is-clear .hubcard__icon { background: var(--sky); color: var(--today-ink); box-shadow: 0 5px 12px -7px rgba(122, 214, 166, 0.7); }
+.hubcard.is-clear .hubcard__icon--date rect { fill: rgba(6, 35, 26, 0.16); stroke: var(--today-ink); }
+.hubcard.is-clear .hubcard__icon--date path { stroke: var(--today-ink); }
+.hubcard.is-warn { border-color: rgba(230, 154, 99, 0.48); background: radial-gradient(120% 95% at 100% 0%, rgba(230, 154, 99, 0.14), transparent 60%), linear-gradient(180deg, var(--card-2) 0%, var(--card) 70%); }
+.hubcard.is-warn .hubcard__icon { background: rgba(230, 154, 99, 0.20); color: var(--amber, #e69a63); }
+.hubcard.is-warn .hubcard__label { color: #ebb68c; }
+.hubcard__daylight { display: inline-flex; vertical-align: -2px; margin-left: 5px; color: var(--sky); }
+.hubcard__daylight svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.hubcard__count { font-weight: 700; color: var(--sky); white-space: nowrap; }
 .hubcard__arrow { display: inline-flex; flex: none; color: var(--ink-faint); }
 .hubcard__arrow svg { width: 14px; height: 14px; }
 .hubcard__label {
@@ -360,3 +373,71 @@ body.is-layout-editing .calbar { pointer-events: none; }
 
 /* Keep the Edit layout button last in the header links. */
 .topnav__links .topnav__edit { order: 9; }
+
+/* =========================================================
+   MOTION — quick, light, and off when reduced motion is on
+   ========================================================= */
+@keyframes press-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.93); }
+  70% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+.is-pulse { animation: press-pop 0.26s cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+@keyframes pane-next {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pane-prev {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+.wrap > .section.pane-next { animation: pane-next 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both !important; }
+.wrap > .section.pane-prev { animation: pane-prev 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both !important; }
+
+/* Softly settle cards and rows when a tab or list redraws. */
+@keyframes card-settle {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.wrap > .section.pane-next .card,
+.wrap > .section.pane-prev .card,
+.wrap > .section.pane-next .hubcard,
+.wrap > .section.pane-prev .hubcard { animation: card-settle 0.28s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.wrap > .section.pane-next .hubcard:nth-child(2),
+.wrap > .section.pane-prev .hubcard:nth-child(2) { animation-delay: 0.025s; }
+.wrap > .section.pane-next .hubcard:nth-child(3),
+.wrap > .section.pane-prev .hubcard:nth-child(3) { animation-delay: 0.05s; }
+.wrap > .section.pane-next .hubcard:nth-child(4),
+.wrap > .section.pane-prev .hubcard:nth-child(4) { animation-delay: 0.075s; }
+.wrap > .section.pane-next .hubcard:nth-child(5),
+.wrap > .section.pane-prev .hubcard:nth-child(5) { animation-delay: 0.1s; }
+.wrap > .section.pane-next .hubcard:nth-child(n + 6),
+.wrap > .section.pane-prev .hubcard:nth-child(n + 6) { animation-delay: 0.12s; }
+
+/* Liquid feel: smooth scrolling, stretchy taps, gentle list moves. */
+html { scroll-padding-top: 74px; }
+main.wrap, .topnav__links, .tabbar, .agenda, .sheet { -webkit-overflow-scrolling: touch; }
+body { overscroll-behavior-y: contain; }
+.btn, .iconbtn, .todaybtn, .addbtn, .foldbtn, .tab, .topnav__link, .hubcard, .calcell, .habcell, .check input, .delbtn {
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.calcell:active, .habcell:active { transform: scale(0.93); }
+.ev, .task, .listcard li, .feedrow, .accessrow { transition: background-color 0.18s ease, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.18s ease; }
+.foldlist > li, .foldlist > .task, .foldlist > .checkrow { animation: card-settle 0.22s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  .is-pulse { animation: none !important; }
+  .wrap > .section.pane-next, .wrap > .section.pane-prev,
+  .wrap > .section.pane-next .card, .wrap > .section.pane-prev .card,
+  .wrap > .section.pane-next .hubcard, .wrap > .section.pane-prev .hubcard,
+  .foldlist > li, .foldlist > .task, .foldlist > .checkrow { animation: none !important; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
