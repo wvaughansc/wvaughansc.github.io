@@ -175,11 +175,38 @@
     });
   }
 
+  function tabRank(id) {
+    if (id === HUB) return 0;
+    var L = S.layout.get();
+    var order = [HUB].concat(L.order.filter(function (x) { return canOpen(x) && L.hidden.indexOf(x) === -1; }));
+    var i = order.indexOf(id);
+    return i === -1 ? 0 : i;
+  }
+  function reduceMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function slideIn(id, dir) {
+    var sec = $id(id);
+    if (!sec) return;
+    sec.classList.remove('pane-next', 'pane-prev');
+    if (reduceMotion()) return;
+    void sec.offsetWidth;
+    sec.classList.add(dir);
+    var done = function () {
+      sec.classList.remove('pane-next', 'pane-prev');
+      sec.removeEventListener('animationend', done);
+    };
+    sec.addEventListener('animationend', done);
+    setTimeout(done, 420);
+  }
+
   function setActive(id) {
     var L = S.layout.get();
     if (id !== HUB) {
       if (!canOpen(id) || L.hidden.indexOf(id) !== -1) id = HUB;
     }
+    var prev = activeTab;
+    var dir = tabRank(id) >= tabRank(prev) ? 'pane-next' : 'pane-prev';
     activeTab = id;
     try {
       if (window.history && window.history.replaceState) {
@@ -189,8 +216,9 @@
       }
     } catch (e) { /* ignore */ }
     applyLayout();
+    if (prev !== id) slideIn(id, dir);
     if (window.PlannerHub && window.PlannerHub.onShow) window.PlannerHub.onShow();
-    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+    try { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
   }
 
   var tabsApi = {
