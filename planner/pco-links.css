@@ -28,7 +28,7 @@
   touch-action: manipulation;
   transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s ease;
 }
-.pcolinks__link svg { width: 16px; height: 16px; flex: none; }
+.pcolinks__link svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pcolinks__link:hover { background: rgba(122, 214, 166, 0.18); border-color: rgba(122, 214, 166, 0.65); }
 .pcolinks__link:active { transform: scale(0.975); }
 .pcolinks__link:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
@@ -39,7 +39,32 @@
   gap: 8px;
   margin-top: 14px;
 }
-.pcoactions .pcoopen { margin-top: 0; }
+.pcoactions .pcoopen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 214, 166, 0.28);
+  background: rgba(17, 39, 30, 0.52);
+  color: var(--sky);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s ease;
+}
+.pcoactions .pcoopen svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.pcoactions .pcoopen:hover { background: rgba(122, 214, 166, 0.16); border-color: rgba(122, 214, 166, 0.55); }
+.pcoactions .pcoopen:active { transform: scale(0.975); }
+.pcoactions .pcoopen:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
 .pcoactions .pcoupdate {
   display: flex;
   align-items: center;
@@ -71,10 +96,10 @@
   .pcolinks { gap: 10px; margin-bottom: 14px; }
   .pcolinks__link { min-height: 46px; font-size: 14px; padding: 10px 16px; }
   .pcoactions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-  .pcoactions .pcoupdate { min-height: 50px; font-size: 15px; padding: 10px 16px; }
+  .pcoactions .pcoupdate, .pcoactions .pcoopen { min-height: 50px; font-size: 14px; padding: 10px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pcolinks__link, .pcoactions .pcoupdate { transition: none; }
-  .pcolinks__link:active, .pcoactions .pcoupdate:active { transform: none; }
+  .pcolinks__link, .pcoactions .pcoupdate, .pcoactions .pcoopen { transition: none; }
+  .pcolinks__link:active, .pcoactions .pcoupdate:active, .pcoactions .pcoopen:active { transform: none; }
 }
-.pcoactions .pcoupdate span, .pcolinks__link span { overflow-wrap: anywhere; }
+.pcoactions .pcoupdate span, .pcoactions .pcoopen span, .pcolinks__link span { overflow-wrap: anywhere; }
