@@ -68,6 +68,7 @@
   var busy = '';        /* '', 'check', 'link', 'exchange', 'sync' */
   var note = null;      /* last failed call: { code, message, detail } */
   var showOlder = false;
+  var budgetTab = 'budget'; /* 'budget' or 'transactions' */
   var pickColorFor = ''; /* category id with its color picker open */
   var newColor = PB.PALETTE[0];
   var saveWarn = '';    /* last failed save of categories/rules */
@@ -233,9 +234,7 @@
     var m = monthInfo();
     var left = m.total - m.spent;
     var pct = m.total > 0 ? Math.min(100, Math.round(m.spent / m.total * 100)) : 0;
-    var html = '<div class="card budgetcard bhero' + (m.total > 0 && left < 0 ? ' is-over' : '') + '">' +
-      '<div class="bhero__row"><p class="budget__title">' + esc(monthLabel(m.mk)) + ' budget</p>' +
-      (data && data.env === 'sandbox' ? '<span class="pill is-soon">Plaid test mode</span>' : '') + '</div>';
+    var html = '<div class="bsec bhero' + (m.total > 0 && left < 0 ? ' is-over' : '') + '">';
     if (m.total > 0) {
       html += '<p class="bhero__big">' + money(Math.abs(left)) + '<small>' + (left < 0 ? 'over budget' : 'left to spend') + '</small></p>' +
         '<div class="bbar' + (left < 0 ? ' is-over' : (pct >= 80 ? ' is-warm' : '')) + '"><i style="width:' + pct + '%"></i></div>' +
@@ -260,7 +259,7 @@
   function accountsCard() {
     var items = data && Array.isArray(data.items) ? data.items : [];
     var busyLine = busy === 'link' ? 'Plaid is opening\u2026' : busy === 'exchange' ? 'Linking your bank\u2026' : busy === 'sync' ? 'Refreshing bank data\u2026' : '';
-    var html = '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Linked accounts</p>' +
+    var html = '<div class="bsec"><div class="budget__head"><p class="budget__title">Linked accounts</p>' +
       (items.length ? '<button type="button" class="iconbtn iconbtn--sm" data-action="budget-sync" aria-label="Refresh bank data" title="Refresh bank data"' + (busy ? ' disabled' : '') + '>' + icon('refresh') + '</button>' : '') + '</div>';
     if (!items.length) {
       html += '<p class="budget__lead">Link a bank to pull balances and transactions. The login happens in Plaid\'s own window. This page never sees your bank password, and the link is read-only.</p>';
@@ -293,7 +292,7 @@
     var ov = overrides();
     var catsNow = cats();
     if (!list.length) {
-      return '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Spending</p></div>' +
+      return '<div class="bsec"><div class="budget__head"><p class="budget__title">Spending</p></div>' +
         '<p class="empty empty--sm">No transactions yet. They show up here after you link a bank and Plaid sends them.</p></div>';
     }
     function row(t) {
@@ -320,7 +319,7 @@
       return '<ul class="btxlist' + (FL ? ' foldlist' + FL.cls(key) : '') + '"' + (FL ? FL.listAttrs(key, id) : '') + '>' + arr.map(row).join('') + '</ul>' +
         (FL ? FL.button(key, arr.length, id, noun) : '');
     }
-    var html = '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Transactions</p><span class="pill">' + esc(monthLabel(mk)) + '</span></div>';
+    var html = '<div class="bsec"><div class="budget__head"><p class="budget__title">Transactions</p><span class="pill">' + esc(monthLabel(mk)) + '</span></div>';
     if (cur.length) html += foldUl('budget-tx', 'txList', cur, 'transactions');
     else html += '<p class="empty empty--sm">No spending this month yet.</p>';
     if (old.length) {
@@ -347,9 +346,22 @@
       el.innerHTML = blockerCard(note);
       return;
     }
+    var m = monthInfo();
     var warn = note ? '<p class="budget__note is-bad">' + esc(note.message || 'Something went wrong.') + (note.detail ? ' (' + esc(note.detail) + ')' : '') + '</p>' : '';
-    el.innerHTML = (warn ? '<div class="card budgetcard">' + warn + '</div>' : '') +
-      summaryCard() + catsCard() + accountsCard() + txCard() + rulesCard();
+    var txCount = txList().length;
+    var isTx = budgetTab === 'transactions';
+    var tabs = '<div class="btabs" role="tablist" aria-label="Budget views">' +
+      '<button type="button" class="btab" role="tab" id="btabBudget" data-action="budget-tab" data-tab="budget" aria-selected="' + (!isTx ? 'true' : 'false') + '" aria-controls="btabPanelBudget" tabindex="' + (!isTx ? '0' : '-1') + '">Budget</button>' +
+      '<button type="button" class="btab" role="tab" id="btabTransactions" data-action="budget-tab" data-tab="transactions" aria-selected="' + (isTx ? 'true' : 'false') + '" aria-controls="btabPanelTransactions" tabindex="' + (isTx ? '0' : '-1') + '">Transactions' + (txCount ? '<span class="btab__count">' + txCount + '</span>' : '') + '</button>' +
+      '</div>';
+    var panel = isTx
+      ? '<div class="btabpanel" id="btabPanelTransactions" role="tabpanel" aria-labelledby="btabTransactions">' + txCard() + rulesCard() + '</div>'
+      : '<div class="btabpanel" id="btabPanelBudget" role="tabpanel" aria-labelledby="btabBudget">' + summaryCard() + catsCard() + accountsCard() + '</div>';
+    el.innerHTML = '<div class="card budgetcard budgetmain" data-budget-tab="' + budgetTab + '">' + warn +
+      '<div class="budgetmain__head"><p class="budget__title">Budget</p>' +
+      '<span class="budgetmain__meta"><span class="pill">' + esc(monthLabel(m.mk)) + '</span>' +
+      (data && data.env === 'sandbox' ? '<span class="pill is-soon">Plaid test mode</span>' : '') + '</span></div>' +
+      tabs + panel + '</div>';
   }
 
   /* ---------- server calls ---------- */
@@ -590,7 +602,13 @@
     var t = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!t) return;
     var a = t.dataset.action;
-    if (a === 'budget-signin') { if (window.PlannerAuth) window.PlannerAuth.lost(); }
+    if (a === 'budget-tab') {
+      var nextTab = t.dataset.tab === 'transactions' ? 'transactions' : 'budget';
+      if (nextTab !== budgetTab) { budgetTab = nextTab; renderBudget(); }
+      var focusTab = $sel('[data-action="budget-tab"][data-tab="' + budgetTab + '"]');
+      if (focusTab) { try { focusTab.focus({ preventScroll: true }); } catch (err) { focusTab.focus(); } }
+    }
+    else if (a === 'budget-signin') { if (window.PlannerAuth) window.PlannerAuth.lost(); }
     else if (a === 'budget-check') {
       busy = 'check';
       note = null;
@@ -687,6 +705,15 @@
     }
     document.addEventListener('click', onClick);
     document.addEventListener('change', onBudgetChange);
+    document.addEventListener('keydown', function (e) {
+      var tab = e.target && e.target.closest ? e.target.closest('[data-action="budget-tab"]') : null;
+      if (!tab || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault();
+      budgetTab = budgetTab === 'budget' ? 'transactions' : 'budget';
+      renderBudget();
+      var next = $sel('[data-action="budget-tab"][data-tab="' + budgetTab + '"]');
+      if (next) { try { next.focus({ preventScroll: true }); } catch (err) { next.focus(); } }
+    });
     if (S.budgetApi.hasKey()) {
       if (!resumeOauth()) autoLoad();
     }
