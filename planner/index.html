@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="styles-2.css?v=5">
 <link rel="stylesheet" href="dark.css?v=5">
 <link rel="stylesheet" href="budget.css?v=2">
-<link rel="stylesheet" href="layout.css?v=2">
+<link rel="stylesheet" href="layout.css?v=3">
 </head>
 <body id="top">
 
@@ -33,15 +33,22 @@
       <span>Will&rsquo;s Planner</span>
     </span>
     <h1 class="signin__title" id="signinTitle">Sign in</h1>
-    <p class="signin__lead">Enter your email. We send a one-time sign-in email to the address Will allowed. No password and no keys.</p>
+    <p class="signin__lead">Sign in with your email and password. First time here, or no password yet? Leave the password empty and tap <strong>Sign in</strong>. We email you a sign-in link.</p>
     <form id="signinForm" novalidate autocomplete="on">
       <div id="signinStep1">
         <label class="field">
           <span class="field__label">Email</span>
-          <input id="signinEmail" class="field__input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" enterkeyhint="send">
+          <input id="signinEmail" class="field__input" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="you@example.com" enterkeyhint="next">
+        </label>
+        <label class="field">
+          <span class="field__label">Password <em>if you set one</em></span>
+          <input id="signinPassword" class="field__input" type="password" autocomplete="current-password" placeholder="Your password" enterkeyhint="go">
         </label>
         <p class="formerr" id="signinErr" role="alert" hidden></p>
-        <button type="submit" class="btn btn--primary signin__btn" id="signinSend">Send sign-in email</button>
+        <button type="submit" class="btn btn--primary signin__btn" id="signinSend">Sign in</button>
+        <div class="signin__row">
+          <button type="button" class="btn btn--ghost btn--sm" id="signinLink">Email me a sign-in link instead</button>
+        </div>
       </div>
       <div id="signinStep2" hidden>
         <p class="signin__sent">We sent a sign-in email to <strong id="signinSentTo"></strong>.</p>
@@ -58,7 +65,7 @@
         </div>
       </div>
     </form>
-    <p class="signin__foot">Only allowed emails can open this planner.</p>
+    <p class="signin__foot">Only allowed emails can open this planner. This device stays signed in.</p>
   </div>
 </section>
 
@@ -137,7 +144,7 @@
   <section class="section section--hub" id="hub" aria-labelledby="h-hub">
     <header class="sechead">
       <div>
-        <p class="kicker">Status at a glance</p>
+        <p class="kicker">Today at a glance</p>
         <h2 class="sectitle" id="h-hub">Home</h2>
       </div>
     </header>
@@ -354,7 +361,7 @@
 <noscript><p class="noscript">This planner needs JavaScript to show and save your plans.</p></noscript>
 
 <script src="cal-core.js?v=1"></script>
-<script src="auth.js?v=3"></script>
+<script src="auth.js?v=4"></script>
 <script src="store.js?v=7"></script>
 <script src="calstore.js?v=1"></script>
 <script src="fold.js?v=1"></script>
@@ -362,8 +369,8 @@
 <script src="app-2.js?v=6"></script>
 <script src="budget-cats.js?v=2"></script>
 <script src="budget.js?v=4"></script>
-<script src="account.js?v=2"></script>
-<script src="hub.js?v=2"></script>
+<script src="account.js?v=3"></script>
+<script src="hub.js?v=3"></script>
 <script src="layout.js?v=2"></script>
 </body>
 </html>
