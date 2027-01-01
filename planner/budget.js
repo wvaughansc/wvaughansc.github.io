@@ -68,6 +68,7 @@
   var busy = '';        /* '', 'check', 'link', 'exchange', 'sync' */
   var note = null;      /* last failed call: { code, message, detail } */
   var showOlder = false;
+  var txFilter = '';    /* '' = all categories, a category id, or 'ignore' */
   var budgetTab = 'budget'; /* 'budget' or 'transactions' */
   var pickColorFor = ''; /* category id with its color picker open */
   var newColor = PB.PALETTE[0];
@@ -126,6 +127,22 @@
     var list = txList();
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
+  }
+  /* A filter left over from a removed category falls back to All categories. */
+  function txFilterValue() {
+    if (!txFilter) return '';
+    if (txFilter === 'ignore') return 'ignore';
+    return findCat(txFilter, cats()) ? txFilter : '';
+  }
+  function filteredTxList() {
+    var f = txFilterValue();
+    if (f !== txFilter) txFilter = f;
+    var all = txList();
+    if (!f) return all;
+    var ov = overrides(), listCats = cats(), rs = rules();
+    return all.filter(function (t) {
+      return String(PB.pickCat(t, ov, listCats, rs, S).cat) === String(f);
+    });
   }
   function accountName(itemRow, accountId) {
     var items = data && Array.isArray(data.items) ? data.items : [];
@@ -309,14 +326,20 @@
   }
 
   function txCard() {
-    var list = txList();
+    var allList = txList();
     var mk = today2.slice(0, 7);
     var ov = overrides();
     var catsNow = cats();
-    if (!list.length) {
+    if (!allList.length) {
       return '<div class="bsec"><div class="budget__head"><p class="budget__title">Spending</p></div>' +
         '<p class="empty empty--sm">No transactions yet. They show up here after you link a bank and Plaid sends them.</p></div>';
     }
+    var filter = txFilterValue();
+    if (filter !== txFilter) txFilter = filter;
+    var filterCat = filter && filter !== 'ignore' ? findCat(filter, catsNow) : null;
+    var filterLabel = filter === 'ignore' ? 'Not counted' : (filterCat ? filterCat.label : '');
+    var filterPhrase = filter === 'ignore' ? 'tagged Not counted' : 'in ' + esc(filterLabel);
+    var list = filter ? filteredTxList() : allList;
     function row(t) {
       var pk = PB.pickCat(t, ov, catsNow, rules(), S);
       var manual = ov[t.id];
@@ -341,8 +364,17 @@
       return '<ul class="btxlist' + (FL ? ' foldlist' + FL.cls(key) : '') + '"' + (FL ? FL.listAttrs(key, id) : '') + '>' + arr.map(row).join('') + '</ul>' +
         (FL ? FL.button(key, arr.length, id, noun) : '');
     }
-    var html = '<div class="bsec"><div class="budget__head"><p class="budget__title">Transactions</p><span class="pill">' + esc(monthLabel(mk)) + '</span></div>';
+    var filterOpts = '<option value=""' + (!filter ? ' selected' : '') + '>All categories</option>' +
+      catsNow.map(function (c) { return '<option value="' + esc(c.id) + '"' + (filter === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') +
+      '<option value="ignore"' + (filter === 'ignore' ? ' selected' : '') + '>Not counted</option>';
+    var filterBar = '<div class="btxfilters" role="group" aria-label="Filter transactions by category">' +
+      '<label class="btxfilter__field" for="txFilterSelect"><span class="btxfilter__label">Category</span>' +
+      '<select id="txFilterSelect" class="typesel btxfilter__select" data-change="txFilter">' + filterOpts + '</select></label>' +
+      (filter ? '<button type="button" class="btn btn--ghost btn--sm btxfilter__clear" data-action="tx-filter-clear">Clear</button>' : '') +
+      '</div>';
+    var html = '<div class="bsec"><div class="budget__head"><p class="budget__title">Transactions</p><span class="pill">' + esc(monthLabel(mk)) + '</span></div>' + filterBar;
     if (cur.length) html += foldUl('budget-tx', 'txList', cur, 'transactions');
+    else if (filter) html += '<p class="empty empty--sm">No transactions ' + filterPhrase + (old.length ? ' this month yet.' : ' yet.') + '</p>';
     else html += '<p class="empty empty--sm">No spending this month yet.</p>';
     if (old.length) {
       if (showOlder) {
@@ -370,11 +402,14 @@
     }
     var m = monthInfo();
     var warn = note ? '<p class="budget__note is-bad">' + esc(note.message || 'Something went wrong.') + (note.detail ? ' (' + esc(note.detail) + ')' : '') + '</p>' : '';
-    var txCount = txList().length;
+    var allTxCount = txList().length;
+    var txFilterNow = txFilterValue();
+    if (txFilterNow !== txFilter) txFilter = txFilterNow;
+    var txCount = txFilterNow ? filteredTxList().length : allTxCount;
     var isTx = budgetTab === 'transactions';
     var tabs = '<div class="btabs" role="tablist" aria-label="Budget views">' +
       '<button type="button" class="btab" role="tab" id="btabBudget" data-action="budget-tab" data-tab="budget" aria-selected="' + (!isTx ? 'true' : 'false') + '" aria-controls="btabPanelBudget" tabindex="' + (!isTx ? '0' : '-1') + '">Budget</button>' +
-      '<button type="button" class="btab" role="tab" id="btabTransactions" data-action="budget-tab" data-tab="transactions" aria-selected="' + (isTx ? 'true' : 'false') + '" aria-controls="btabPanelTransactions" tabindex="' + (isTx ? '0' : '-1') + '">Transactions' + (txCount ? '<span class="btab__count">' + txCount + '</span>' : '') + '</button>' +
+      '<button type="button" class="btab" role="tab" id="btabTransactions" data-action="budget-tab" data-tab="transactions" aria-selected="' + (isTx ? 'true' : 'false') + '" aria-controls="btabPanelTransactions" tabindex="' + (isTx ? '0' : '-1') + '">Transactions' + ((txCount || txFilterNow) ? '<span class="btab__count">' + txCount + '</span>' : '') + '</button>' +
       '</div>';
     var panel = isTx
       ? '<div class="btabpanel" id="btabPanelTransactions" role="tabpanel" aria-labelledby="btabTransactions">' + txCard() + rulesCard() + '</div>'
@@ -591,6 +626,7 @@
     var rs = rules().filter(function (r) { return r.cat !== id; });
     data.rules = rs;
     S.budget.dropTxCat(id);
+    if (txFilter === id) txFilter = '';
     if (pickColorFor === id) pickColorFor = '';
     renderBudget();
     toast('Category removed');
@@ -656,6 +692,12 @@
       });
     }
     else if (a === 'budget-older') { showOlder = !showOlder; renderBudget(); }
+    else if (a === 'tx-filter-clear') {
+      txFilter = '';
+      renderBudget();
+      var fs = $id('txFilterSelect');
+      if (fs) { try { fs.focus({ preventScroll: true }); } catch (err) { fs.focus(); } }
+    }
     else if (a === 'cat-add') addCat();
     else if (a === 'cat-remove') removeCat(t.dataset.id);
     else if (a === 'cat-pick-color') { pickColorFor = pickColorFor === t.dataset.id ? '' : t.dataset.id; renderBudget(); }
@@ -700,6 +742,10 @@
       persist({ categories: list3 }, 'the color').then(function (ok) { if (!ok) renderBudget(); });
     } else if (ch === 'newCatColor') {
       newColor = t.value;
+    } else if (ch === 'txFilter') {
+      var v = t.value === 'ignore' ? 'ignore' : (findCat(t.value, cats()) ? t.value : '');
+      txFilter = v;
+      renderBudget();
     } else if (ch === 'txCat') {
       setTxCategory(t.dataset.id, t.value);
     } else if (ch === 'ruleCat') {
