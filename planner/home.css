@@ -304,6 +304,7 @@ body::before {
 
 /* ---------- wide screens: left sidebar + compact main area ---------- */
 @media (min-width: 1000px) {
+  .tabbar { display: none !important; }
   .topnav {
     display: flex;
     position: fixed;
