@@ -1,0 +1,74 @@
+/* Will's Planner — styles for changing Notion tasks from the Tasks tab.
+   Loaded after layout.css. Uses the dark forest green theme variables. */
+
+.task--ext.is-pending { opacity: 0.72; }
+.task--ext .ncheck { margin-top: 0; }
+.task--ext .ncheck input { border-color: rgba(122, 214, 166, 0.5); background: var(--field, #10231b); }
+.task--ext .ncheck input:checked { background: var(--sky); border-color: var(--sky); }
+
+.ntstatus {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 32px;
+  max-width: 100%;
+  margin: 0 0 0 2px;
+  padding: 3px 26px 3px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 214, 166, 0.34);
+  background-color: rgba(122, 214, 166, 0.10);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237ad6a6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px 12px;
+  color: var(--sky);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.ntstatus:active { transform: scale(0.96); }
+.ntstatus:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+.ntstatus:disabled { opacity: 0.55; cursor: default; }
+.ntstatus.is-done {
+  color: #0b1a14;
+  background-color: var(--sky);
+  border-color: var(--sky);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1a14' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+.ntstatus.is-doing {
+  border-color: rgba(242, 198, 132, 0.45);
+  background-color: rgba(242, 198, 132, 0.12);
+  color: #f2c684;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2c684' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+.ntstatus option { background: #13241d; color: #eaf6ee; }
+@media (min-width: 720px) {
+  .ntstatus { font-size: 13.5px; min-height: 34px; }
+}
+
+/* a toast can carry a small Undo button */
+.toast { white-space: normal; }
+.toast.is-act.is-on { pointer-events: auto; }
+.toast__act {
+  margin-left: 8px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(11, 26, 20, 0.14);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.toast__act:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ntstatus { transition: none; }
+  .ntstatus:active { transform: none; }
+}
