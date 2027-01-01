@@ -234,6 +234,34 @@
 .bacc b { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- transactions ---------- */
+.btxfilters {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(122, 214, 166, 0.20);
+  border-radius: 14px;
+  background: rgba(10, 26, 20, 0.42);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.btxfilter__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; min-width: 0; }
+.btxfilter__label {
+  padding-left: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--kicker);
+}
+.btxfilter__select { width: 100%; max-width: 100%; min-height: 38px; font-size: 14px; }
+.btxfilter__clear { flex: none; min-height: 38px; padding: 6px 12px; }
+@media (min-width: 720px) {
+  .btxfilters { padding: 9px 12px; }
+  .btxfilter__field { max-width: 340px; }
+}
 .btxlist { list-style: none; margin: 0; padding: 0; }
 .btx {
   display: grid;
