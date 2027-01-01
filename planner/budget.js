@@ -256,6 +256,28 @@
     return PB.catsCard({ list: m.list, byCat: m.byCat, limits: m.limits, pickColorFor: pickColorFor, newColor: newColor, warn: warnSave });
   }
 
+  /* After a limit change, redraw just that category row and the summary,
+     so the field the person moves to next keeps focus and its typing. */
+  function syncCatRow(catId) {
+    var oldInput = $sel('input[data-change="budgetLimit"][data-cat="' + catId + '"]');
+    var oldRow = oldInput && oldInput.closest ? oldInput.closest('.bcat') : null;
+    if (!oldRow) return false;
+    var m = monthInfo();
+    var holder = document.createElement('div');
+    holder.innerHTML = PB.catsCard({ list: m.list, byCat: m.byCat, limits: m.limits, pickColorFor: pickColorFor, newColor: newColor, warn: '' });
+    var rows = holder.querySelectorAll('.bcat');
+    var newRow = null;
+    for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-cat') === catId) { newRow = rows[i]; break; }
+    if (!newRow) return false;
+    oldRow.parentNode.replaceChild(newRow, oldRow);
+    var oldHero = $sel('.budgetmain .bhero');
+    if (oldHero) {
+      holder.innerHTML = summaryCard();
+      oldHero.parentNode.replaceChild(holder.firstChild, oldHero);
+    }
+    return true;
+  }
+
   function accountsCard() {
     var items = data && Array.isArray(data.items) ? data.items : [];
     var busyLine = busy === 'link' ? 'Plaid is opening\u2026' : busy === 'exchange' ? 'Linking your bank\u2026' : busy === 'sync' ? 'Refreshing bank data\u2026' : '';
@@ -656,9 +678,7 @@
       var c = list && findCat(cat, list);
       if (!c) return;
       c.amount = parseMoney(t.value);
-      renderBudget();
-      var inp = $sel('input[data-change="budgetLimit"][data-cat="' + cat + '"]');
-      if (inp) { try { inp.focus({ preventScroll: true }); } catch (err) { inp.focus(); } }
+      if (!syncCatRow(cat)) renderBudget();
       persist({ categories: list }, 'the amount').then(function (ok) { if (!ok) renderBudget(); });
     } else if (ch === 'catName') {
       var list2 = localCats();
@@ -669,7 +689,6 @@
       if (list2.some(function (x) { return x.id !== c2.id && x.label.toLowerCase() === label.toLowerCase(); })) { toast('That category already exists'); renderBudget(); return; }
       if (label === c2.label) return;
       c2.label = label;
-      renderBudget();
       persist({ categories: list2 }, 'the new name').then(function (ok) { if (!ok) renderBudget(); });
     } else if (ch === 'catColor') {
       var list3 = localCats();
