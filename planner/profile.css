@@ -1,0 +1,15 @@
+/* Will's Planner — greeting name fields in the Account card. */
+
+.namefield { display: block; margin: 0 0 8px; }
+.namefield__label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.namefield .nameinput { width: 100%; }
+.accessadd .namefield { flex: 1 1 100%; margin: 6px 0 0; }
+.accessadd .syncinput { flex: 1 1 220px; }
