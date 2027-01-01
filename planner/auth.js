@@ -1,8 +1,9 @@
 /* Sign-in for Will's Planner.
-   Email one-time sign-in through Supabase Auth. The session (access + refresh
-   token) is saved on this device, so each device signs in once. No budget key,
-   Plaid key, Notion token or sync code is ever typed on the page. All secrets
-   live on the server. */
+   Email + password through Supabase Auth, with an email sign-in link as a
+   fallback. The session (access + refresh token) is saved on this device and
+   refreshed automatically, so each device signs in once and stays signed in.
+   No budget key, Plaid key, Notion token or sync code is ever typed on the
+   page. All secrets live on the server. */
 window.PlannerAuth = (function (global) {
   'use strict';
 
@@ -184,6 +185,63 @@ window.PlannerAuth = (function (global) {
     });
   }
 
+  /* Sign in with email and password (after a password is set). */
+  function signInWithPassword(email, password) {
+    var e = String(email || '').trim().toLowerCase();
+    var p = String(password || '');
+    if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, message: 'Enter a valid email address.' });
+    if (!p) return Promise.resolve({ ok: false, message: 'Enter your password. Or leave it empty and we email you a sign-in link.' });
+    return fetch(AUTH_BASE + '/token?grant_type=password', {
+      method: 'POST',
+      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: e, password: p }),
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        if (!res.ok || !d || !d.access_token) {
+          var msg = (d && (d.msg || d.message || d.error_description || d.error)) || '';
+          if (res.status === 429 || /rate limit/i.test(msg)) {
+            return { ok: false, message: 'Too many tries just now. Wait a minute, then try again.' };
+          }
+          if (res.status === 400 || /invalid/i.test(msg)) {
+            return { ok: false, message: 'That email and password did not match. Try again, or tap "Email me a sign-in link instead".' };
+          }
+          return { ok: false, message: msg || 'Could not sign you in. Try again.' };
+        }
+        return finishSignIn(d, (d.user && d.user.email) || e);
+      });
+    }).catch(function () {
+      return { ok: false, message: 'Could not reach the sign-in service. Check your connection and try again.' };
+    });
+  }
+
+  /* Save a password for the signed-in email. Later sign-ins can use it instead of an email link. */
+  function setPassword(password) {
+    var p = String(password || '');
+    if (p.length < 8) return Promise.resolve({ ok: false, message: 'Use at least 8 characters for the password.' });
+    var s = readSession();
+    if (!s) return Promise.resolve({ ok: false, message: 'Sign in first, then set a password.' });
+    return apiToken().then(function (token) {
+      if (!token) return { ok: false, message: 'Sign in again, then set a password.' };
+      return fetch(AUTH_BASE + '/user', {
+        method: 'PUT',
+        headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: p }),
+        cache: 'no-store'
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (d) {
+          if (res.ok && d && d.id) return { ok: true };
+          var msg = (d && (d.msg || d.message || d.error_description || d.error)) || '';
+          if (/should be different|same.*password/i.test(msg)) return { ok: false, message: 'That is already your password. Pick a new one.' };
+          if (/weak|short|length|characters/i.test(msg)) return { ok: false, message: 'Use at least 8 characters. Mix letters and numbers.' };
+          return { ok: false, message: msg || 'Could not save the password. Try again.' };
+        });
+      });
+    }).catch(function () {
+      return { ok: false, message: 'Could not reach the sign-in service. Check your connection and try again.' };
+    });
+  }
+
   function verifyCode(email, code) {
     var e = String(email || '').trim().toLowerCase();
     var t = String(code || '').replace(/\s+/g, '');
@@ -227,7 +285,7 @@ window.PlannerAuth = (function (global) {
   }
   function setBusy(on) {
     busy = !!on;
-    ['signinSend', 'signinVerify', 'signinResend', 'signinChange'].forEach(function (id) {
+    ['signinSend', 'signinLink', 'signinVerify', 'signinResend', 'signinChange'].forEach(function (id) {
       var b = $id(id);
       if (b) b.disabled = busy;
     });
@@ -236,6 +294,8 @@ window.PlannerAuth = (function (global) {
     var step1 = $id('signinStep1'), step2 = $id('signinStep2');
     if (step1) step1.hidden = false;
     if (step2) step2.hidden = true;
+    var pw = $id('signinPassword');
+    if (pw) pw.value = '';
     showErr('signinErr', '');
     showErr('signinErr2', '');
   }
@@ -260,6 +320,19 @@ window.PlannerAuth = (function (global) {
       if (!r.ok) { showErr('signinErr', r.message); return; }
       sentEmail = r.email;
       showStep2();
+    });
+  }
+  function doPassword() {
+    if (busy) return;
+    var em = $id('signinEmail'), pw = $id('signinPassword');
+    var email = em ? em.value : '', pass = pw ? pw.value : '';
+    showErr('signinErr', '');
+    showErr('signinErr2', '');
+    setBusy(true);
+    signInWithPassword(email, pass).then(function (r) {
+      setBusy(false);
+      if (!r.ok) { showErr('signinErr', r.message); return; }
+      if (global.location && global.location.reload) global.location.reload();
     });
   }
   function doVerify() {
@@ -287,10 +360,15 @@ window.PlannerAuth = (function (global) {
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var step2 = $id('signinStep2');
-        if (step2 && !step2.hidden) doVerify();
-        else { var em = $id('signinEmail'); doSend(em ? em.value : ''); }
+        if (step2 && !step2.hidden) { doVerify(); return; }
+        var pw = $id('signinPassword');
+        if (pw && pw.value) { doPassword(); return; }
+        var em = $id('signinEmail');
+        doSend(em ? em.value : '');
       });
     }
+    var linkBtn = $id('signinLink');
+    if (linkBtn) linkBtn.addEventListener('click', function () { if (busy) return; var em = $id('signinEmail'); doSend(em ? em.value : ''); });
     var resend = $id('signinResend');
     if (resend) resend.addEventListener('click', function () { if (sentEmail) doSend(sentEmail); });
     var change = $id('signinChange');
@@ -398,6 +476,8 @@ window.PlannerAuth = (function (global) {
     refreshAccess: refreshAccess,
     apiToken: apiToken,
     sendEmail: sendEmail,
+    signInWithPassword: signInWithPassword,
+    setPassword: setPassword,
     verifyCode: verifyCode,
     signOut: signOut,
     lost: lost,
