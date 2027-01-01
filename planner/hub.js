@@ -259,13 +259,107 @@ window.PlannerHub = (function () {
     var pct = opts.pct;
     var subHtml = opts.subHtml || (sub ? esc(sub) : '');
     var aria = 'Open ' + (opts.name || label) + ': ' + main + (sub ? '. ' + stripTags(sub) : '') + '.';
-    return '<button type="button" class="hubcard' + tone + '" data-action="tab-go" data-tab="' + tab + '" aria-label="' + esc(aria) + '">' +
+    return '<button type="button" class="hubcard' + tone + '" data-action="tab-go" data-tab="' + tab + '" data-widget="' + tab + '" aria-label="' + esc(aria) + '">' +
       '<span class="hubcard__top">' + iconHtml + '<span class="hubcard__arrow" aria-hidden="true">' + sym('chev-r') + '</span></span>' +
       '<span class="hubcard__label">' + esc(label) + (opts.labelIcon ? '<span class="hubcard__daylight" aria-hidden="true">' + opts.labelIcon + '</span>' : '') + '</span>' +
       '<span class="hubcard__num">' + esc(main) + '</span>' +
       (subHtml ? '<span class="hubcard__sub">' + subHtml + '</span>' : '') +
       (typeof pct === 'number' ? '<span class="hubcard__bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
     '</button>';
+  }
+
+  /* ---------- Home widgets: each person's own cards and order ---------- */
+  var WIDGET_IDS = ['calendar', 'tasks', 'budget', 'worship', 'home', 'family', 'habits', 'goals'];
+  var WIDGET_META = {
+    calendar: { name: 'Calendar', icon: 'cal' },
+    tasks: { name: 'Tasks', icon: 'check-sq' },
+    budget: { name: 'Budget', icon: 'wallet' },
+    worship: { name: 'Worship', icon: 'sun' },
+    home: { name: 'House & car', icon: 'home' },
+    family: { name: 'Family', icon: 'heart' },
+    habits: { name: 'Daily habits', icon: 'drop' },
+    goals: { name: 'Goals', icon: 'flag' }
+  };
+  var widgetDlg = null;
+  var widgetDraft = [];
+
+  function authApi() { return window.PlannerAuth || null; }
+  function accessibleWidgets() {
+    return WIDGET_IDS.filter(function (id) { return can(id); });
+  }
+  function savedWidgets() {
+    var A = authApi();
+    return A && A.widgets ? A.widgets() : [];
+  }
+  function visibleWidgets() {
+    var avail = accessibleWidgets();
+    var saved = savedWidgets();
+    if (!saved || !saved.length) return avail;
+    var out = [];
+    saved.forEach(function (id) { if (avail.indexOf(id) !== -1 && out.indexOf(id) === -1) out.push(id); });
+    return out.length ? out : avail;
+  }
+  function fullWidgetOrder() {
+    var avail = accessibleWidgets();
+    var saved = savedWidgets();
+    if (!saved || !saved.length) return avail.map(function (id) { return { id: id, on: true }; });
+    var out = [];
+    saved.forEach(function (id) {
+      if (avail.indexOf(id) !== -1 && !out.some(function (x) { return x.id === id; })) out.push({ id: id, on: true });
+    });
+    avail.forEach(function (id) {
+      if (!out.some(function (x) { return x.id === id; })) out.push({ id: id, on: false });
+    });
+    return out.length ? out : avail.map(function (id) { return { id: id, on: true }; });
+  }
+  function renderWidgetList() {
+    var list = $id('widgetList');
+    if (!list) return;
+    var onCount = widgetDraft.filter(function (x) { return x.on; }).length;
+    list.innerHTML = widgetDraft.map(function (w, i) {
+      var meta = WIDGET_META[w.id] || { name: w.id, icon: 'grid' };
+      var lastOn = w.on && onCount <= 1;
+      return '<li class="widgetrow' + (w.on ? '' : ' is-off') + '" data-widget="' + w.id + '">' +
+        '<label class="widgetrow__check">' +
+          '<input type="checkbox" data-widget-toggle data-widget="' + w.id + '"' + (w.on ? ' checked' : '') + (lastOn ? ' disabled' : '') + ' aria-label="Show ' + esc(meta.name) + ' card">' +
+          '<span class="widgetrow__icon" data-widget="' + w.id + '" aria-hidden="true">' + sym(meta.icon) + '</span>' +
+          '<span class="widgetrow__name">' + esc(meta.name) + '</span>' +
+        '</label>' +
+        '<span class="widgetrow__btns">' +
+          '<button type="button" class="iconbtn iconbtn--sm" data-action="widget-up" data-widget="' + w.id + '" aria-label="Move ' + esc(meta.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>' + sym('up') + '</button>' +
+          '<button type="button" class="iconbtn iconbtn--sm" data-action="widget-down" data-widget="' + w.id + '" aria-label="Move ' + esc(meta.name) + ' down"' + (i === widgetDraft.length - 1 ? ' disabled' : '') + '>' + sym('down') + '</button>' +
+        '</span>' +
+      '</li>';
+    }).join('');
+  }
+  function saveWidgetDraft() {
+    var A = authApi();
+    if (!A || !A.saveWidgets) return;
+    var visible = widgetDraft.filter(function (x) { return x.on; }).map(function (x) { return x.id; });
+    A.saveWidgets(visible).then(function (r) {
+      if (r && r.ok) {
+        render();
+        return;
+      }
+      widgetDraft = fullWidgetOrder();
+      renderWidgetList();
+      render();
+      if (window.PlannerUI && window.PlannerUI.toast) window.PlannerUI.toast((r && r.message) || 'Could not save your widgets. Try again.');
+    });
+  }
+  function openWidgets() {
+    widgetDlg = $id('widgetDialog');
+    if (!widgetDlg) return;
+    widgetDraft = fullWidgetOrder();
+    renderWidgetList();
+    if (typeof widgetDlg.showModal === 'function') { if (!widgetDlg.open) widgetDlg.showModal(); }
+    else widgetDlg.setAttribute('open', '');
+  }
+  function closeWidgets() {
+    if (!widgetDlg) widgetDlg = $id('widgetDialog');
+    if (!widgetDlg) return;
+    if (typeof widgetDlg.close === 'function') widgetDlg.close();
+    else widgetDlg.removeAttribute('open');
   }
 
   function renderBudgetCard() {
@@ -305,70 +399,68 @@ window.PlannerHub = (function () {
     var body = $id('hubBody');
     if (!body) return;
     var today = U.todayISO();
-    var html = '';
-
-    if (can('calendar')) {
-      var c = calCounts();
-      var d = parseDate(today);
-      var hour = new Date().getHours();
-      var sub = longDay(today) + ' \u00b7 ' + c.week + (c.week === 1 ? ' event' : ' events') + ' in the next 7 days';
-      html += card('calendar', iconDate(d.getDate()), String(c.today), greetingNow(), sub, {
-        name: 'Calendar', clear: c.today === 0,
-        labelIcon: sym(hour >= 6 && hour < 19 ? 'sun' : 'moon')
-      });
-    }
-    if (can('tasks')) {
-      var t = taskCounts();
-      var tsub = t.due ? (t.late ? t.late + ' overdue \u00b7 ' : '') + t.today + ' due today' : 'Nothing due today';
-      var tpct = t.totalToday > 0 ? pctOf(t.doneToday, t.totalToday) : null;
-      if (tpct !== null && t.doneToday > 0) tsub += ' \u00b7 ' + t.doneToday + ' done';
-      html += card('tasks', iconSym(t.late ? 'flame' : 'check-sq'), String(t.due), t.due === 1 ? 'Task due today or late' : 'Tasks due today or late', tsub, {
-        warn: t.late > 0, clear: t.due === 0, pct: tpct
-      });
-    }
-    if (can('budget')) html += '<span id="hubBudgetSlot" class="hubcardwrap"></span>';
-    if (can('worship')) {
-      var w = worshipCounts();
-      if (!w) {
-        html += card('worship', iconPco(), '\u2014', 'Next Sunday', 'No Sunday planned yet');
-      } else if (w.isToday && w.times) {
-        var wsub = esc(w.times) + (w.nextIso
-          ? ' \u00b7 <span class="hubcard__count" data-countdown="' + esc(w.nextIso) + '">' + esc(countdownText(w.nextIso)) + '</span>'
-          : ' \u00b7 all done for today');
-        html += card('worship', iconPco(), 'Today', 'Sunday services', stripTags(wsub), {
-          subHtml: wsub, pct: w.pct, name: 'Worship'
+    var builders = {
+      calendar: function () {
+        var c = calCounts();
+        var d = parseDate(today);
+        var hour = new Date().getHours();
+        var sub = longDay(today) + ' \u00b7 ' + c.week + (c.week === 1 ? ' event' : ' events') + ' in the next 7 days';
+        return card('calendar', iconDate(d.getDate()), String(c.today), greetingNow(), sub, {
+          name: 'Calendar', clear: c.today === 0,
+          labelIcon: sym(hour >= 6 && hour < 19 ? 'sun' : 'moon')
         });
-      } else {
+      },
+      tasks: function () {
+        var t = taskCounts();
+        var tsub = t.due ? (t.late ? t.late + ' overdue \u00b7 ' : '') + t.today + ' due today' : 'Nothing due today';
+        var tpct = t.totalToday > 0 ? pctOf(t.doneToday, t.totalToday) : null;
+        if (tpct !== null && t.doneToday > 0) tsub += ' \u00b7 ' + t.doneToday + ' done';
+        return card('tasks', iconSym(t.late ? 'flame' : 'check-sq'), String(t.due), t.due === 1 ? 'Task due today or late' : 'Tasks due today or late', tsub, {
+          warn: t.late > 0, clear: t.due === 0, pct: tpct
+        });
+      },
+      budget: function () { return '<span id="hubBudgetSlot" class="hubcardwrap"></span>'; },
+      worship: function () {
+        var w = worshipCounts();
+        if (!w) return card('worship', iconPco(), '\u2014', 'Next Sunday', 'No Sunday planned yet');
+        if (w.isToday && w.times) {
+          var wsub = esc(w.times) + (w.nextIso
+            ? ' \u00b7 <span class="hubcard__count" data-countdown="' + esc(w.nextIso) + '">' + esc(countdownText(w.nextIso)) + '</span>'
+            : ' \u00b7 all done for today');
+          return card('worship', iconPco(), 'Today', 'Sunday services', stripTags(wsub), {
+            subHtml: wsub, pct: w.pct, name: 'Worship'
+          });
+        }
         var wline = (w.kind === 'local' ? w.title + ' \u00b7 ' + w.detail : w.detail);
-        html += card('worship', iconPco(), shortDate(w.when), 'Next Sunday', wline, {
-          pct: w.pct
+        return card('worship', iconPco(), shortDate(w.when), 'Next Sunday', wline, { pct: w.pct });
+      },
+      home: function () {
+        var h = homeCounts();
+        var hsub = h.overdue ? h.overdue + ' overdue \u00b7 ' + h.week + ' due in 7 days' : h.week + ' due in the next 7 days';
+        return card('home', iconSym(h.isCar ? 'wrench' : 'home'), String(h.total), h.total === 1 ? 'House & car item' : 'House & car items', hsub, {
+          warn: h.overdue > 0, clear: h.overdue === 0
+        });
+      },
+      family: function () {
+        var f = familyCounts();
+        return card('family', iconSym('heart'), String(f.count), f.count === 1 ? 'Family item ahead' : 'Family items ahead', f.next ? 'Next: ' + f.next.title + ' \u00b7 ' + shortDate(f.next.date) : 'Nothing coming up');
+      },
+      habits: function () {
+        var hb = habitCounts();
+        var hsub = (hb.done === hb.total ? 'All done' : (hb.total - hb.done) + ' left today') + (hb.best > 0 ? ' \u00b7 best streak ' + hb.best + (hb.best === 1 ? ' day' : ' days') : '');
+        return card('habits', iconSym(hb.best >= 3 ? 'flame' : 'leaf'), hb.done + '/' + hb.total, 'Habits done today', hsub, {
+          pct: pctOf(hb.done, hb.total), clear: hb.done === hb.total
+        });
+      },
+      goals: function () {
+        var g = goalCounts();
+        return card('goals', iconSym('target'), String(g.done), g.done === 1 ? 'Goal reached' : 'Goals reached', g.total ? g.open + ' open \u00b7 ' + g.total + ' total' : 'No goals yet', {
+          pct: pctOf(g.done, g.total), clear: g.total > 0 && g.open === 0
         });
       }
-    }
-    if (can('home')) {
-      var h = homeCounts();
-      var hsub = h.overdue ? h.overdue + ' overdue \u00b7 ' + h.week + ' due in 7 days' : h.week + ' due in the next 7 days';
-      html += card('home', iconSym(h.isCar ? 'wrench' : 'home'), String(h.total), h.total === 1 ? 'House & car item' : 'House & car items', hsub, {
-        warn: h.overdue > 0, clear: h.overdue === 0
-      });
-    }
-    if (can('family')) {
-      var f = familyCounts();
-      html += card('family', iconSym('heart'), String(f.count), f.count === 1 ? 'Family item ahead' : 'Family items ahead', f.next ? 'Next: ' + f.next.title + ' \u00b7 ' + shortDate(f.next.date) : 'Nothing coming up');
-    }
-    if (can('habits')) {
-      var hb = habitCounts();
-      var hsub = (hb.done === hb.total ? 'All done' : (hb.total - hb.done) + ' left today') + (hb.best > 0 ? ' \u00b7 best streak ' + hb.best + (hb.best === 1 ? ' day' : ' days') : '');
-      html += card('habits', iconSym(hb.best >= 3 ? 'flame' : 'leaf'), hb.done + '/' + hb.total, 'Habits done today', hsub, {
-        pct: pctOf(hb.done, hb.total), clear: hb.done === hb.total
-      });
-    }
-    if (can('goals')) {
-      var g = goalCounts();
-      html += card('goals', iconSym('target'), String(g.done), g.done === 1 ? 'Goal reached' : 'Goals reached', g.total ? g.open + ' open \u00b7 ' + g.total + ' total' : 'No goals yet', {
-        pct: pctOf(g.done, g.total), clear: g.total > 0 && g.open === 0
-      });
-    }
+    };
+    var ids = visibleWidgets();
+    var html = ids.map(function (id) { return builders[id] ? builders[id]() : ''; }).join('');
 
     if (!html) html = '<p class="hubempty">No tabs are open for this email yet. Ask Will to give access.</p>';
     body.innerHTML = '<div class="hubgrid">' + html + '</div>';
@@ -397,6 +489,51 @@ window.PlannerHub = (function () {
         window.PlannerUI.registerRerender(function () { render(); loadStats(false); });
       }
       S.subscribe(function () { render(); });
+      window.addEventListener('planner:widgets', function () { render(); });
+      window.addEventListener('planner:access', function () { render(); });
+      document.addEventListener('click', function (e) {
+        var t = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+        if (!t) return;
+        var a = t.dataset.action;
+        if (a === 'widgets-open') { openWidgets(); return; }
+        if (a === 'widgets-close') { closeWidgets(); return; }
+        if (a === 'widgets-reset') {
+          widgetDraft = accessibleWidgets().map(function (id) { return { id: id, on: true }; });
+          renderWidgetList();
+          saveWidgetDraft();
+          return;
+        }
+        if (a === 'widget-up' || a === 'widget-down') {
+          var id = t.dataset.widget;
+          var i = widgetDraft.findIndex(function (x) { return x.id === id; });
+          var j = i + (a === 'widget-up' ? -1 : 1);
+          if (i < 0 || j < 0 || j >= widgetDraft.length) return;
+          var tmp = widgetDraft[i]; widgetDraft[i] = widgetDraft[j]; widgetDraft[j] = tmp;
+          renderWidgetList();
+          saveWidgetDraft();
+        }
+      });
+      var wlist = $id('widgetList');
+      if (wlist) {
+        wlist.addEventListener('change', function (e) {
+          var cb = e.target && e.target.closest ? e.target.closest('input[data-widget-toggle]') : null;
+          if (!cb) return;
+          var id = cb.dataset.widget;
+          var item = widgetDraft.filter(function (x) { return x.id === id; })[0];
+          if (!item) return;
+          var onCount = widgetDraft.filter(function (x) { return x.on; }).length;
+          if (item.on && !cb.checked && onCount <= 1) { cb.checked = true; return; }
+          item.on = cb.checked;
+          renderWidgetList();
+          saveWidgetDraft();
+        });
+      }
+      var wdlg = $id('widgetDialog');
+      if (wdlg) {
+        wdlg.addEventListener('click', function (e) {
+          if (e.target === wdlg) closeWidgets();
+        });
+      }
       setInterval(tickCountdowns, 30000);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
