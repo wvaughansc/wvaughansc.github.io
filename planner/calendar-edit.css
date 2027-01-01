@@ -1,0 +1,20 @@
+/* Will's Planner — Google Calendar event editing from the Calendar tab.
+   Uses the dark forest green theme variables. */
+
+/* The add button sits beside Calendars under the month grid. */
+.calfoot { flex-wrap: wrap; gap: 8px; }
+.calfoot .addbtn { min-height: 38px; }
+.addbtn.gce-new { border-color: rgba(122, 214, 166, 0.5); }
+
+/* Google events are editable when the calendar connection is on. */
+.ev--edit .ev__area { color: var(--sky); }
+.ev--edit { cursor: pointer; }
+
+/* Small hint at the top of the Google event sheet. */
+.gcedlg .gcehint {
+  margin: -2px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.gcedlg .sheet__actions .btn { min-height: 40px; }
