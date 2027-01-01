@@ -112,7 +112,8 @@ html.is-boot .wrap > .section { animation: rv-up 0.55s cubic-bezier(0.22, 0.9, 0
 }
 
 /* ---------- ambient background: deep forest with slow green, teal and gold ---------- */
-html, body { background-color: #07130f; }
+html { background-color: #07130f; }
+body { background-color: transparent; }
 body::before {
   content: "";
   position: fixed;
