@@ -7,7 +7,7 @@ No secret value goes in this file, the repo, or chat.
 
 | Part | Works now? | What you must do |
 | --- | --- | --- |
-| Planner page (GitHub Pages) | Live | Sign in once per device (section 1) |
+| Planner page (GitHub Pages) | Live | Set a password once, then sign in once per device (section 1) |
 | Live data: Google Calendar, Notion tasks, Planning Center | Live (GitHub Action refreshes it) | Nothing |
 | Sync between devices | Live | Nothing; it follows your sign-in (no code) |
 | Editable layout + calendars | Live | Nothing (no keys) |
@@ -15,21 +15,30 @@ No secret value goes in this file, the repo, or chat.
 | Home hub + tabs | Live | Nothing. The page opens on Home with counts from your tabs |
 | People with access + tabs | Live | You (the owner) add people and tick the tabs they can open in the Account card |
 
-## 1. Sign in (once per device)
+## 1. Sign in (set a password once, then sign in once per device)
 
 1. Open https://wvaughansc.github.io/planner/.
-2. Type your allowed email (`wvaughan@gracechurchsc.org`) and tap **Send sign-in email**.
-3. Open the email from Supabase and tap **Sign in**. That signs this device in.
-   If the email shows a code instead of a link, type the code in the box and tap
+2. First time: type your allowed email (`wvaughan@gracechurchsc.org`), leave
+   the password empty, and tap **Sign in** (or **Email me a sign-in link
+   instead**). Open the email from Supabase and tap **Sign in**. If the email
+   shows a code instead of a link, type the code in the box and tap
    **Sign in with code**.
-4. The planner opens with everything: live feed, calendar, Notion tasks,
-   Planning Center plans, budget, banks and remembered merchants. No keys are
-   typed on any device.
-5. The device stays signed in. To sign out, use **Account -> Sign out on this
-   device** at the bottom of the page. Signing out clears saved planner data on
-   that device.
+3. In the **Account** card on the Home tab, type a password (8+ characters) and
+   tap **Save password**. The password is saved for your email. It works on
+   every device.
+4. On each device, sign in once with your email and password. The planner opens
+   with everything: live feed, calendar, Notion tasks, Planning Center plans,
+   budget, banks and remembered merchants. No keys are typed on any device.
+5. The device stays signed in for a long time. To sign out, use **Account ->
+   Sign out on this device** at the bottom of the page. Signing out clears saved
+   planner data on that device.
 
 Notes:
+- The password is only a sign-in method. The allowlist still decides who gets
+  in: an email that is not on the list cannot get in with a password either.
+- Forgot the password? Sign out, then leave the password empty and tap
+  **Sign in** to get a one-time sign-in email. Then set a new password in the
+  Account card.
 - The sign-in email comes from the Supabase project's built-in mailer. It
   allows only 2 emails per hour. If one does not arrive, check spam, then wait
   before trying again.
@@ -91,8 +100,7 @@ Full detail: [BUDGET-SETUP.md](BUDGET-SETUP.md).
 Sync no longer uses a code. It is on for every signed-in device: your own
 events, tasks, goals, habits, calendars, layout and category picks stay the
 same on your phone and computer. Old sync data was moved to the account
-record. For a person with only some tabs, sync reads and writes only those
-tabs; the rest of the planner copy is not sent and not changed by them.
+record.
 
 ## 6. Accounts
 

@@ -224,13 +224,16 @@ body.is-layout-editing .calbar { pointer-events: none; }
 .tabbar::-webkit-scrollbar { display: none; }
 .tabbar .tab { flex: 0 0 auto; min-width: 58px; padding-left: 8px; padding-right: 8px; }
 
-/* ---------- Home hub cards ---------- */
+/* ---------- Home hub cards (KPI tiles) ---------- */
 .section--hub { margin-bottom: 22px; }
 .hubgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 0 0 20px;
+}
+@media (min-width: 640px) {
+  .hubgrid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
 }
 .hubcardwrap { display: contents; }
 .hubcard {
@@ -238,11 +241,14 @@ body.is-layout-editing .calbar { pointer-events: none; }
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  min-height: 132px;
-  padding: 13px 15px 14px;
+  min-height: 156px;
+  min-width: 0;
+  padding: 14px 15px 14px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: var(--card);
+  background:
+    radial-gradient(120% 95% at 100% 0%, rgba(122, 214, 166, 0.10), transparent 60%),
+    linear-gradient(180deg, var(--card-2) 0%, var(--card) 70%);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -253,26 +259,81 @@ body.is-layout-editing .calbar { pointer-events: none; }
   touch-action: manipulation;
   transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
-.hubcard:hover { border-color: rgba(122, 214, 166, 0.5); box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.7); }
+.hubcard:hover { border-color: rgba(122, 214, 166, 0.5); box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.75); }
 .hubcard:active { transform: scale(0.985); }
 .hubcard:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
-.hubcard__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.hubcard__icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(122, 214, 166, 0.14); color: var(--sky); }
-.hubcard__icon svg { width: 18px; height: 18px; }
-.hubcard__arrow { display: inline-flex; color: var(--ink-faint); }
-.hubcard__arrow svg { width: 15px; height: 15px; }
-.hubcard__num {
-  font-family: var(--font-display);
-  font-size: clamp(1.7rem, 1.4rem + 1vw, 2.2rem);
-  font-weight: 600;
-  line-height: 1.05;
-  color: var(--ink);
+.hubcard__top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.hubcard__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: rgba(122, 214, 166, 0.14); color: var(--sky); }
+.hubcard__icon svg { width: 17px; height: 17px; }
+.hubcard__arrow { display: inline-flex; flex: none; color: var(--ink-faint); }
+.hubcard__arrow svg { width: 14px; height: 14px; }
+.hubcard__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--kicker);
   overflow-wrap: anywhere;
 }
-.hubcard.is-warn .hubcard__num { color: var(--warm, #e69a63); }
-.hubcard__label { margin-top: 3px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-2, var(--ink)); overflow-wrap: anywhere; }
-.hubcard__sub { margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--ink-soft); overflow-wrap: anywhere; }
+.hubcard__num {
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 1.45rem + 1.2vw, 2.45rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hubcard.is-warn .hubcard__num { color: var(--amber, #e69a63); }
+.hubcard__sub { margin-top: 4px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2, var(--ink)); overflow-wrap: anywhere; }
+.hubcard__bar {
+  display: block;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: rgba(122, 214, 166, 0.14);
+  overflow: hidden;
+}
+.hubcard__bar i {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3f9e72 0%, #7ad6a6 100%);
+  transition: width 0.4s cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+.hubcard.is-warn .hubcard__bar i { background: linear-gradient(90deg, #c98452 0%, #e69a63 100%); }
+.hubcard__cheer {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.hubcard__spark { flex: none; font-style: normal; font-size: 11px; line-height: 1.55; color: var(--sky); }
 .hubempty { margin: 4px 4px 18px; font-size: 14px; color: var(--ink-soft); }
+
+/* Password block in the Account card */
+.pwblock { margin-top: 4px; margin-bottom: 12px; }
+.pwform { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 0 0 8px; }
+.pwform .syncinput { flex: 1 1 190px; }
+.pwform .btn { flex: none; height: 44px; }
+@media (max-width: 420px) {
+  .pwform .btn { width: 100%; }
+}
+
+/* Sign-in: extra link under the button */
+.signin .signin__row .btn { flex: 1 1 auto; justify-content: center; }
+.signin__alt { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: #8fb3a0; text-align: center; }
 
 /* The live data and account cards sit under the hub cards, not side by side. */
 .section--hub .feedbar, .section--hub .synccard { margin-top: 0; margin-bottom: 12px; }
