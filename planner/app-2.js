@@ -28,6 +28,7 @@
 
   var today2 = U.todayISO();
   var habitWeek = 0;
+  var goalError = '';
   var toast = UI.toast;
 
   /* ---------- date text helpers ---------- */
@@ -223,17 +224,44 @@
      GOALS
      ========================================================= */
   function goalRow(g) {
-    return '<li class="task goal' + (g.done ? ' is-done' : '') + '">' +
+    var shared = !!g.shared;
+    return '<li class="task goal' + (g.done ? ' is-done' : '') + (shared ? ' is-shared' : '') + '" data-goal="' + esc(g.id) + '">' +
       '<label class="check"><input type="checkbox" data-check="goal" data-id="' + esc(g.id) + '"' + (g.done ? ' checked' : '') + ' aria-label="Mark ' + esc(g.text || 'goal') + ' done"></label>' +
       '<div class="task__grow">' +
-        '<input type="text" class="checktext" data-edit="goalText" data-id="' + esc(g.id) + '" value="' + esc(g.text) + '" placeholder="What are you working toward" aria-label="Goal" maxlength="200" autocomplete="off">' +
+        '<div class="goal__line">' +
+          '<input type="text" class="checktext" data-edit="goalText" data-id="' + esc(g.id) + '" value="' + esc(g.text) + '" placeholder="What are you working toward" aria-label="Goal" maxlength="200" autocomplete="off">' +
+          (shared ? '<span class="goaltag" title="Shown on both accounts">Shared</span>' : '') +
+        '</div>' +
+        '<label class="goalshare"><input type="checkbox" data-check="goalShared" data-id="' + esc(g.id) + '"' + (shared ? ' checked' : '') + '><span>Shared</span></label>' +
       '</div>' +
       '<button type="button" class="delbtn" data-action="del-item" data-kind="goal" data-id="' + esc(g.id) + '" aria-label="Delete goal">' + icon('trash') + '</button>' +
     '</li>';
   }
 
+  function setGoalError(msg) {
+    var next = msg || '';
+    var changed = next !== goalError;
+    goalError = next;
+    var el = $id('goalMsg');
+    if (el) {
+      el.textContent = goalError;
+      el.hidden = !goalError;
+    }
+    if (changed && goalError) toast(goalError);
+  }
+
+  function saveGoal() {
+    S.save();
+    if (S.didSaveFail && S.didSaveFail()) {
+      setGoalError('Could not save that goal on this device. Check your browser storage and try again.');
+      return false;
+    }
+    if (goalError) setGoalError('');
+    return true;
+  }
+
   function renderGoals() {
-    var items = S.getState().goals;
+    var items = S.getState().goals.filter(U.goalVisible);
     var open = items.filter(function (g) { return !g.done; });
     var done = items.filter(function (g) { return g.done; });
     var html = '';
@@ -245,6 +273,7 @@
       html += '<p class="sublabel">Reached <span>' + done.length + '</span></p><ul class="tasklist tasklist--done goallist">' + done.map(goalRow).join('') + '</ul>';
     }
     html += '<button type="button" class="addbtn addbtn--wide" data-action="add-goal">' + icon('plus') + ' Add a goal</button>';
+    html += '<p class="goalmsg" id="goalMsg" role="alert"' + (goalError ? '' : ' hidden') + '>' + esc(goalError) + '</p>';
     $id('goalsBody').innerHTML = html;
   }
 
@@ -337,7 +366,7 @@
   function findHome(id) { return S.getState().home.filter(function (x) { return x.id === id; })[0] || null; }
   function findFamily(id) { return S.getState().family.filter(function (x) { return x.id === id; })[0] || null; }
   function findTask(id) { return S.getState().tasks.filter(function (x) { return x.id === id; })[0] || null; }
-  function findGoal(id) { return S.getState().goals.filter(function (x) { return x.id === id; })[0] || null; }
+  function findGoal(id) { return S.getState().goals.filter(function (x) { return x.id === id && U.goalVisible(x); })[0] || null; }
 
   function updateText(kind, parent, id, value) {
     if (kind === 'worshipTitle') {
@@ -364,7 +393,8 @@
     var t = e.target;
     if (t.dataset && t.dataset.edit) {
       updateText(t.dataset.edit, t.dataset.parent || '', t.dataset.id, t.value);
-      S.save();
+      if (t.dataset.edit === 'goalText') saveGoal();
+      else S.save();
       return;
     }
     if (t.hasAttribute && t.hasAttribute('data-habit-win')) {
@@ -405,10 +435,18 @@
     } else if (kind === 'goal') {
       var goal = findGoal(t.dataset.id); if (!goal) return;
       goal.done = t.checked;
-      S.save();
+      var doneOk = saveGoal();
       renderGoals();
       refocus('input[type="checkbox"][data-check="goal"][data-id="' + t.dataset.id + '"]');
-      toast(t.checked ? 'Goal reached' : 'Goal reopened');
+      if (doneOk) toast(t.checked ? 'Goal reached' : 'Goal reopened');
+    } else if (kind === 'goalShared') {
+      var sharedGoal = findGoal(t.dataset.id); if (!sharedGoal) return;
+      sharedGoal.shared = !!t.checked;
+      if (!sharedGoal.owner) sharedGoal.owner = U.accountEmail();
+      var sharedOk = saveGoal();
+      renderGoals();
+      refocus('input[type="checkbox"][data-check="goalShared"][data-id="' + t.dataset.id + '"]');
+      if (sharedOk) toast(t.checked ? 'Goal shared with both accounts' : 'Sharing turned off');
     }
   }
 
@@ -501,12 +539,12 @@
   }
 
   function addGoal() {
-    var it = { id: U.uid('goal'), text: '', done: false, at: 0 };
+    var it = { id: U.uid('goal'), text: '', done: false, shared: false, owner: U.accountEmail(), at: 0 };
     S.getState().goals.push(it);
-    S.save();
+    var ok = saveGoal();
     renderGoals();
     focusNew('input[data-edit="goalText"][data-id="' + it.id + '"]');
-    toast('Goal added');
+    if (ok) toast('Goal added');
   }
 
   /* ---------- delete items ---------- */
@@ -539,8 +577,8 @@
       toast('Task removed');
     } else if (kind === 'goal') {
       st.goals = st.goals.filter(function (x) { return x.id !== id; });
-      S.save(); renderGoals();
-      toast('Goal removed');
+      var delOk = saveGoal(); renderGoals();
+      if (delOk) toast('Goal removed');
     }
   }
 
