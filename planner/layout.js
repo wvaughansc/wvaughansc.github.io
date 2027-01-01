@@ -8,6 +8,15 @@
 
   var S = window.PlannerStore;
   var A = window.PlannerAuth;
+
+  /* The one-time rise on page load runs only at boot. A tab switch slides
+     the new pane in and never fades it from invisible, so nothing flashes. */
+  var rootEl = document.documentElement;
+  if (rootEl) {
+    rootEl.classList.add('is-boot');
+    setTimeout(function () { rootEl.classList.remove('is-boot'); }, 1100);
+  }
+
   function $id(id) { return document.getElementById(id); }
   function $sel(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -72,7 +81,9 @@
         var ra = rank[a.getAttribute('href')], rb = rank[b.getAttribute('href')];
         return (ra == null ? 999 : ra) - (rb == null ? 999 : rb);
       });
-      items.forEach(function (el) { box.appendChild(el); });
+      var cur = $all('a[href^="#"]', box);
+      var same = cur.length === items.length && cur.every(function (el, i) { return el === items[i]; });
+      if (!same) items.forEach(function (el) { box.appendChild(el); });
     });
   }
 
@@ -94,8 +105,11 @@
       if (!sec) return;
       var show = activeTab === id && canOpen(id) && L.hidden.indexOf(id) === -1;
       sec.hidden = !show;
-      if (anchor && anchor.parentNode === wrap) wrap.insertBefore(sec, anchor);
-      else wrap.appendChild(sec);
+      if (anchor && anchor.parentNode === wrap) {
+        if (sec.parentNode !== wrap || sec.nextElementSibling !== anchor) wrap.insertBefore(sec, anchor);
+      } else if (sec.parentNode !== wrap || sec.nextElementSibling) {
+        wrap.appendChild(sec);
+      }
 
       var old = $sel('.layctl', sec);
       if (old) old.remove();
@@ -200,14 +214,25 @@
     setTimeout(done, 420);
   }
 
+  /* Jump straight to the top before the pane changes, so Safari does not
+     smooth-scroll through a page whose height is about to change. */
+  function jumpTop() {
+    var sb = rootEl ? rootEl.style.scrollBehavior : '';
+    if (rootEl) rootEl.style.scrollBehavior = 'auto';
+    try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    if (rootEl) rootEl.style.scrollBehavior = sb;
+  }
+
   function setActive(id) {
     var L = S.layout.get();
     if (id !== HUB) {
       if (!canOpen(id) || L.hidden.indexOf(id) !== -1) id = HUB;
     }
     var prev = activeTab;
+    var switching = prev !== id;
     var dir = tabRank(id) >= tabRank(prev) ? 'pane-next' : 'pane-prev';
     activeTab = id;
+    if (switching) jumpTop();
     try {
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + id);
@@ -216,9 +241,11 @@
       }
     } catch (e) { /* ignore */ }
     applyLayout();
-    if (prev !== id) slideIn(id, dir);
-    if (window.PlannerHub && window.PlannerHub.onShow) window.PlannerHub.onShow();
-    try { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    if (switching) slideIn(id, dir);
+    if (id === HUB && window.PlannerHub && window.PlannerHub.onShow) window.PlannerHub.onShow();
+    if (!switching) {
+      try { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    }
   }
 
   var tabsApi = {
