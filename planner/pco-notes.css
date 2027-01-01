@@ -212,7 +212,7 @@
     width: 320px;
     max-width: min(360px, calc(100vw - 48px));
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: rgba(7, 20, 14, 0.97);
+    background: rgb(8, 22, 16);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
   }
   .pconote__preview { max-height: 170px; }
