@@ -313,6 +313,53 @@ body::before {
    ========================================================= */
 .goalscard { padding-bottom: 8px; }
 .goalscard .empty { margin: 2px 4px 12px; }
+.goal__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.goal__line .checktext { flex: 1 1 auto; min-width: 0; }
+.goaltag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 214, 166, 0.34);
+  background: rgba(122, 214, 166, 0.12);
+  color: var(--sky);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.goaltag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 2px rgba(122, 214, 166, 0.18); }
+.goalshare {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 1px 0 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.goalshare input { width: 16px; height: 16px; margin: 0; accent-color: var(--sky); cursor: pointer; }
+.goalshare input:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+.goalshare input:checked + span { color: var(--sky); }
+.goal.is-done .goaltag, .goal.is-done .goalshare { opacity: 0.62; }
+.goalmsg {
+  margin: 8px 6px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 130, 106, 0.42);
+  background: #46211b;
+  color: #f5a794;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.goalmsg[hidden] { display: none; }
 @media (min-width: 720px) {
   .goallist {
     display: grid;
