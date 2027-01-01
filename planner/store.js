@@ -23,6 +23,20 @@ window.PlannerStore = (function (global) {
   function isTime(s) { return typeof s === 'string' && /^\d{2}:\d{2}$/.test(s); }
   function uid(p) { return (p || 'id') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function str(v, max) { return typeof v === 'string' ? v.slice(0, max || 300) : ''; }
+  function accountEmail() {
+    var A = global.PlannerAuth;
+    try { return A && typeof A.email === 'function' ? String(A.email() || '').trim().toLowerCase() : ''; } catch (e) { return ''; }
+  }
+  /* A shared goal shows on both accounts. An unshared goal shows only on
+     the account that made it. Old goals with no owner stay shared. */
+  function goalVisible(g) {
+    if (!g) return false;
+    if (g.shared) return true;
+    var own = String(g.owner || '').trim().toLowerCase();
+    if (!own) return true;
+    var me = accountEmail();
+    return !me || own === me;
+  }
   function clampDate(v) { return isDate(v) ? v : todayISO(); }
   function num(v) { var n = Number(v); return isFinite(n) && n > 0 ? n : 0; }
   function nextSunday(fromISO, inclusive) {
@@ -223,8 +237,12 @@ window.PlannerStore = (function (global) {
       var text = str(t.text, 120);
       return { id: str(t.id, 60) || uid('tk'), text: text, due: isDate(t.due) ? t.due : '', done: !!t.done, demo: demoOf(t.demo, text, SEED_TASK_TITLES), at: num(t.at) };
     }) : [];
-    out.goals = Array.isArray(raw.goals) ? raw.goals.filter(function (g) { return g && typeof g === 'object' && str(g.text, 200); }).map(function (g) {
-      return { id: str(g.id, 60) || uid('goal'), text: str(g.text, 200), done: !!g.done, at: num(g.at) };
+    out.goals = Array.isArray(raw.goals) ? raw.goals.filter(function (g) {
+      return g && typeof g === 'object' && (str(g.text, 200) || str(g.owner, 80) || typeof g.shared === 'boolean');
+    }).map(function (g) {
+      var owner = str(g.owner, 80).trim().toLowerCase();
+      var shared = g.shared === true || (g.shared === undefined && !owner);
+      return { id: str(g.id, 60) || uid('goal'), text: str(g.text, 200), done: !!g.done, shared: shared, owner: owner, at: num(g.at) };
     }) : [];
     var srcBudget = Array.isArray(raw.budget) ? raw.budget : [];
     out.budget = budgetRows();
@@ -745,7 +763,7 @@ window.PlannerStore = (function (global) {
     KEY: KEY,
     util: {
       pad: pad, iso: iso, parseISO: parseISO, todayISO: todayISO, addDays: addDays, addDaysISO: addDaysISO,
-      isDate: isDate, uid: uid, nextSunday: nextSunday
+      isDate: isDate, uid: uid, nextSunday: nextSunday, accountEmail: accountEmail, goalVisible: goalVisible
     },
     AREAS: AREAS,
     FAMILY_TYPES: FAMILY_TYPES,
@@ -758,6 +776,8 @@ window.PlannerStore = (function (global) {
     save: save,
     subscribe: subscribe,
     didSaveFail: function () { return saveFailed; },
+    accountEmail: accountEmail,
+    goalVisible: goalVisible,
     events: events,
     sync: sync,
     budget: budget,
