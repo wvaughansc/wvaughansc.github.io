@@ -38,6 +38,7 @@ window.PlannerAuth = (function (global) {
       if (!s.email) return null;
       return {
         access: s.access, refresh: s.refresh, exp: Number(s.exp) || 0, email: s.email,
+        name: typeof s.name === 'string' ? s.name.slice(0, 60) : '',
         role: typeof s.role === 'string' ? s.role : '',
         tabs: Array.isArray(s.tabs) ? s.tabs.filter(function (t) { return typeof t === 'string'; }) : null
       };
@@ -52,6 +53,7 @@ window.PlannerAuth = (function (global) {
       refresh: String(data.refresh_token || ''),
       exp: Math.floor(Date.now() / 1000) + (Number(data.expires_in) || 3600),
       email: String(email || '').trim().toLowerCase(),
+      name: extra && typeof extra.name === 'string' ? extra.name.slice(0, 60) : (same ? (prev.name || '') : ''),
       role: extra && typeof extra.role === 'string' ? extra.role : (same ? prev.role : ''),
       tabs: extra && Array.isArray(extra.tabs) ? extra.tabs.slice() : (same && prev.tabs ? prev.tabs.slice() : null)
     };
@@ -173,7 +175,7 @@ window.PlannerAuth = (function (global) {
       }
       return res.json().catch(function () { return null; }).then(function (j) {
         if (j && j.ok && j.email && Array.isArray(j.tabs) && j.tabs.length) {
-          saveSession(data, j.email, { role: j.role || '', tabs: j.tabs });
+          saveSession(data, j.email, { role: j.role || '', tabs: j.tabs, name: typeof j.name === 'string' ? j.name : '' });
           return { ok: true, email: j.email };
         }
         clearSession();
@@ -215,7 +217,30 @@ window.PlannerAuth = (function (global) {
     });
   }
 
-  /* Save a password for the signed-in email. Later sign-ins can use it instead of an email link. */
+  /* Fallback: ask Supabase Auth directly to change this session's password. */
+  function directSetPassword(token, p) {
+    return fetch(AUTH_BASE + '/user', {
+      method: 'PUT',
+      headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: p }),
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        if (res.ok && d && d.id) return { ok: true };
+        var msg = (d && (d.msg || d.message || d.error_description || d.error)) || '';
+        if (res.status === 429 || /rate limit/i.test(msg)) return { ok: false, message: 'Too many tries just now. Wait a minute, then try again.' };
+        if (/should be different|same.*password/i.test(msg)) return { ok: false, message: 'That is already your password. Pick a new one.' };
+        if (/weak|short|length|characters/i.test(msg)) return { ok: false, message: 'Use at least 8 characters. Mix letters and numbers.' };
+        return { ok: false, message: msg || 'Could not save the password. Try again.' };
+      });
+    }).catch(function () {
+      return { ok: false, message: 'Could not reach the sign-in service. Check your connection and try again.' };
+    });
+  }
+
+  /* Save a password for the signed-in person. The planner server checks the
+     allowlist and changes only this person's own sign-in (never another one).
+     If the server route is not there yet, fall back to the direct sign-in call. */
   function setPassword(password) {
     var p = String(password || '');
     if (p.length < 8) return Promise.resolve({ ok: false, message: 'Use at least 8 characters for the password.' });
@@ -223,22 +248,23 @@ window.PlannerAuth = (function (global) {
     if (!s) return Promise.resolve({ ok: false, message: 'Sign in first, then set a password.' });
     return apiToken().then(function (token) {
       if (!token) return { ok: false, message: 'Sign in again, then set a password.' };
-      return fetch(AUTH_BASE + '/user', {
-        method: 'PUT',
+      return fetch(BUDGET_API_URL, {
+        method: 'POST',
         headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: p }),
+        body: JSON.stringify({ action: 'set-password', password: p }),
         cache: 'no-store'
       }).then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (d) {
-          if (res.ok && d && d.id) return { ok: true };
-          var msg = (d && (d.msg || d.message || d.error_description || d.error)) || '';
-          if (/should be different|same.*password/i.test(msg)) return { ok: false, message: 'That is already your password. Pick a new one.' };
-          if (/weak|short|length|characters/i.test(msg)) return { ok: false, message: 'Use at least 8 characters. Mix letters and numbers.' };
-          return { ok: false, message: msg || 'Could not save the password. Try again.' };
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (res.ok && j && j.ok) return { ok: true };
+          if (res.status === 401) return { ok: false, message: 'Sign in again, then set a password.' };
+          if (j && (j.code === 'bad_request' || j.code === 'rate_limited' || j.code === 'forbidden')) {
+            return { ok: false, message: j.message || 'Could not save the password. Try again.' };
+          }
+          return directSetPassword(token, p);
         });
+      }).catch(function () {
+        return directSetPassword(token, p);
       });
-    }).catch(function () {
-      return { ok: false, message: 'Could not reach the sign-in service. Check your connection and try again.' };
     });
   }
 
@@ -430,9 +456,10 @@ window.PlannerAuth = (function (global) {
           if (!j || !j.ok || !Array.isArray(j.tabs)) return false;
           var cur = readSession();
           if (!cur) return false;
-          var changed = (cur.role || '') !== (j.role || '') || JSON.stringify(cur.tabs || []) !== JSON.stringify(j.tabs);
+          var newName = typeof j.name === 'string' ? j.name : '';
+          var changed = (cur.role || '') !== (j.role || '') || JSON.stringify(cur.tabs || []) !== JSON.stringify(j.tabs) || (cur.name || '') !== newName;
           var data = { access_token: cur.access, refresh_token: cur.refresh, expires_in: Math.max(0, cur.exp - Math.floor(Date.now() / 1000)) };
-          saveSession(data, cur.email, { role: j.role || '', tabs: j.tabs });
+          saveSession(data, cur.email, { role: j.role || '', tabs: j.tabs, name: newName });
           if (changed) {
             try { global.dispatchEvent(new CustomEvent('planner:access')); } catch (e) { /* ignore */ }
           }
@@ -460,9 +487,20 @@ window.PlannerAuth = (function (global) {
     else init();
   }
 
+  /* Name for the greeting: the allowlist name, else the part before the @. */
+  function displayName() {
+    var s = readSession();
+    if (!s) return '';
+    var n = String(s.name || '').trim();
+    if (n) return n;
+    return String(s.email || '').split('@')[0] || '';
+  }
+
   return {
     isSignedIn: function () { return !!readSession(); },
     email: function () { var s = readSession(); return s ? s.email : ''; },
+    name: function () { var s = readSession(); return s ? s.name : ''; },
+    displayName: displayName,
     role: function () { var s = readSession(); return s ? s.role : ''; },
     /* Tabs this person can open, or null when this device has not heard yet. */
     tabs: function () { var s = readSession(); return s && Array.isArray(s.tabs) ? s.tabs : null; },
