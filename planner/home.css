@@ -1,0 +1,100 @@
+/* Will's Planner — Home cards with bigger icons and no cheer lines, plus
+   smooth tab switches with no flash on Safari. Loaded after layout.css. */
+
+/* ---------- Home KPI cards: the icon leads ---------- */
+.hubcard {
+  gap: 0;
+  min-height: 0;
+  padding: 14px 15px 15px;
+}
+.hubcard__top {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.hubcard__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(122, 214, 166, 0.16);
+}
+.hubcard__icon svg { width: 38px; height: 38px; stroke-width: 1.8; }
+.hubcard__icon--date svg { width: 46px; height: 46px; }
+.hubcard__icon--pco svg { width: 46px; height: 38px; }
+.hubcard.is-clear .hubcard__icon { box-shadow: 0 7px 16px -8px rgba(122, 214, 166, 0.75); }
+.hubcard__arrow { margin-top: 4px; }
+.hubcard__arrow svg { width: 16px; height: 16px; }
+.hubcard__label {
+  display: block;
+  flex: none;
+  margin: 0 0 3px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.hubcard__cheer { display: none !important; }
+
+@media (min-width: 640px) {
+  .hubcard { padding: 16px 17px 17px; }
+  .hubcard__top { margin-bottom: 12px; }
+  .hubcard__icon { width: 76px; height: 76px; border-radius: 22px; }
+  .hubcard__icon svg { width: 44px; height: 44px; }
+  .hubcard__icon--date svg { width: 54px; height: 54px; }
+  .hubcard__icon--pco svg { width: 54px; height: 44px; }
+}
+@media (min-width: 1000px) {
+  .hubcard__icon { width: 80px; height: 80px; border-radius: 23px; }
+  .hubcard__icon svg { width: 46px; height: 46px; }
+  .hubcard__icon--date svg { width: 56px; height: 56px; }
+  .hubcard__icon--pco svg { width: 56px; height: 46px; }
+}
+
+/* ---------- Tab switches: slide in, never fade out ---------- */
+html, body { background-color: #0b1612; }
+
+/* The load-time rise runs once at boot. After that, showing a section on a
+   tab switch must not restart it (Safari replays it and the page flashes). */
+.wrap > .section { animation: none !important; }
+html.is-boot .wrap > .section { animation: rv-up 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) both !important; }
+
+/* Swipe with position only. No opacity fade, so the pane is always solid
+   and the space behind it never shows through. */
+@keyframes pane-next {
+  from { transform: translate3d(24px, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes pane-prev {
+  from { transform: translate3d(-24px, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+.wrap > .section.pane-next {
+  animation: pane-next 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both !important;
+  animation-delay: 0s !important;
+  will-change: transform;
+}
+.wrap > .section.pane-prev {
+  animation: pane-prev 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both !important;
+  animation-delay: 0s !important;
+  will-change: transform;
+}
+
+/* Cards inside the new pane stay solid (no second fade-in on each switch). */
+.wrap > .section.pane-next .card,
+.wrap > .section.pane-prev .card,
+.wrap > .section.pane-next .hubcard,
+.wrap > .section.pane-prev .hubcard { animation: none !important; }
+
+/* Opaque bars: no live blur behind the tab bar or top bar, so Safari does
+   not repaint the screen behind them when the pane changes. */
+.tabbar, .topnav {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: #0a1511 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.is-boot .wrap > .section,
+  .wrap > .section.pane-next,
+  .wrap > .section.pane-prev { animation: none !important; }
+  .wrap > .section.pane-next, .wrap > .section.pane-prev { will-change: auto; }
+}

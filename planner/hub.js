@@ -1,7 +1,7 @@
-/* Will's Planner — Home tab (the hub). Small KPI cards from the tabs this
-   person can open: an icon, a label, a number, a short bit of context, a
-   progress bar where it helps, and a small cheer line. Tap a card to open
-   that tab. Reads only local planner data and the feed; bank counts come
+/* Will's Planner — Home tab (the hub). KPI cards from the tabs this
+   person can open: a big icon, a label, a number, a short bit of context
+   and a progress bar where it helps. Tap a card to open that tab.
+   Reads only local planner data and the feed; bank counts come
    from budget-api action "stats" (counts and month totals only, no bank
    details) and only when the Budget tab is allowed. */
 window.PlannerHub = (function () {
@@ -9,7 +9,6 @@ window.PlannerHub = (function () {
 
   var S = window.PlannerStore;
   var U = S.util;
-  var SPARK = '\u2726';
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -257,23 +256,22 @@ window.PlannerHub = (function () {
   function card(tab, iconHtml, main, label, sub, opts) {
     opts = opts || {};
     var tone = (opts.warn ? ' is-warn' : '') + (opts.clear ? ' is-clear' : '');
-    var cheer = opts.cheer || '';
     var pct = opts.pct;
     var subHtml = opts.subHtml || (sub ? esc(sub) : '');
     var aria = 'Open ' + (opts.name || label) + ': ' + main + (sub ? '. ' + stripTags(sub) : '') + '.';
     return '<button type="button" class="hubcard' + tone + '" data-action="tab-go" data-tab="' + tab + '" aria-label="' + esc(aria) + '">' +
-      '<span class="hubcard__top">' + iconHtml + '<span class="hubcard__label">' + esc(label) + (opts.labelIcon ? '<span class="hubcard__daylight" aria-hidden="true">' + opts.labelIcon + '</span>' : '') + '</span><span class="hubcard__arrow" aria-hidden="true">' + sym('chev-r') + '</span></span>' +
+      '<span class="hubcard__top">' + iconHtml + '<span class="hubcard__arrow" aria-hidden="true">' + sym('chev-r') + '</span></span>' +
+      '<span class="hubcard__label">' + esc(label) + (opts.labelIcon ? '<span class="hubcard__daylight" aria-hidden="true">' + opts.labelIcon + '</span>' : '') + '</span>' +
       '<span class="hubcard__num">' + esc(main) + '</span>' +
       (subHtml ? '<span class="hubcard__sub">' + subHtml + '</span>' : '') +
       (typeof pct === 'number' ? '<span class="hubcard__bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
-      (cheer ? '<span class="hubcard__cheer"><span class="hubcard__spark" aria-hidden="true">' + SPARK + '</span>' + esc(cheer) + '</span>' : '') +
     '</button>';
   }
 
   function renderBudgetCard() {
     var slot = $id('hubBudgetSlot');
     if (!slot) return;
-    var main = '\u2014', sub = '', cheer = '', pct = null;
+    var main = '\u2014', sub = '', pct = null;
     var warn = false, clear = false;
     if (stats) {
       main = String(stats.uncategorized);
@@ -285,19 +283,14 @@ window.PlannerHub = (function () {
       } else {
         sub = stats.linked ? stats.accounts + (stats.accounts === 1 ? ' bank account linked' : ' bank accounts linked') : 'No bank linked yet';
       }
-      if (stats.uncategorized > 0 || over) {
-        warn = true;
-        cheer = over ? 'A little over this month. One small trim helps.' : 'A few taps and it is tidy.';
-      } else {
-        clear = true;
-        cheer = 'All tidy. Nice work!';
-      }
+      if (stats.uncategorized > 0 || over) warn = true;
+      else clear = true;
     } else if (statsErr) {
       sub = 'Could not load the budget counts';
     } else {
       sub = 'Loading\u2026';
     }
-    slot.innerHTML = card('budget', iconSym('wallet'), main, 'Uncategorized charges', sub, { warn: warn, clear: clear, cheer: cheer, pct: pct });
+    slot.innerHTML = card('budget', iconSym('wallet'), main, 'Uncategorized charges', sub, { warn: warn, clear: clear, pct: pct });
   }
 
   function tickCountdowns() {
@@ -319,67 +312,61 @@ window.PlannerHub = (function () {
       var d = parseDate(today);
       var hour = new Date().getHours();
       var sub = longDay(today) + ' \u00b7 ' + c.week + (c.week === 1 ? ' event' : ' events') + ' in the next 7 days';
-      var cheer = c.today > 0 ? 'Make today count.' : (c.week > 0 ? 'Room to breathe today.' : 'A clear day. Take a slow breath.');
       html += card('calendar', iconDate(d.getDate()), String(c.today), greetingNow(), sub, {
-        name: 'Calendar', clear: c.today === 0, cheer: cheer,
+        name: 'Calendar', clear: c.today === 0,
         labelIcon: sym(hour >= 6 && hour < 19 ? 'sun' : 'moon')
       });
     }
     if (can('tasks')) {
       var t = taskCounts();
       var tsub = t.due ? (t.late ? t.late + ' overdue \u00b7 ' : '') + t.today + ' due today' : 'Nothing due today';
-      var tcheer = !t.due ? 'All clear. Go enjoy the day.' : (t.late ? 'Start with one small task. You will feel better.' : 'Today\u2019s list is yours to win.');
       var tpct = t.totalToday > 0 ? pctOf(t.doneToday, t.totalToday) : null;
       if (tpct !== null && t.doneToday > 0) tsub += ' \u00b7 ' + t.doneToday + ' done';
       html += card('tasks', iconSym(t.late ? 'flame' : 'check-sq'), String(t.due), t.due === 1 ? 'Task due today or late' : 'Tasks due today or late', tsub, {
-        warn: t.late > 0, clear: t.due === 0, cheer: tcheer, pct: tpct
+        warn: t.late > 0, clear: t.due === 0, pct: tpct
       });
     }
     if (can('budget')) html += '<span id="hubBudgetSlot" class="hubcardwrap"></span>';
     if (can('worship')) {
       var w = worshipCounts();
       if (!w) {
-        html += card('worship', iconPco(), '\u2014', 'Next Sunday', 'No Sunday planned yet', { cheer: 'Plan the songs, prepare the heart.' });
+        html += card('worship', iconPco(), '\u2014', 'Next Sunday', 'No Sunday planned yet');
       } else if (w.isToday && w.times) {
         var wsub = esc(w.times) + (w.nextIso
           ? ' \u00b7 <span class="hubcard__count" data-countdown="' + esc(w.nextIso) + '">' + esc(countdownText(w.nextIso)) + '</span>'
           : ' \u00b7 all done for today');
         html += card('worship', iconPco(), 'Today', 'Sunday services', stripTags(wsub), {
-          subHtml: wsub, pct: w.pct, name: 'Worship', cheer: 'Ready the songs, ready the heart.'
+          subHtml: wsub, pct: w.pct, name: 'Worship'
         });
       } else {
         var wline = (w.kind === 'local' ? w.title + ' \u00b7 ' + w.detail : w.detail);
         html += card('worship', iconPco(), shortDate(w.when), 'Next Sunday', wline, {
-          pct: w.pct, cheer: 'Ready the songs, ready the heart.'
+          pct: w.pct
         });
       }
     }
     if (can('home')) {
       var h = homeCounts();
       var hsub = h.overdue ? h.overdue + ' overdue \u00b7 ' + h.week + ' due in 7 days' : h.week + ' due in the next 7 days';
-      var hcheer = h.overdue ? 'One small fix now saves a big one later.' : 'Home is in good hands.';
       html += card('home', iconSym(h.isCar ? 'wrench' : 'home'), String(h.total), h.total === 1 ? 'House & car item' : 'House & car items', hsub, {
-        warn: h.overdue > 0, clear: h.overdue === 0, cheer: hcheer
+        warn: h.overdue > 0, clear: h.overdue === 0
       });
     }
     if (can('family')) {
       var f = familyCounts();
-      var fcheer = f.next ? 'Something to look forward to.' : 'Make time for the people you love.';
-      html += card('family', iconSym('heart'), String(f.count), f.count === 1 ? 'Family item ahead' : 'Family items ahead', f.next ? 'Next: ' + f.next.title + ' \u00b7 ' + shortDate(f.next.date) : 'Nothing coming up', { cheer: fcheer });
+      html += card('family', iconSym('heart'), String(f.count), f.count === 1 ? 'Family item ahead' : 'Family items ahead', f.next ? 'Next: ' + f.next.title + ' \u00b7 ' + shortDate(f.next.date) : 'Nothing coming up');
     }
     if (can('habits')) {
       var hb = habitCounts();
-      var hcheer = hb.done === hb.total ? 'Full house today. Well done!' : (hb.done === 0 ? 'Small steps count. Start with one.' : 'Keep the streak going.');
       var hsub = (hb.done === hb.total ? 'All done' : (hb.total - hb.done) + ' left today') + (hb.best > 0 ? ' \u00b7 best streak ' + hb.best + (hb.best === 1 ? ' day' : ' days') : '');
       html += card('habits', iconSym(hb.best >= 3 ? 'flame' : 'leaf'), hb.done + '/' + hb.total, 'Habits done today', hsub, {
-        pct: pctOf(hb.done, hb.total), clear: hb.done === hb.total, cheer: hcheer
+        pct: pctOf(hb.done, hb.total), clear: hb.done === hb.total
       });
     }
     if (can('goals')) {
       var g = goalCounts();
-      var gcheer = !g.total ? 'Dream it. Then write it down.' : (g.done === g.total ? 'Every goal checked off. Amazing!' : (g.done > 0 ? 'One step closer. Keep going.' : 'One small step today moves it forward.'));
       html += card('goals', iconSym('target'), String(g.done), g.done === 1 ? 'Goal reached' : 'Goals reached', g.total ? g.open + ' open \u00b7 ' + g.total + ' total' : 'No goals yet', {
-        pct: pctOf(g.done, g.total), clear: g.total > 0 && g.open === 0, cheer: gcheer
+        pct: pctOf(g.done, g.total), clear: g.total > 0 && g.open === 0
       });
     }
 
