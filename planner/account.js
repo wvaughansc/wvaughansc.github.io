@@ -1,5 +1,5 @@
-/* Account card: who is signed in, sign out on this device, and (for the owner)
-   the small list of emails allowed to open the planner. */
+/* Account card: who is signed in, set a password, sign out on this device,
+   and (for the owner) the small list of emails allowed to open the planner. */
 window.PlannerAccount = (function (global) {
   'use strict';
   var S = global.PlannerStore, A = global.PlannerAuth;
@@ -9,6 +9,7 @@ window.PlannerAccount = (function (global) {
     { id: 'budget', label: 'Budget' }, { id: 'goals', label: 'Goals' }
   ];
   var people = null, role = '', me = '', note = '', noteBad = false, busy = false, started = false;
+  var pwNote = '', pwBad = false;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -29,6 +30,14 @@ window.PlannerAccount = (function (global) {
     var email = me || A.email();
     var html = '<div class="feedbar__head"><p class="feedbar__title">Account</p></div>' +
       '<p class="syncnote">Signed in as <strong>' + esc(email) + '</strong>. This device stays signed in.</p>' +
+      '<div class="accessblock pwblock"><p class="syncnote accessblock__title">Password</p>' +
+        '<p class="accessnote accessnote--top">Set a password once. After that you sign in with your email and password, with no email needed. It works on every device.</p>' +
+        '<form id="pwForm" class="pwform" novalidate autocomplete="off">' +
+          '<input id="pwInput" class="field__input syncinput" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" aria-label="New password" minlength="8"' + (busy ? ' disabled' : '') + '>' +
+          '<button type="submit" class="btn btn--ghost btn--sm"' + (busy ? ' disabled' : '') + '>Save password</button>' +
+        '</form>' +
+        '<p class="accessnote' + (pwBad ? ' is-bad' : '') + '" role="status">' + esc(pwNote || 'No password set yet. You can still sign in with an email link.') + '</p>' +
+      '</div>' +
       '<div class="syncrow"><button type="button" class="btn btn--ghost btn--sm" data-action="account-signout"' + (busy ? ' disabled' : '') + '>Sign out on this device</button></div>';
     if (role === 'owner' && Array.isArray(people)) {
       function boxes(email, chosen) {
@@ -73,6 +82,40 @@ window.PlannerAccount = (function (global) {
       }
       render();
     }).catch(function () {});
+  }
+
+  function savePassword() {
+    if (busy || !A || !A.setPassword) return;
+    var inp = $id('pwInput');
+    var pw = inp ? inp.value : '';
+    if (String(pw).length < 8) {
+      pwNote = 'Use at least 8 characters for the password.';
+      pwBad = true;
+      render();
+      return;
+    }
+    busy = true;
+    pwNote = '';
+    pwBad = false;
+    render();
+    A.setPassword(pw).then(function (res) {
+      busy = false;
+      if (res && res.ok) {
+        pwNote = 'Password saved. Next time, sign in with your email and password. Keep it somewhere safe.';
+        pwBad = false;
+        toast('Password saved');
+      } else {
+        pwNote = (res && res.message) || 'Could not save the password. Try again.';
+        pwBad = true;
+        toast('Could not save the password');
+      }
+      render();
+    }).catch(function () {
+      busy = false;
+      pwNote = 'Could not reach the sign-in service. Try again.';
+      pwBad = true;
+      render();
+    });
   }
 
   function addPerson() {
@@ -187,7 +230,9 @@ window.PlannerAccount = (function (global) {
   }
   function onSubmit(e) {
     var f = e.target;
-    if (!f || f.id !== 'accessForm') return;
+    if (!f) return;
+    if (f.id === 'pwForm') { e.preventDefault(); savePassword(); return; }
+    if (f.id !== 'accessForm') return;
     e.preventDefault();
     addPerson();
   }
