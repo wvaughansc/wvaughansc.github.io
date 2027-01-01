@@ -67,8 +67,8 @@
     var rank = {};
     L.order.forEach(function (id, i) { rank['#' + id] = i + 1; });
     rank['#' + HUB] = 0;
-    [$sel('.topnav__links'), $id('tabbar')].forEach(function (box) {
-      if (!box) return;
+    function prep(box) {
+      if (!box) return [];
       var items = $all('a[href^="#"]', box);
       items.forEach(function (a) {
         var id = (a.getAttribute('href') || '').slice(1);
@@ -77,14 +77,37 @@
         a.classList.toggle('is-active', id === activeTab);
         if (id === activeTab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
-      items.sort(function (a, b) {
+      return items.sort(function (a, b) {
         var ra = rank[a.getAttribute('href')], rb = rank[b.getAttribute('href')];
         return (ra == null ? 999 : ra) - (rb == null ? 999 : rb);
       });
-      var cur = $all('a[href^="#"]', box);
-      var same = cur.length === items.length && cur.every(function (el, i) { return el === items[i]; });
-      if (!same) items.forEach(function (el) { box.appendChild(el); });
-    });
+    }
+    /* Bottom tab bar: one flat row. */
+    var bar = $sel('#tabbar');
+    if (bar) {
+      var barItems = prep(bar);
+      var cur = $all('a[href^="#"]', bar);
+      var same = cur.length === barItems.length && cur.every(function (el, i) { return el === barItems[i]; });
+      if (!same) barItems.forEach(function (el) { bar.appendChild(el); });
+    }
+    /* Desktop sidebar: keep the links grouped under their short headings. */
+    var side = $sel('.topnav__links');
+    if (side) {
+      var sideItems = prep(side);
+      var groups = {};
+      $all('.topnav__group', side).forEach(function (g) {
+        groups[g.getAttribute('data-group') || 'plan'] = $sel('.topnav__grouplist', g) || g;
+      });
+      sideItems.forEach(function (a) {
+        var key = a.getAttribute('data-group') || 'plan';
+        var list = groups[key] || side;
+        if (a.parentNode !== list) list.appendChild(a);
+      });
+      $all('.topnav__group', side).forEach(function (g) {
+        var vis = $all('a[href^="#"]', g).filter(function (a) { return !a.hidden; }).length;
+        g.hidden = !vis;
+      });
+    }
   }
 
   function applyLayout() {
