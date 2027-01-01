@@ -1,0 +1,71 @@
+/* Will's Planner — header weather chip (Greer, SC). Loaded after dark.css. */
+
+.hero__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #eaf6ee;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
+}
+.wx__iconwrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: #bfe9d1;
+}
+.wx__iconwrap svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wx__temp {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.wx__hl {
+  display: inline-flex;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(206, 232, 216, 0.82);
+}
+.wx.is-stale { opacity: 0.72; }
+.wx.is-fallback { color: rgba(206, 232, 216, 0.62); }
+.wx.is-fallback .wx__temp { font-size: 13px; font-weight: 600; color: rgba(206, 232, 216, 0.72); }
+.wx.is-fallback .wx__iconwrap { color: rgba(206, 232, 216, 0.55); }
+
+@media (max-width: 430px) {
+  .wx { gap: 5px; font-size: 11.5px; }
+  .wx__iconwrap { width: 20px; height: 20px; }
+  .wx__temp { font-size: 14px; }
+  .wx__hl { font-size: 10.5px; gap: 4px; }
+}
+
+@media (min-width: 640px) {
+  .hero__meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+}
