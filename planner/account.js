@@ -20,6 +20,9 @@ window.PlannerAccount = (function (global) {
   function toast(msg) {
     if (global.PlannerUI && global.PlannerUI.toast) global.PlannerUI.toast(msg);
   }
+  function emailPrefix(email) {
+    return String(email || '').split('@')[0] || 'Name';
+  }
 
   function render() {
     var el = $id('accountCard');
@@ -31,7 +34,7 @@ window.PlannerAccount = (function (global) {
     var html = '<div class="feedbar__head"><p class="feedbar__title">Account</p></div>' +
       '<p class="syncnote">Signed in as <strong>' + esc(email) + '</strong>. This device stays signed in.</p>' +
       '<div class="accessblock pwblock"><p class="syncnote accessblock__title">Password</p>' +
-        '<p class="accessnote accessnote--top">Set a password once. After that you sign in with your email and password, with no email needed. It works on every device.</p>' +
+        '<p class="accessnote accessnote--top">Set a password once. After that you sign in with your email and password, with no email needed. It works on every device. Each person sets their own password.</p>' +
         '<form id="pwForm" class="pwform" novalidate autocomplete="off">' +
           '<input id="pwInput" class="field__input syncinput" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" aria-label="New password" minlength="8"' + (busy ? ' disabled' : '') + '>' +
           '<button type="submit" class="btn btn--ghost btn--sm"' + (busy ? ' disabled' : '') + '>Save password</button>' +
@@ -47,16 +50,21 @@ window.PlannerAccount = (function (global) {
         }).join('') + '</div>';
       }
       html += '<div class="accessblock"><p class="syncnote accessblock__title">People with access</p>' +
-        '<p class="accessnote accessnote--top">Tick the tabs each person can open. Changes save at once. People without a tick cannot sign in.</p>' +
+        '<p class="accessnote accessnote--top">Names show in the Home greeting. Leave a name empty to use the part of the email before the @. Tick the tabs each person can open. Changes save at once. People without a tick cannot sign in.</p>' +
         '<ul class="accesslist">' + people.map(function (p) {
           var own = p.role === 'owner';
           var chosen = Array.isArray(p.tabs) ? p.tabs : [];
           return '<li class="accessrow"><div class="accessrow__top"><span class="accessmail">' + esc(p.email) + '</span>' +
             (own ? '<span class="pill is-soon">Owner \u00b7 all tabs</span>' : '<button type="button" class="delbtn" data-action="access-remove" data-email="' + esc(p.email) + '" aria-label="Remove access for ' + esc(p.email) + '"' + (busy ? ' disabled' : '') + '>Remove</button>') +
-            '</div>' + (own ? '' : boxes(p.email, chosen)) + '</li>';
+            '</div>' +
+            '<label class="namefield"><span class="namefield__label">Greeting name</span>' +
+              '<input class="field__input syncinput nameinput" type="text" maxlength="40" autocomplete="off" spellcheck="false" data-nameinput data-email="' + esc(p.email) + '" value="' + esc(p.name || '') + '" placeholder="' + esc(emailPrefix(p.email)) + '" aria-label="Name shown in the greeting for ' + esc(p.email) + '"' + (busy ? ' disabled' : '') + '>' +
+            '</label>' + (own ? '' : boxes(p.email, chosen)) + '</li>';
         }).join('') + '</ul>' +
         '<form id="accessForm" class="accessadd" novalidate autocomplete="off">' +
           '<input id="accessEmailInput" class="field__input syncinput" type="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="Add a person by email" aria-label="Email to allow">' +
+          '<label class="namefield"><span class="namefield__label">Name for the greeting (optional)</span>' +
+            '<input id="accessNameInput" class="field__input syncinput nameinput" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. Kala" aria-label="Name for the new person"></label>' +
           '<div class="tabpicks tabpicks--new" role="group" aria-label="Tabs for the new person">' + TABS.map(function (t) {
             return '<label class="tabpick"><input type="checkbox" id="newtab-' + t.id + '" data-newtab="' + t.id + '"><span>' + esc(t.label) + '</span></label>';
           }).join('') + '</div>' +
@@ -132,25 +140,64 @@ window.PlannerAccount = (function (global) {
       var box = $id('newtab-' + id);
       return !!(box && box.checked);
     });
+    var nameInp = $id('accessNameInput');
+    var newName = nameInp ? nameInp.value.trim() : '';
     busy = true;
     note = '';
     noteBad = false;
     render();
-    S.budgetApi.call('access-add', { email: email, tabs: newTabs }).then(function (res) {
+    S.budgetApi.call('access-add', { email: email, name: newName, tabs: newTabs }).then(function (res) {
       busy = false;
       if (res && res.ok) {
         people = res.people || people;
+        var added = people.filter(function (p) { return p.email === email; })[0];
+        var label = added && added.name ? ' as ' + added.name : '';
         note = newTabs.length
-          ? 'Added ' + email + ' with ' + newTabs.length + (newTabs.length === 1 ? ' tab.' : ' tabs.') + ' They can sign in with this email.'
-          : 'Added ' + email + ' with no tabs yet. Tick the tabs they can open.';
+          ? 'Added ' + email + label + ' with ' + newTabs.length + (newTabs.length === 1 ? ' tab.' : ' tabs.') + ' They can sign in with this email.'
+          : 'Added ' + email + label + ' with no tabs yet. Tick the tabs they can open.';
         noteBad = false;
         var input = $id('accessEmailInput');
         if (input) input.value = '';
+        var nameInput = $id('accessNameInput');
+        if (nameInput) nameInput.value = '';
         toast('Access added');
       } else {
         note = (res && res.message) || 'Could not add that person. Try again.';
         noteBad = true;
         toast('Could not add that person');
+      }
+      render();
+    }).catch(function () {
+      busy = false;
+      note = 'Could not reach the planner server. Try again.';
+      noteBad = true;
+      render();
+    });
+  }
+
+  function setName(email, raw) {
+    if (busy || !email) return;
+    var person = (people || []).filter(function (p) { return p.email === email; })[0];
+    var name = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (person && (person.name || '') === name) return;
+    busy = true;
+    note = '';
+    noteBad = false;
+    render();
+    S.budgetApi.call('access-name', { email: email, name: name }).then(function (res) {
+      busy = false;
+      if (res && res.ok) {
+        people = res.people || people;
+        note = name
+          ? 'Saved the greeting name for ' + email + '.'
+          : 'Cleared the name for ' + email + '. The greeting uses the part before the @.';
+        noteBad = false;
+        toast('Name saved');
+        if (A && A.email && A.email() === email && A.refreshAccess) A.refreshAccess();
+      } else {
+        note = (res && res.message) || 'Could not save that name. Try again.';
+        noteBad = true;
+        toast('Could not save that name');
       }
       render();
     }).catch(function () {
@@ -238,7 +285,9 @@ window.PlannerAccount = (function (global) {
   }
   function onChange(e) {
     var t = e.target;
-    if (!t || !t.dataset || !t.dataset.tabpick) return;
+    if (!t || !t.dataset) return;
+    if ('nameinput' in t.dataset) { setName(t.dataset.email || '', t.value); return; }
+    if (!t.dataset.tabpick) return;
     var email = t.dataset.email || '';
     var person = (people || []).filter(function (p) { return p.email === email; })[0];
     if (!person) return;
