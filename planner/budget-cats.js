@@ -97,7 +97,7 @@ window.PlannerBudgetCats = (function () {
       var pick = o.pickColorFor === c.id
         ? '<div class="colorpick bcat__colors" role="radiogroup" aria-label="Color for ' + esc(c.label) + '">' + swatches('bcatColor', c.color || PALETTE[0], 'catColor', ' data-id="' + esc(c.id) + '"') + '</div>'
         : '';
-      return '<li class="' + cls + '">' +
+      return '<li class="' + cls + '" data-cat="' + esc(c.id) + '">' +
         '<div class="bcat__top">' +
           '<button type="button" class="bcat__dot" style="background:' + esc(c.color || '#8fc7a6') + '" data-action="cat-pick-color" data-id="' + esc(c.id) + '" aria-label="Change color for ' + esc(c.label) + '" aria-expanded="' + (o.pickColorFor === c.id ? 'true' : 'false') + '"></button>' +
           '<input class="bcat__nm" type="text" maxlength="30" autocomplete="off" data-change="catName" data-id="' + esc(c.id) + '" value="' + esc(c.label) + '" aria-label="Name for category ' + esc(c.label) + '">' +
