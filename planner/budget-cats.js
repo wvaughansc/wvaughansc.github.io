@@ -116,7 +116,7 @@ window.PlannerBudgetCats = (function () {
       '</div>' +
       '<div class="colorpick" id="newCatColors" role="radiogroup" aria-label="New category color">' + swatches('newCatColor', o.newColor, 'newCatColor', '') + '</div>' +
       '</div>';
-    return '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Budget categories</p></div>' +
+    return '<div class="bsec"><div class="budget__head"><p class="budget__title">Budget categories</p></div>' +
       (o.warn || '') +
       (list.length ? '<ul class="blist">' + rows + '</ul>' : '<p class="empty empty--sm">No categories yet. Add one below.</p>') +
       addForm + '</div>';
@@ -136,7 +136,7 @@ window.PlannerBudgetCats = (function () {
         '<button type="button" class="delbtn" data-action="rule-remove" data-k="' + esc(r.k) + '" aria-label="Forget ' + esc(r.label || r.k) + '">' + icon('trash') + '</button></li>';
     }).join('');
     var FL = window.PlannerFold;
-    return '<div class="card budgetcard"><div class="budget__head"><p class="budget__title">Remembered merchants</p><span class="pill">' + rs.length + '</span></div>' +
+    return '<div class="bsec"><div class="budget__head"><p class="budget__title">Remembered merchants</p><span class="pill">' + rs.length + '</span></div>' +
       '<p class="budget__lead">When you pick a category for a charge, the page remembers the merchant. New charges from the same merchant sort into that category.</p>' +
       '<ul class="btxlist' + (FL ? ' foldlist' + FL.cls('budget-rules') : '') + '"' + (FL ? FL.listAttrs('budget-rules', 'budgetRulesList') : '') + '>' + rows + '</ul>' +
       (FL ? FL.button('budget-rules', rs.length, 'budgetRulesList', 'merchants') : '') + '</div>';
