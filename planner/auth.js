@@ -40,7 +40,8 @@ window.PlannerAuth = (function (global) {
         access: s.access, refresh: s.refresh, exp: Number(s.exp) || 0, email: s.email,
         name: typeof s.name === 'string' ? s.name.slice(0, 60) : '',
         role: typeof s.role === 'string' ? s.role : '',
-        tabs: Array.isArray(s.tabs) ? s.tabs.filter(function (t) { return typeof t === 'string'; }) : null
+        tabs: Array.isArray(s.tabs) ? s.tabs.filter(function (t) { return typeof t === 'string'; }) : null,
+        widgets: Array.isArray(s.widgets) ? s.widgets.filter(function (t) { return typeof t === 'string'; }) : null
       };
     } catch (e) { return null; }
   }
@@ -55,7 +56,8 @@ window.PlannerAuth = (function (global) {
       email: String(email || '').trim().toLowerCase(),
       name: extra && typeof extra.name === 'string' ? extra.name.slice(0, 60) : (same ? (prev.name || '') : ''),
       role: extra && typeof extra.role === 'string' ? extra.role : (same ? prev.role : ''),
-      tabs: extra && Array.isArray(extra.tabs) ? extra.tabs.slice() : (same && prev.tabs ? prev.tabs.slice() : null)
+      tabs: extra && Array.isArray(extra.tabs) ? extra.tabs.slice() : (same && prev.tabs ? prev.tabs.slice() : null),
+      widgets: extra && Array.isArray(extra.widgets) ? extra.widgets.slice() : (same && Array.isArray(prev.widgets) ? prev.widgets.slice() : null)
     };
     try { global.localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
     return s;
@@ -175,7 +177,7 @@ window.PlannerAuth = (function (global) {
       }
       return res.json().catch(function () { return null; }).then(function (j) {
         if (j && j.ok && j.email && Array.isArray(j.tabs) && j.tabs.length) {
-          saveSession(data, j.email, { role: j.role || '', tabs: j.tabs, name: typeof j.name === 'string' ? j.name : '' });
+          saveSession(data, j.email, { role: j.role || '', tabs: j.tabs, name: typeof j.name === 'string' ? j.name : '', widgets: Array.isArray(j.widgets) ? j.widgets : [] });
           return { ok: true, email: j.email };
         }
         clearSession();
@@ -264,6 +266,37 @@ window.PlannerAuth = (function (global) {
         });
       }).catch(function () {
         return directSetPassword(token, p);
+      });
+    });
+  }
+
+  /* Save this person's Home widgets and order on their own allowlist row. */
+  function saveWidgets(list) {
+    var want = Array.isArray(list) ? list.filter(function (x) { return typeof x === 'string'; }) : [];
+    var s = readSession();
+    if (!s) return Promise.resolve({ ok: false, message: 'Sign in first.' });
+    return apiToken().then(function (token) {
+      if (!token) return { ok: false, message: 'Sign in again to save your widgets.' };
+      return fetch(BUDGET_API_URL, {
+        method: 'POST',
+        headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'access-widgets', widgets: want }),
+        cache: 'no-store'
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (res.ok && j && j.ok) {
+            var cur = readSession();
+            if (cur) {
+              var saved = Array.isArray(j.widgets) ? j.widgets : want;
+              saveSession({ access_token: cur.access, refresh_token: cur.refresh, expires_in: Math.max(0, cur.exp - Math.floor(Date.now() / 1000)) }, cur.email, { widgets: saved });
+              try { global.dispatchEvent(new CustomEvent('planner:widgets')); } catch (e) { /* ignore */ }
+            }
+            return { ok: true, widgets: Array.isArray(j.widgets) ? j.widgets : want };
+          }
+          return { ok: false, message: (j && j.message) || 'Could not save your widgets. Try again.' };
+        });
+      }).catch(function () {
+        return { ok: false, message: 'Could not reach the planner server. Check your connection and try again.' };
       });
     });
   }
@@ -457,9 +490,10 @@ window.PlannerAuth = (function (global) {
           var cur = readSession();
           if (!cur) return false;
           var newName = typeof j.name === 'string' ? j.name : '';
-          var changed = (cur.role || '') !== (j.role || '') || JSON.stringify(cur.tabs || []) !== JSON.stringify(j.tabs) || (cur.name || '') !== newName;
+          var newWidgets = Array.isArray(j.widgets) ? j.widgets : [];
+          var changed = (cur.role || '') !== (j.role || '') || JSON.stringify(cur.tabs || []) !== JSON.stringify(j.tabs) || (cur.name || '') !== newName || JSON.stringify(cur.widgets || []) !== JSON.stringify(newWidgets);
           var data = { access_token: cur.access, refresh_token: cur.refresh, expires_in: Math.max(0, cur.exp - Math.floor(Date.now() / 1000)) };
-          saveSession(data, cur.email, { role: j.role || '', tabs: j.tabs, name: newName });
+          saveSession(data, cur.email, { role: j.role || '', tabs: j.tabs, name: newName, widgets: newWidgets });
           if (changed) {
             try { global.dispatchEvent(new CustomEvent('planner:access')); } catch (e) { /* ignore */ }
           }
@@ -504,6 +538,8 @@ window.PlannerAuth = (function (global) {
     role: function () { var s = readSession(); return s ? s.role : ''; },
     /* Tabs this person can open, or null when this device has not heard yet. */
     tabs: function () { var s = readSession(); return s && Array.isArray(s.tabs) ? s.tabs : null; },
+    /* Home cards this person picked, in order. Empty means all cards. */
+    widgets: function () { var s = readSession(); return s && Array.isArray(s.widgets) ? s.widgets : []; },
     can: function (tab) {
       var s = readSession();
       if (!s) return false;
@@ -516,6 +552,7 @@ window.PlannerAuth = (function (global) {
     sendEmail: sendEmail,
     signInWithPassword: signInWithPassword,
     setPassword: setPassword,
+    saveWidgets: saveWidgets,
     verifyCode: verifyCode,
     signOut: signOut,
     lost: lost,
