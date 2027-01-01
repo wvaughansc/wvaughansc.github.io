@@ -1,0 +1,141 @@
+/* Will's Planner — Update Notes panel for Planning Center plans.
+   Dark glass sheet on phone, larger centered panel on iPad and desktop. */
+.pconotedlg {
+  width: min(760px, calc(100vw - 16px));
+  max-width: 760px;
+  max-height: min(92dvh, 900px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(122, 214, 166, 0.28);
+  border-radius: 22px;
+  background: rgba(13, 31, 24, 0.97);
+  color: var(--ink, #eaf6ee);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.pconotedlg::backdrop { background: rgba(3, 10, 7, 0.68); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.pconote__wrap {
+  display: flex;
+  flex-direction: column;
+  max-height: min(92dvh, 900px);
+  min-height: 0;
+}
+.pconote__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid rgba(122, 214, 166, 0.16);
+  background: rgba(17, 39, 30, 0.72);
+}
+.pconote__head > div { flex: 1 1 auto; min-width: 0; }
+.pconote__kicker {
+  margin: 0 0 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--kicker, #8fc7a6);
+}
+.pconote__title { margin: 0; font-family: var(--font-display, Georgia, serif); font-size: 22px; font-weight: 600; line-height: 1.15; color: #f4fbf6; }
+.pconote__sub { margin: 4px 0 0; font-size: 13px; color: var(--ink-2, #b9cec0); overflow-wrap: anywhere; }
+.pconote__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 14px; -webkit-overflow-scrolling: touch; }
+.pconote__loading, .pconote__empty { padding: 26px 8px; text-align: center; font-size: 14px; color: var(--ink-2, #b9cec0); }
+.pconote__hint { margin: 0 2px 10px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2, #b9cec0); }
+.pconote__err { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(240, 140, 120, 0.5); background: rgba(120, 40, 30, 0.35); color: #ffd9d0; font-size: 13px; line-height: 1.4; }
+.pconote__ok { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(122, 214, 166, 0.5); background: rgba(40, 95, 68, 0.4); color: #d9ffe9; font-size: 13px; font-weight: 600; line-height: 1.4; }
+
+.pnoteitem {
+  margin: 0 0 10px;
+  padding: 10px 11px 11px;
+  border: 1px solid rgba(122, 214, 166, 0.16);
+  border-radius: 14px;
+  background: rgba(20, 44, 33, 0.56);
+}
+.pnoteitem.is-picked { border-color: rgba(122, 214, 166, 0.48); background: rgba(27, 60, 45, 0.62); }
+.pnoteitem.is-teaching { border-color: rgba(227, 184, 115, 0.42); }
+.pnoteitem__top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.pnoteitem__time {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(122, 214, 166, 0.14);
+  color: var(--sky, #9fe1c0);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pnoteitem__title { margin: 0; flex: 1 1 140px; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.25; color: #f1fbf5; overflow-wrap: anywhere; }
+.pnoteitem__desc { margin: 7px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(8, 20, 15, 0.5); color: var(--ink-2, #c6d9cc); font-size: 12.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.pnotecheck { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 12px; font-weight: 700; color: var(--sky, #9fe1c0); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pnotecheck input[type="checkbox"] { width: 21px; height: 21px; margin: 0; accent-color: #7ad6a6; }
+.pnoteitem__notes { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 9px; }
+.pnotefield { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pnotefield__label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--kicker, #8fc7a6); }
+.pnotefield__label em { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: #d9b98a; }
+.pnotefield input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 6px 10px;
+  border: 1px solid rgba(122, 214, 166, 0.26);
+  border-radius: 10px;
+  background: rgba(7, 20, 14, 0.66);
+  color: var(--ink, #eaf6ee);
+  font: inherit;
+  font-size: 16px; /* keeps iOS from zooming on focus */
+  line-height: 1.3;
+}
+.pnotefield input::placeholder { color: rgba(185, 206, 192, 0.55); font-size: 13px; }
+.pnotefield input:focus { outline: 2px solid rgba(122, 214, 166, 0.7); outline-offset: 1px; border-color: rgba(122, 214, 166, 0.65); }
+.pnotefield.is-new input { border-style: dashed; }
+
+.pnote-teach { margin-top: 11px; padding: 10px; border-radius: 12px; border: 1px solid rgba(227, 184, 115, 0.34); background: rgba(45, 37, 22, 0.42); }
+.pnote-teach__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pnotecheck--teach { color: #f0d5a4; }
+.pnote-hub { font-size: 12px; font-weight: 600; color: #e8f2e9; overflow-wrap: anywhere; }
+.pnote-hub.is-missing { color: #ffd3a4; }
+.pnote-hub__link { font-size: 12px; color: var(--sky, #9fe1c0); text-decoration: underline; }
+.pnote-teach__fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 9px; }
+.pnote-teach__hint { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-2, #c6d9cc); }
+
+.pconote__foot {
+  flex: none;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(122, 214, 166, 0.18);
+  background: rgba(12, 29, 22, 0.96);
+}
+.pconote__preview { max-height: 142px; overflow-y: auto; margin-bottom: 9px; }
+.pconote__preview:empty { display: none; }
+.pconote__previewtitle { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--kicker, #8fc7a6); }
+.pconote__previewlist { margin: 0; padding: 0; list-style: none; }
+.pconote__previewlist li { padding: 5px 0; border-top: 1px solid rgba(122, 214, 166, 0.1); font-size: 12.5px; line-height: 1.4; color: var(--ink-2, #c6d9cc); overflow-wrap: anywhere; }
+.pconote__previewlist li:first-child { border-top: 0; }
+.pconote__previewlist strong { color: #f2fbf5; }
+.pconote__previewempty, .pconote__preverr { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-2, #b9cec0); }
+.pconote__preverr { color: #ffd0c6; }
+.pconote__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pconote__actions .grow { flex: 1 1 auto; }
+.pconote__actions .btn { min-height: 40px; }
+.pconote__actions .btn[disabled] { opacity: 0.45; cursor: default; }
+
+@media (min-width: 600px) {
+  .pconote__head { padding: 18px 22px 14px; }
+  .pconote__title { font-size: 25px; }
+  .pconote__body { padding: 14px 18px 16px; }
+  .pconote__foot { padding: 12px 18px 14px; }
+  .pnoteitem { padding: 12px 14px 13px; }
+  .pnoteitem__notes { grid-template-columns: 1fr 1fr; gap: 9px 10px; }
+}
+@media (min-width: 760px) {
+  .pnoteitem__notes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pconote__preview { max-height: 170px; }
+}
+@media (max-width: 520px) {
+  .pconotedlg { width: 100vw; max-width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  .pconote__wrap { max-height: 94dvh; }
+  .pnote-teach__fields { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pconotedlg, .pconote__wrap { scroll-behavior: auto; }
+}

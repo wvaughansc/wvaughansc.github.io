@@ -1,40 +1,80 @@
-/* Will's Planner — "Open in Planning Center" button on each PCO plan card.
-   Big and easy to tap on phone and iPad; matches the dark forest green theme. */
-.pcoopen {
+/* Will's Planner — links at the top of the Planning Center section and the
+   action buttons on each Planning Center plan card. Dark forest glass. */
+.pcolinks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.pcolinks__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 214, 166, 0.34);
+  background: rgba(17, 39, 30, 0.62);
+  color: var(--sky);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s ease;
+}
+.pcolinks__link svg { width: 16px; height: 16px; flex: none; }
+.pcolinks__link:hover { background: rgba(122, 214, 166, 0.18); border-color: rgba(122, 214, 166, 0.65); }
+.pcolinks__link:active { transform: scale(0.975); }
+.pcolinks__link:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+
+.pcoactions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pcoactions .pcoopen { margin-top: 0; }
+.pcoactions .pcoupdate {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
   min-height: 48px;
-  margin-top: 14px;
   padding: 8px 18px;
   border-radius: 999px;
-  border: 1px solid rgba(122, 214, 166, 0.45);
-  background: rgba(122, 214, 166, 0.12);
-  color: var(--sky);
+  border: 1px solid rgba(122, 214, 166, 0.55);
+  background: linear-gradient(180deg, rgba(122, 214, 166, 0.30), rgba(122, 214, 166, 0.16));
+  color: #f2fff7;
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.01em;
-  text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-.pcoopen svg { width: 17px; height: 17px; flex: none; }
-.pcoopen:hover { background: rgba(122, 214, 166, 0.2); border-color: rgba(122, 214, 166, 0.7); }
-.pcoopen:active { transform: scale(0.975); }
-.pcoopen:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+.pcoactions .pcoupdate svg { width: 17px; height: 17px; flex: none; }
+.pcoactions .pcoupdate:hover { background: rgba(122, 214, 166, 0.3); border-color: rgba(122, 214, 166, 0.8); }
+.pcoactions .pcoupdate:active { transform: scale(0.975); }
+.pcoactions .pcoupdate:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
 
 @media (min-width: 720px) {
-  .pcoopen { min-height: 50px; font-size: 15px; padding: 10px 22px; }
+  .pcolinks { gap: 10px; margin-bottom: 14px; }
+  .pcolinks__link { min-height: 46px; font-size: 14px; padding: 10px 16px; }
+  .pcoactions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .pcoactions .pcoupdate { min-height: 50px; font-size: 15px; padding: 10px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pcoopen { transition: none; }
-  .pcoopen:active { transform: none; }
+  .pcolinks__link, .pcoactions .pcoupdate { transition: none; }
+  .pcolinks__link:active, .pcoactions .pcoupdate:active { transform: none; }
 }
-
-/* Dark theme: keep the icon and text bright on the forest green card. */
-.pcoopen span { overflow-wrap: anywhere; }
+.pcoactions .pcoupdate span, .pcolinks__link span { overflow-wrap: anywhere; }
