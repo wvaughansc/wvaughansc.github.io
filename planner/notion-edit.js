@@ -316,6 +316,16 @@
     if (btn) { e.preventDefault(); undo(); }
   });
 
+  /* Small hook for the Today report so its check boxes use the same path. */
+  window.PlannerNotionTasks = {
+    ready: function () { return !!nt.ready; },
+    markDone: function (id, opts) {
+      if (!nt.ready || !id) return false;
+      setStatus(String(id), nt.doneStatus, opts || { undo: true });
+      return true;
+    }
+  };
+
   /* ---------- start ---------- */
   function tick() {
     if (!isLive()) return;

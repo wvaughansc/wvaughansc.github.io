@@ -123,6 +123,7 @@ window.PlannerWeather = (function (global) {
       if (!isFinite(cur) || !isFinite(hi) || !isFinite(lo)) throw new Error('weather data');
       data = { t: Math.round(cur), hi: Math.round(hi), lo: Math.round(lo), code: isFinite(code) ? code : 3, at: Date.now() };
       try { global.localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+      try { global.dispatchEvent(new CustomEvent('planner:weather')); } catch (e) { /* ignore */ }
       render();
     }).catch(function () {
       busy = false;
@@ -152,5 +153,14 @@ window.PlannerWeather = (function (global) {
     else start();
   }
 
-  return { refresh: function () { load(true); }, render: render };
+  /* Current reading for the Today report, or null when there is no fresh data. */
+  function current() {
+    var now = Date.now();
+    if (!data || !isFinite(data.t) || !isFinite(data.hi) || !isFinite(data.lo)) return null;
+    if (data.at && now - data.at > KEEP_MS) return null;
+    var kind = iconKind(data.code);
+    return { t: data.t, hi: data.hi, lo: data.lo, code: data.code, kind: kind, label: labelOf(data.code), icon: svg(kind), at: data.at || 0 };
+  }
+
+  return { refresh: function () { load(true); }, render: render, current: current };
 })(window);
