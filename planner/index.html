@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="pco-links.css?v=3">
 <link rel="stylesheet" href="pco-notes.css?v=4">
 <link rel="stylesheet" href="weather.css?v=1">
+<link rel="stylesheet" href="today.css?v=1">
 <link rel="stylesheet" href="profile.css?v=1">
 </head>
 <body id="top">
@@ -183,6 +184,9 @@
         <p class="kicker">Today at a glance</p>
         <h2 class="sectitle" id="h-hub">Home</h2>
       </div>
+      <button type="button" class="btn btn--primary btn--sm sechead__action" data-action="today-open" aria-haspopup="dialog">
+        <svg aria-hidden="true"><use href="#i-sun"/></svg><span>Today</span>
+      </button>
     </header>
     <div class="widgetbar" id="widgetBar">
       <button type="button" class="widgetbtn" data-action="widgets-open" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Choose widgets</span></button>
@@ -426,7 +430,7 @@
 <script src="fold.js?v=1"></script>
 <script src="app.js?v=8"></script>
 <script src="app-2.js?v=7"></script>
-<script src="notion-edit.js?v=1"></script>
+<script src="notion-edit.js?v=2"></script>
 <script src="calendar-edit.js?v=1"></script>
 <script src="pco-links.js?v=2"></script>
 <script src="pco-notes.js?v=2"></script>
@@ -436,7 +440,8 @@
 <script src="hub.js?v=7"></script>
 <script src="layout.js?v=5"></script>
 <script src="profile.js?v=1"></script>
-<script src="weather.js?v=1"></script>
+<script src="weather.js?v=2"></script>
+<script src="today.js?v=1"></script>
 <script src="motion.js?v=1"></script>
 </body>
 </html>
